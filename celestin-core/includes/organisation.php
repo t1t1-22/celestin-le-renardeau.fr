@@ -11,8 +11,17 @@ final class Celestin_Organisation {
     }
     static function menu(): void {
         add_menu_page('Mon atelier créatif','Mon atelier créatif',self::CAP,self::SLUG,[Celestin_Drafts::class,'render'],'dashicons-calendar-alt',3.5);
-        add_submenu_page(self::SLUG,'Mes ébauches','Mes ébauches',self::CAP,self::SLUG,[Celestin_Drafts::class,'render']);
-        add_action('admin_menu',static function(){remove_submenu_page(self::SLUG,Celestin_Drafts::SLUG);},100);
+        // WordPress creates a parent duplicate when the first child has a distinct slug.
+        // Keep the actual drafts page registered by Celestin_Drafts and remove only that duplicate.
+        add_action('admin_menu',static function(){remove_submenu_page(self::SLUG,self::SLUG);},100);
+        add_filter('parent_file',static function($parent){
+            if(($_GET['page']??'')===Celestin_Drafts::SLUG)return self::SLUG;
+            return $parent;
+        });
+        add_filter('submenu_file',static function($submenu,$parent){
+            if($parent===self::SLUG)return Celestin_Drafts::SLUG;
+            return $submenu;
+        },10,2);
     }
     static function defaults(): array {
         $groups=[

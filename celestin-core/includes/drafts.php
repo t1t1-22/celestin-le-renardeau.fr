@@ -81,7 +81,7 @@ final class Celestin_Drafts {
   update_post_meta($id,self::META,wp_slash($d));
   wp_safe_redirect(self::url(['id'=>$id,'tab'=>$tab,'saved'=>1]));exit;
  }
- static function editor($value,$key){wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
+ static function editor($value,$key){echo '<div class="cel-draft-font-control" style="display:flex;align-items:center;gap:8px;margin:14px 0 6px"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
  static function render(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['id']??0);$p=$id?self::get($id):null;
@@ -159,8 +159,27 @@ final class Celestin_Drafts {
  button.addEventListener('click',create);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();create();}});
  });
  // Ajuster les éditeurs au contenu : aucune barre de défilement dans le texte.
+ const fontSelect=root.querySelector('#cel-draft-font');
+ const fontFamilies={default:'',agenda:'Agenda, "Trebuchet MS", sans-serif',arial:'Arial, Helvetica, sans-serif'};
+ let fontChoice='default';
+ try{const saved=localStorage.getItem('celestin-draft-font');if(Object.prototype.hasOwnProperty.call(fontFamilies,saved))fontChoice=saved;}catch(e){}
+ if(fontSelect)fontSelect.value=fontChoice;
+ function applyDraftFont(){
+  const family=fontFamilies[fontChoice];
+  root.querySelectorAll('.cel-wordcount').forEach(marker=>{
+   const editor=window.tinymce&&tinymce.get(marker.dataset.editor);
+   const body=editor&&editor.getBody();
+   if(body&&body.style.fontFamily!==family)body.style.fontFamily=family;
+  });
+ }
+ fontSelect?.addEventListener('change',()=>{
+  fontChoice=fontSelect.value;
+  try{localStorage.setItem('celestin-draft-font',fontChoice);}catch(e){}
+  applyDraftFont();scheduleDraftResize();
+ });
  const resizeBoundEditors=new WeakSet();
  function resizeDraftEditors(){
+  applyDraftFont();
   root.querySelectorAll('.cel-wordcount').forEach(marker=>{
    const id=marker.dataset.editor;
    const textarea=document.getElementById(id);

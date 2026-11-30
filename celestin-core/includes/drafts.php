@@ -141,18 +141,6 @@ final class Celestin_Drafts {
     $d=(array)get_post_meta($row->ID,self::META,true);$ids=[];foreach(($d['terms']??[]) as $a)$ids=array_merge($ids,(array)$a);if($filter&&!in_array($filter,$ids,true))continue;if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;$visible_count++;
     echo '<article class="draft-panel"><h2><a href="'.esc_url(self::url(['id'=>$row->ID])).'">'.esc_html($row->post_title).'</a></h2><span class="draft-status" data-status="'.esc_attr(self::status($d)).'">'.esc_html(self::statuses()[self::status($d)]).'</span><p>'.esc_html(wp_trim_words($d['summary']??$row->post_content,30)).'</p><p>'.esc_html(implode(' · ',array_intersect_key($terms,array_flip($ids)))).'</p><p class="draft-date">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).'</p></article>';
    }if(!$visible_count)echo '<div class="draft-empty"><strong>Aucune ébauche ici pour le moment.</strong><p>Crée une histoire ou modifie les filtres pour retrouver tes textes.</p></div>';echo '</div>';
-   // Les anciennes listes restent consultables sans recréer des rubriques de production.
-   if(class_exists('Celestin_Organisation')){
-    $legacy=Celestin_Organisation::data();
-    echo '<details class="draft-panel draft-archive"><summary>Archives des anciennes tâches de production</summary><p>Anciennes listes conservées en lecture seule. La production se poursuit désormais dans les ébauches.</p>';
-    foreach(['books'=>'Livres','audio'=>'Audios','gallery'=>'Illustrations annexes'] as $group=>$label){
-     $rows=$legacy[$group]??[];if(!$rows)continue;
-     echo '<h3>'.esc_html($label).'</h3><table class="widefat striped"><thead><tr><th>Tâche</th><th>Avancement</th><th>Échéance</th><th>Minutes</th><th>Notes</th></tr></thead><tbody>';
-     foreach($rows as $r)echo '<tr><td>'.esc_html($r['name']??'').'</td><td>'.(!empty($r['done'])?'Terminée':'À faire').'</td><td>'.esc_html($r['date']??'').'</td><td>'.esc_html($r['minutes']??0).'</td><td>'.esc_html($r['notes']??'').'</td></tr>';
-     echo '</tbody></table>';
-    }
-    echo '</details>';
-   }
    echo '</div>';return;
   }
   $d=$p?(array)get_post_meta($id,self::META,true):[];if(!$p)$tab='original';

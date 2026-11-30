@@ -395,6 +395,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
 .cel-drafts .draft-progress-field p{margin:0}
+.cel-drafts select.draft-progress-select{font-weight:600;min-width:190px;background-color:#f8efdb;color:#8c6224;border-color:#ead7ae}.cel-drafts select.draft-progress-select[data-status=writing]{background-color:#e8f0fb;color:#355b8c;border-color:#c7d8f3}.cel-drafts select.draft-progress-select[data-status=production]{background-color:#fff0df;color:#9a501d;border-color:#efc79d}.cel-drafts select.draft-progress-select[data-status=review]{background-color:#f1eafa;color:#6f4c89;border-color:#dac8ef}.cel-drafts select.draft-progress-select[data-status=ready]{background-color:#e5f5e8;color:#2f6a3b;border-color:#c5e5cc}.cel-drafts select.draft-progress-select[data-status=published]{background-color:#d0ebd6;color:#245e31;border-color:#b8dfc1}.cel-drafts select.draft-progress-select[data-status=paused]{background-color:#efefef;color:#5f5f5f;border-color:#dbdbdb}
 .cel-drafts .draft-classification{border:1px solid #e8dfd3;border-radius:12px;background:#fcf8f3;margin:0 0 20px;position:relative}
 .cel-drafts .draft-classification>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:12px 15px;color:#75421f}.cel-drafts .draft-classification>summary::-webkit-details-marker{display:none}
 .cel-drafts .draft-classification-count{margin-left:auto;font-size:12px;color:#786354}.cel-drafts .draft-classification-arrow{transition:transform .15s}.cel-drafts .draft-classification[open] .draft-classification-arrow{transform:rotate(180deg)}
@@ -483,7 +484,7 @@ final class Celestin_Drafts {
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'"></div>';
   if(!in_array($tab,['history','illustrations','activities'],true)){
-   echo '<div class="draft-progress-field"><label for="cel-draft-progress">Statut d’avancement</label><select id="cel-draft-progress" name="progress_status">';
+   echo '<div class="draft-progress-field"><label for="cel-draft-progress">Statut d’avancement</label><select id="cel-draft-progress" class="draft-progress-select" data-status="'.esc_attr(self::status($d)).'" name="progress_status" onchange="this.dataset.status=this.value">';
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
    echo '</select></div>';
   }echo '</div>';

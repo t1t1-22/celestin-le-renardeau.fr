@@ -16,6 +16,8 @@ final class Celestin_Drafts {
  static function menu(){add_submenu_page('cel-organisation','Mes ébauches','Mes ébauches','manage_options',self::SLUG,[self::class,'render']);}
  static function url($args=[]){return add_query_arg(array_merge(['page'=>self::SLUG],$args),admin_url('admin.php'));}
  static function get($id){$p=get_post($id);return $p&&$p->post_type===self::TYPE?$p:null;}
+ static function statuses(){return ['idea'=>'Idée / à développer','writing'=>'En rédaction','production'=>'En production','review'=>'À relire / à valider','ready'=>'Prêt à publier','published'=>'Publié','paused'=>'En pause'];}
+ static function status($d){$key=$d['progress_status']??'idea';return isset(self::statuses()[$key])?$key:'idea';}
  static function taxonomies(){return ['cel_collection'=>'Thèmes','cel_book_event'=>'Événements','cel_book_season'=>'Saisons','cel_book_collection'=>'Collections','cel_book_age'=>'Tranches d’âge','cel_book_month'=>'Mois'];}
  static function create_term(){
   check_ajax_referer('cel_draft_term','nonce');
@@ -77,6 +79,7 @@ final class Celestin_Drafts {
    foreach(['summary','idea','characters','setting','audience'] as $k)$d[$k]=sanitize_textarea_field($v[$k]??'');
    foreach(self::taxonomies() as $tax=>$label){$ids=[];foreach((array)($v['terms'][$tax]??[]) as $t){$t=absint($t);if(term_exists($t,$tax))$ids[]=$t;}$d['terms'][$tax]=$ids;}
   }
+  if(isset($v['progress_status'])&&isset(self::statuses()[sanitize_key($v['progress_status'])]))$d['progress_status']=sanitize_key($v['progress_status']);
   $d['history']=array_slice($d['history']??[],-100);
   update_post_meta($id,self::META,wp_slash($d));
   wp_safe_redirect(self::url(['id'=>$id,'tab'=>$tab,'saved'=>1]));exit;
@@ -90,12 +93,26 @@ final class Celestin_Drafts {
   echo '<div class="wrap cel-drafts"><h1>Mes ébauches</h1><style>.cel-drafts{max-width:1280px}.cel-drafts h1{color:#8e4a20}.cel-drafts .draft-panel{background:white;border:1px solid #e6ddd3;border-radius:12px;padding:20px;margin-top:18px}.cel-drafts .draft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.cel-drafts .draft-panel textarea:not(.wp-editor-area){width:100%;min-height:80px}.cel-drafts .draft-panel input[type=text]{width:100%}.cel-drafts .page-row{border:1px solid #e6ddd3;padding:12px;border-radius:8px;margin:12px 0}.cel-drafts .spread{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#d9d3ca;padding:8px;margin-top:8px}.cel-drafts .spread>div{background:white;padding:14px;min-height:150px;overflow-wrap:anywhere;white-space:pre-wrap}.cel-drafts .spread img{max-width:100%;height:auto}.cel-drafts .single{grid-template-columns:1fr}.cel-drafts .button-primary{background:#a85722;border-color:#a85722}@media(max-width:782px){.cel-drafts .spread{grid-template-columns:1fr}}</style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<p><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a></p>';
+   $status_filter=sanitize_key($_GET['progress']??'');
    $filter=absint($_GET['theme']??0);$terms=[];foreach(self::taxonomies() as $tax=>$label){$ts=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(!is_wp_error($ts))foreach($ts as $t)$terms[$t->term_id]=$t->name;}
-   echo '<form method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'"><select name="theme"><option value="0">Tous les thèmes et événements</option>';foreach($terms as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filter,$tid,false).'>'.esc_html($name).'</option>';echo '</select> <button class="button">Filtrer</button></form><div class="draft-grid">';
+   echo '<form method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'"><select name="theme"><option value="0">Tous les thèmes et événements</option>';foreach($terms as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filter,$tid,false).'>'.esc_html($name).'</option>';echo '</select> <select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';echo '</select> <button class="button">Filtrer</button></form><div class="draft-grid">';
    foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $row){
-    $d=(array)get_post_meta($row->ID,self::META,true);$ids=[];foreach(($d['terms']??[]) as $a)$ids=array_merge($ids,(array)$a);if($filter&&!in_array($filter,$ids,true))continue;
-    echo '<article class="draft-panel"><h2><a href="'.esc_url(self::url(['id'=>$row->ID])).'">'.esc_html($row->post_title).'</a></h2><p>'.esc_html(wp_trim_words($d['summary']??$row->post_content,30)).'</p><p>'.esc_html(implode(' · ',array_intersect_key($terms,array_flip($ids)))).'</p><p>Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).'</p></article>';
-   }echo '</div></div>';return;
+    $d=(array)get_post_meta($row->ID,self::META,true);$ids=[];foreach(($d['terms']??[]) as $a)$ids=array_merge($ids,(array)$a);if($filter&&!in_array($filter,$ids,true))continue;if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;
+    echo '<article class="draft-panel"><h2><a href="'.esc_url(self::url(['id'=>$row->ID])).'">'.esc_html($row->post_title).'</a></h2><p><strong>Avancement : </strong>'.esc_html(self::statuses()[self::status($d)]).'</p><p>'.esc_html(wp_trim_words($d['summary']??$row->post_content,30)).'</p><p>'.esc_html(implode(' · ',array_intersect_key($terms,array_flip($ids)))).'</p><p>Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).'</p></article>';
+   }echo '</div>';
+   // Les anciennes listes restent consultables sans recréer des rubriques de production.
+   if(class_exists('Celestin_Organisation')){
+    $legacy=Celestin_Organisation::data();
+    echo '<details class="draft-panel"><summary>Archives des anciennes tâches de production</summary><p>Anciennes listes conservées en lecture seule. La production se poursuit désormais dans les ébauches.</p>';
+    foreach(['books'=>'Livres','audio'=>'Audios','gallery'=>'Illustrations annexes'] as $group=>$label){
+     $rows=$legacy[$group]??[];if(!$rows)continue;
+     echo '<h3>'.esc_html($label).'</h3><table class="widefat striped"><thead><tr><th>Tâche</th><th>Avancement</th><th>Échéance</th><th>Minutes</th><th>Notes</th></tr></thead><tbody>';
+     foreach($rows as $r)echo '<tr><td>'.esc_html($r['name']??'').'</td><td>'.(!empty($r['done'])?'Terminée':'À faire').'</td><td>'.esc_html($r['date']??'').'</td><td>'.esc_html($r['minutes']??0).'</td><td>'.esc_html($r['notes']??'').'</td></tr>';
+     echo '</tbody></table>';
+    }
+    echo '</details>';
+   }
+   echo '</div>';return;
   }
   $d=$p?(array)get_post_meta($id,self::META,true):[];if(!$p)$tab='original';
   echo '<p><a href="'.esc_url(self::url()).'">← Toutes mes ébauches</a></p>';
@@ -103,6 +120,11 @@ final class Celestin_Drafts {
   if($p){echo '<nav class="nav-tab-wrapper">';foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'">'.esc_html($label).'</a>';echo '</nav>';}
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><label>Titre <input type="text" name="title" value="'.esc_attr($p?$p->post_title:'').'"></label>';
+  if($tab!=='history'){
+   echo '<p><label for="cel-draft-progress"><strong>Statut d’avancement</strong></label> <select id="cel-draft-progress" name="progress_status">';
+   foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
+   echo '</select></p>';
+  }
   if($tab==='original')self::editor($p?$p->post_content:'','original');
   if($tab==='audio'||$tab==='book'){
    echo '<p>Cette adaptation est indépendante du texte original.</p>';

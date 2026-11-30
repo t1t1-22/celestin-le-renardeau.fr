@@ -404,7 +404,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-tax-token{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:16px;background:#f1e4d3;color:#75421f;font-size:12px}.cel-drafts .draft-tax-remove{border:0;background:transparent;color:inherit;cursor:pointer;font-size:16px;padding:0 2px}
 .cel-drafts .draft-tax-search-wrap{position:relative}.cel-drafts .draft-tax-query{width:100%;min-height:36px;border:1px solid #d9cabb;border-radius:8px;background:white;padding:6px 9px}
 .cel-drafts .draft-tax-results{position:absolute;top:100%;left:0;right:0;z-index:20;max-height:210px;overflow:auto;background:white;border:1px solid #e8dfd3;border-radius:8px;box-shadow:0 5px 16px #56381918}
-.cel-drafts .draft-tax-results[hidden]{display:none}.cel-drafts .draft-tax-results button{display:block;width:100%;border:0;background:white;text-align:left;padding:9px 10px;cursor:pointer;color:#75421f}.cel-drafts .draft-tax-results button:hover,.cel-drafts .draft-tax-results button:focus{background:#fff0dd}
+.cel-drafts .draft-tax-no-results{padding:9px 10px;color:#786354;font-size:12px}.cel-drafts .draft-tax-results[hidden]{display:none}.cel-drafts .draft-tax-results button{display:block;width:100%;border:0;background:white;text-align:left;padding:9px 10px;cursor:pointer;color:#75421f}.cel-drafts .draft-tax-results button:hover,.cel-drafts .draft-tax-results button:focus{background:#fff0dd}
 .cel-drafts .draft-tax-message{font-size:11px;color:#8e4a20}.cel-drafts .draft-info-fields{display:grid;gap:12px}.cel-drafts .draft-info-fields .info-field{display:grid;gap:6px;font-weight:600}.cel-drafts .draft-info-fields textarea{font-weight:400;border-color:#d9cabb;border-radius:8px}
 .cel-drafts .draft-classification-dialog{border:1px solid #e8dfd3;border-radius:16px;padding:24px;max-width:min(440px,85vw);color:#75421f;background:#fffdfa}.cel-drafts .draft-classification-dialog::backdrop{background:#30282066}.cel-drafts .draft-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px}.cel-drafts .draft-tax-picker.is-missing .draft-tax-query{border-color:#d98a42;background:#fff9ef}
 
@@ -632,13 +632,14 @@ final class Celestin_Drafts {
    }catch(e){message.textContent=e.message;}finally{query.disabled=false;}
   }
   function show(){
-   const q=normalize(query.value);results.replaceChildren();if(!q){results.hidden=true;return;}
-   const ids=chosen();const matches=options.filter(t=>!ids.has(Number(t.id))&&normalize(t.name).includes(q)).slice(0,12);
+   const q=normalize(query.value);results.replaceChildren();
+   const ids=chosen();const matches=options.filter(t=>!ids.has(Number(t.id))&&(!q||normalize(t.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
    matches.forEach(t=>suggestion(t.name,()=>choose(t)));
-   if(!options.some(t=>normalize(t.name)===q))suggestion('+ Créer « '+query.value.trim()+' »',create);
-   results.hidden=!results.children.length;
+   if(q&&!options.some(t=>normalize(t.name)===q))suggestion('+ Ajouter « '+query.value.trim()+' »',create);
+   if(!results.children.length){const empty=document.createElement('div');empty.className='draft-tax-no-results';empty.textContent=q?'Déjà sélectionné ou aucun résultat.':'Aucune autre catégorie. Saisis un nom pour en ajouter une.';results.append(empty);}
+   results.hidden=false;
   }
-  query.addEventListener('input',show);query.addEventListener('focus',show);
+  query.addEventListener('input',show);query.addEventListener('focus',show);query.addEventListener('click',show);
   query.addEventListener('keydown',e=>{if(e.key==='Escape'){results.hidden=true;}if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click();}if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}});
   group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget))results.hidden=true;});
   selected.addEventListener('click',e=>{const b=e.target.closest('.draft-tax-remove');if(b){b.closest('.draft-tax-token').remove();refreshClassification();}});

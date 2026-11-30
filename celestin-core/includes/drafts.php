@@ -165,7 +165,9 @@ final class Celestin_Drafts {
   }
   if($tab==='info'){
    foreach(['summary','idea','characters','setting','audience'] as $k)$d[$k]=sanitize_textarea_field($v[$k]??'');
-   foreach(self::taxonomies() as $tax=>$label){$ids=[];foreach((array)($v['terms'][$tax]??[]) as $t){$t=absint($t);if(term_exists($t,$tax))$ids[]=$t;}$d['terms'][$tax]=$ids;}
+  }
+  if(isset($v['draft_classification_present'])){
+   foreach(self::taxonomies() as $tax=>$label){$ids=[];foreach((array)($v['terms'][$tax]??[]) as $t){$t=absint($t);if($t&&term_exists($t,$tax))$ids[]=$t;}$d['terms'][$tax]=array_values(array_unique($ids));}
   }
   if($tab==='illustrations')$d=self::save_illustrations($v,$d);
   if($tab==='activities')$d=self::save_activities($id,$v,$d);
@@ -323,6 +325,23 @@ final class Celestin_Drafts {
   self::download_document($zip,$filename.'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
  }
  static function editor($value,$key){echo '<div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'"><button type="button" class="button" data-export-format="print"><span class="dashicons dashicons-printer" aria-hidden="true"></span> Imprimer</button><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> PDF</button><button type="button" class="button" data-export-format="docx"><span class="dashicons dashicons-media-document" aria-hidden="true"></span> Word</button></span></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['browser_spellcheck'=>true,'contextmenu'=>false,'content_style'=>'body#tinymce { max-width: 860px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box; font-size: 17px; line-height: 1.85; color: #46362c; background: #fffdfa; overflow-wrap: break-word; } body#tinymce p { margin: 0 0 1em; } @media(max-width:600px){ body#tinymce { padding: 18px; } }']]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
+ static function classification_panel($d){
+  $groups=[];$filled=0;
+  foreach(self::taxonomies() as $tax=>$label){
+   $terms=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(is_wp_error($terms))$terms=[];
+   $selected=array_map('absint',(array)($d['terms'][$tax]??[]));
+   $values=[];foreach($terms as $term)$values[]=['id'=>(int)$term->term_id,'name'=>$term->name];
+   $valid=array_values(array_intersect($selected,array_column($values,'id')));if($valid)$filled++;
+   $groups[]=[$tax,$label,$values,$valid];
+  }
+  echo '<details class="draft-classification"><summary><span class="dashicons dashicons-tag" aria-hidden="true"></span><strong>Classement de l’histoire</strong><span class="draft-classification-count">'.esc_html($filled.' / '.count($groups).' rubriques renseignées').'</span><span class="dashicons dashicons-arrow-down-alt2 draft-classification-arrow" aria-hidden="true"></span></summary><input type="hidden" name="draft_classification_present" value="1"><div class="draft-classification-grid">';
+  foreach($groups as [$tax,$label,$values,$selected]){
+   echo '<fieldset class="draft-tax-picker" data-tax="'.esc_attr($tax).'" data-label="'.esc_attr($label).'" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'" data-options="'.esc_attr(wp_json_encode($values)).'"><legend>'.esc_html($label).'</legend><div class="draft-tax-selected">';
+   foreach($values as $term)if(in_array($term['id'],$selected,true))echo '<span class="draft-tax-token"><input type="hidden" name="terms['.esc_attr($tax).'][]" value="'.esc_attr($term['id']).'"><span>'.esc_html($term['name']).'</span><button type="button" class="draft-tax-remove" aria-label="'.esc_attr('Retirer '.$term['name']).'">×</button></span>';
+   echo '</div><div class="draft-tax-search-wrap"><input type="search" class="draft-tax-query" placeholder="Rechercher ou ajouter…" autocomplete="off" aria-label="'.esc_attr($label).'"><div class="draft-tax-results" hidden></div></div><span class="draft-tax-message" role="status"></span></fieldset>';
+  }
+  echo '</div></details><dialog class="draft-classification-dialog"><h2>Classement à compléter</h2><p>Il manque encore : <strong class="draft-missing-labels"></strong>.</p><p>Tu peux compléter ces informations maintenant ou enregistrer ton ébauche sans les renseigner.</p><div class="draft-dialog-actions"><button type="button" class="button draft-save-anyway">Enregistrer quand même</button><button type="button" class="button button-primary draft-complete-classification">Compléter le classement</button></div></dialog>';
+ }
  static function render(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['id']??0);$p=$id?self::get($id):null;
@@ -376,6 +395,19 @@ final class Celestin_Drafts {
 .cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
 .cel-drafts .draft-progress-field p{margin:0}
+.cel-drafts .draft-classification{border:1px solid #e8dfd3;border-radius:12px;background:#fcf8f3;margin:0 0 20px;position:relative}
+.cel-drafts .draft-classification>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;padding:12px 15px;color:#75421f}.cel-drafts .draft-classification>summary::-webkit-details-marker{display:none}
+.cel-drafts .draft-classification-count{margin-left:auto;font-size:12px;color:#786354}.cel-drafts .draft-classification-arrow{transition:transform .15s}.cel-drafts .draft-classification[open] .draft-classification-arrow{transform:rotate(180deg)}
+.cel-drafts .draft-classification-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;padding:4px 15px 15px}
+.cel-drafts .draft-tax-picker{min-width:0;margin:0;padding:0}.cel-drafts .draft-tax-picker legend{font-size:12px;font-weight:600;color:#755338;margin-bottom:6px}
+.cel-drafts .draft-tax-selected{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}.cel-drafts .draft-tax-selected:empty{display:none}
+.cel-drafts .draft-tax-token{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:16px;background:#f1e4d3;color:#75421f;font-size:12px}.cel-drafts .draft-tax-remove{border:0;background:transparent;color:inherit;cursor:pointer;font-size:16px;padding:0 2px}
+.cel-drafts .draft-tax-search-wrap{position:relative}.cel-drafts .draft-tax-query{width:100%;min-height:36px;border:1px solid #d9cabb;border-radius:8px;background:white;padding:6px 9px}
+.cel-drafts .draft-tax-results{position:absolute;top:100%;left:0;right:0;z-index:20;max-height:210px;overflow:auto;background:white;border:1px solid #e8dfd3;border-radius:8px;box-shadow:0 5px 16px #56381918}
+.cel-drafts .draft-tax-results[hidden]{display:none}.cel-drafts .draft-tax-results button{display:block;width:100%;border:0;background:white;text-align:left;padding:9px 10px;cursor:pointer;color:#75421f}.cel-drafts .draft-tax-results button:hover,.cel-drafts .draft-tax-results button:focus{background:#fff0dd}
+.cel-drafts .draft-tax-message{font-size:11px;color:#8e4a20}.cel-drafts .draft-info-fields{display:grid;gap:12px}.cel-drafts .draft-info-fields .info-field{display:grid;gap:6px;font-weight:600}.cel-drafts .draft-info-fields textarea{font-weight:400;border-color:#d9cabb;border-radius:8px}
+.cel-drafts .draft-classification-dialog{border:1px solid #e8dfd3;border-radius:16px;padding:24px;max-width:min(440px,85vw);color:#75421f;background:#fffdfa}.cel-drafts .draft-classification-dialog::backdrop{background:#30282066}.cel-drafts .draft-dialog-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:18px}.cel-drafts .draft-tax-picker.is-missing .draft-tax-query{border-color:#d98a42;background:#fff9ef}
+
 .cel-drafts .draft-illustration-row,.cel-drafts .draft-activity-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
 .cel-drafts .draft-illustration-row,.cel-drafts .draft-activity-row{padding:20px;background:#fffdfa;border-radius:14px}
 .cel-drafts .draft-illustration-status{font-weight:600!important;background-color:#f5eee4;color:#785b3e;border-color:#e4d3bf}
@@ -455,6 +487,7 @@ final class Celestin_Drafts {
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
    echo '</select></div>';
   }echo '</div>';
+  if($tab!=='history')self::classification_panel($d);
   if($tab==='illustrations'){
    echo '<h2>Illustrations de l’histoire</h2><p>Ajoute tes illustrations et leurs descriptions. Elles restent privées dans ton atelier.</p><div id="cel-illustration-rows">';
    foreach((array)($d['illustrations']??[]) as $key=>$r)self::illustration_row($key,$r);
@@ -485,15 +518,9 @@ final class Celestin_Drafts {
    }
   }
   if($tab==='info'){
-   echo '<style>.cel-drafts .info-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}.cel-drafts .info-card{border:1px solid #e8dfd6;border-radius:12px;padding:18px;background:#fff}.cel-drafts .info-card h2{margin:0 0 6px;color:#8e4a20;font-size:17px}.cel-drafts .info-card .hint{color:#746b63;margin:0 0 16px}.cel-drafts .info-field{display:block;margin:0 0 14px;font-weight:600}.cel-drafts .info-field textarea{display:block;margin-top:5px;font-weight:400;min-height:44px!important;border-color:#d8d0c7;border-radius:7px}.cel-drafts .info-card .long textarea{min-height:100px!important}.cel-drafts .tax-group{padding:13px 0;border-bottom:1px solid #eee6de}.cel-drafts .tax-group:last-child{border:0}.cel-drafts .tax-group legend{font-weight:600;color:#514236}.cel-drafts .tax-chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.cel-drafts .tax-chip{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid #ded5cb;border-radius:20px;background:#faf8f5;cursor:pointer}.cel-drafts .tax-chip:has(input:checked){background:#fff0df;border-color:#e98932;color:#8e4a20}.cel-drafts .tax-chip input{margin:0;width:14px;height:14px}.cel-drafts .tax-add{display:flex;gap:6px;align-items:center}.cel-drafts .tax-add input{flex:1;min-width:0}.cel-drafts .tax-message{display:block;color:#8e4a20;font-size:12px;margin-top:5px}.cel-drafts .tax-search{margin:5px 0}.cel-drafts .tax-chip[hidden]{display:none}@media(max-width:900px){.cel-drafts .info-grid{grid-template-columns:1fr}}</style>';
-   echo '<div class="info-grid"><section class="info-card"><h2>À propos de l’histoire</h2><p class="hint">Les informations de travail et le futur résumé du site.</p>';
-   foreach(['summary'=>'Résumé','idea'=>'Idée / scénario','characters'=>'Personnages','setting'=>'Lieux','audience'=>'Public / âge'] as $k=>$label)echo '<label class="info-field '.(in_array($k,['summary','idea'],true)?'long':'').'">'.esc_html($label).'<textarea rows="'.(in_array($k,['summary','idea'],true)?4:2).'" name="'.esc_attr($k).'">'.esc_textarea($d[$k]??'').'</textarea></label>';
-   echo '</section><section class="info-card"><h2>Classement de l’histoire</h2><p class="hint">Les catégories sont partagées avec les contenus du site.</p>';
-   foreach(self::taxonomies() as $tax=>$label){
-    echo '<fieldset class="tax-group" data-tax="'.esc_attr($tax).'" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'"><legend>'.esc_html($label).'</legend><input class="tax-search" type="search" placeholder="Rechercher…" aria-label="'.esc_attr('Rechercher : '.$label).'"><div class="tax-chips">';
-    $ts=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(!is_wp_error($ts))foreach($ts as $t)echo '<label class="tax-chip"><input type="checkbox" name="terms['.esc_attr($tax).'][]" value="'.esc_attr($t->term_id).'" '.checked(in_array((int)$t->term_id,array_map('intval',$d['terms'][$tax]??[]),true),true,false).'><span>'.esc_html($t->name).'</span></label>';
-    echo '</div><div class="tax-add"><input class="tax-new" type="text" placeholder="Nouveau nom…" maxlength="150" aria-label="'.esc_attr('Ajouter : '.$label).'"><button type="button" class="button tax-create">+ Ajouter</button></div><span class="tax-message" role="status"></span></fieldset>';
-   }echo '</section></div>';
+   echo '<section class="draft-info-fields"><h2>À propos de l’histoire</h2>';
+   foreach(['summary'=>'Résumé','idea'=>'Idée / scénario','characters'=>'Personnages','setting'=>'Lieux','audience'=>'Public / âge'] as $k=>$label)echo '<label class="info-field">'.esc_html($label).'<textarea rows="'.(in_array($k,['summary','idea'],true)?4:2).'" name="'.esc_attr($k).'">'.esc_textarea($d[$k]??'').'</textarea></label>';
+   echo '</section>';
   }
   if($tab==='history'){
    echo '<h2>Versions datées</h2>';foreach(array_reverse($d['history']??[]) as $h)echo '<details><summary>'.esc_html($h['date'].' · '.($tabs[$h['tab']]??$h['tab'])).'</summary><div>'.wp_kses_post($h['content']).'</div><button type="submit" class="button" name="version" value="'.esc_attr($h['id']).'" onclick="this.form.operation.value=\'restore\'">Restaurer cette version</button></details>';
@@ -573,18 +600,68 @@ final class Celestin_Drafts {
  });
  function ed(){return window.tinymce&&tinymce.activeEditor}
  function count(){root.querySelectorAll('.cel-wordcount').forEach(el=>{const e=window.tinymce&&tinymce.get(el.dataset.editor);const raw=e&&!e.isHidden()?e.getContent({format:'text'}):document.getElementById(el.dataset.editor).value;const doc=new DOMParser().parseFromString(raw,'text/html');const s=(doc.body.textContent||'').trim();el.textContent=(s?s.split(/\s+/).length:0)+' mots';});}
- root.querySelectorAll('.tax-group').forEach(group=>{
- const search=group.querySelector('.tax-search'), chips=group.querySelector('.tax-chips'), field=group.querySelector('.tax-new'), button=group.querySelector('.tax-create'), msg=group.querySelector('.tax-message');
- search.addEventListener('input',()=>{let q=search.value.toLocaleLowerCase();chips.querySelectorAll('.tax-chip').forEach(c=>c.hidden=!c.textContent.toLocaleLowerCase().includes(q));});
- async function create(){let name=field.value.trim();if(!name){field.focus();return;}button.disabled=true;msg.textContent='Création…';try{
- const body=new URLSearchParams({action:'cel_draft_term',nonce:group.dataset.nonce,taxonomy:group.dataset.tax,name});
- const res=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body});const json=await res.json();if(!json.success)throw new Error(typeof json.data==='string'?json.data:'Création impossible');
- const t=json.data;let existing=Array.from(chips.querySelectorAll('input')).find(x=>x.value===String(t.id));
- if(existing)existing.checked=true;else{let label=document.createElement('label');label.className='tax-chip';let input=document.createElement('input');input.type='checkbox';input.name='terms['+group.dataset.tax+'][]';input.value=t.id;input.checked=true;let span=document.createElement('span');span.textContent=t.name;label.append(input,span);chips.append(label);}
- field.value='';search.value='';search.dispatchEvent(new Event('input'));msg.textContent='Catégorie créée et sélectionnée. Enregistre l’ébauche pour conserver la sélection.';
- }catch(e){msg.textContent=e.message;}finally{button.disabled=false;}}
- button.addEventListener('click',create);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();create();}});
+ function refreshClassification(){
+  const groups=[...root.querySelectorAll('.draft-tax-picker')];const count=root.querySelector('.draft-classification-count');
+  if(count)count.textContent=groups.filter(g=>g.querySelector('.draft-tax-token')).length+' / '+groups.length+' rubriques renseignées';
+ }
+ root.querySelectorAll('.draft-tax-picker').forEach(group=>{
+  const query=group.querySelector('.draft-tax-query'),results=group.querySelector('.draft-tax-results'),selected=group.querySelector('.draft-tax-selected'),message=group.querySelector('.draft-tax-message');
+  const options=JSON.parse(group.dataset.options||'[]');
+  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
+  const chosen=()=>new Set([...selected.querySelectorAll('input')].map(i=>Number(i.value)));
+  function choose(term){
+   if(!chosen().has(Number(term.id))){
+    const chip=document.createElement('span');chip.className='draft-tax-token';
+    const input=document.createElement('input');input.type='hidden';input.name='terms['+group.dataset.tax+'][]';input.value=term.id;
+    const label=document.createElement('span');label.textContent=term.name;
+    const remove=document.createElement('button');remove.type='button';remove.className='draft-tax-remove';remove.textContent='×';remove.setAttribute('aria-label','Retirer '+term.name);
+    chip.append(input,label,remove);selected.append(chip);
+   }
+   group.classList.remove('is-missing');query.value='';results.hidden=true;refreshClassification();query.focus();results.hidden=true;
+  }
+  function suggestion(text,action){
+   const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',action);results.append(b);
+  }
+  async function create(){
+   const name=query.value.trim();if(!name)return;query.disabled=true;message.textContent='Création…';
+   try{
+    const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body:new URLSearchParams({action:'cel_draft_term',nonce:group.dataset.nonce,taxonomy:group.dataset.tax,name})});
+    const json=await response.json();if(!json.success)throw Error(typeof json.data==='string'?json.data:'Création impossible');
+    const term=json.data;if(!options.some(o=>Number(o.id)===Number(term.id)))options.push(term);
+    query.disabled=false;choose(term);message.textContent='';
+   }catch(e){message.textContent=e.message;}finally{query.disabled=false;}
+  }
+  function show(){
+   const q=normalize(query.value);results.replaceChildren();if(!q){results.hidden=true;return;}
+   const ids=chosen();const matches=options.filter(t=>!ids.has(Number(t.id))&&normalize(t.name).includes(q)).slice(0,12);
+   matches.forEach(t=>suggestion(t.name,()=>choose(t)));
+   if(!options.some(t=>normalize(t.name)===q))suggestion('+ Créer « '+query.value.trim()+' »',create);
+   results.hidden=!results.children.length;
+  }
+  query.addEventListener('input',show);query.addEventListener('focus',show);
+  query.addEventListener('keydown',e=>{if(e.key==='Escape'){results.hidden=true;}if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click();}if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}});
+  group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget))results.hidden=true;});
+  selected.addEventListener('click',e=>{const b=e.target.closest('.draft-tax-remove');if(b){b.closest('.draft-tax-token').remove();refreshClassification();}});
  });
+ const classification=root.querySelector('.draft-classification'),dialog=root.querySelector('.draft-classification-dialog'),saveForm=classification?.closest('form');
+ if(saveForm&&dialog){
+  let skipReminder=false,pendingSubmitter=null;
+  saveForm.addEventListener('submit',e=>{
+   if(skipReminder){skipReminder=false;return;}
+   if(e.submitter&&e.submitter.value!=='save')return;
+   const missing=[...classification.querySelectorAll('.draft-tax-picker')].filter(g=>['cel_collection','cel_book_event'].includes(g.dataset.tax)&&!g.querySelector('.draft-tax-token'));
+   if(!missing.length)return;
+   e.preventDefault();pendingSubmitter=e.submitter;
+   dialog.querySelector('.draft-missing-labels').textContent=missing.map(g=>g.dataset.label).join(', ');
+   if(typeof dialog.showModal==='function'){dialog.showModal();}else if(window.confirm('Classement incomplet. Enregistrer quand même ?')){skipReminder=true;saveForm.requestSubmit(pendingSubmitter||undefined);}else{classification.open=true;missing[0].querySelector('input[type="search"]').focus();}
+  });
+  dialog.querySelector('.draft-save-anyway').addEventListener('click',()=>{dialog.close();skipReminder=true;saveForm.requestSubmit(pendingSubmitter||undefined);});
+  dialog.querySelector('.draft-complete-classification').addEventListener('click',()=>{
+   dialog.close();classification.open=true;
+   const missing=[...classification.querySelectorAll('.draft-tax-picker')].filter(g=>['cel_collection','cel_book_event'].includes(g.dataset.tax)&&!g.querySelector('.draft-tax-token'));
+   missing.forEach(g=>g.classList.add('is-missing'));missing[0]?.querySelector('.draft-tax-query')?.focus();
+  });
+ }
  // Ajuster les éditeurs au contenu : aucune barre de défilement dans le texte.
  const fontSelect=root.querySelector('#cel-draft-font');
  const fontFamilies={default:'',agenda:'Agenda, "Trebuchet MS", sans-serif',arial:'Arial, Helvetica, sans-serif'};

@@ -257,7 +257,7 @@ final class Celestin_Core {
         add_submenu_page('cel-site-appearance','Apparence de la page d’accueil','Apparence de la page d’accueil','manage_options','celestin-design',['Celestin_Home','settings']);
         foreach(['celestin-design','cel-town','celestin-news'] as $slug)remove_submenu_page('celestin-core',$slug);
 
-        add_menu_page('L’univers de Célestin','Les contenus','edit_posts','cel-universe',[__CLASS__,'universe_dashboard'],'dashicons-book-alt',3);
+        add_menu_page('Les contenus publiés','Les contenus publiés','edit_posts','cel-universe',[__CLASS__,'universe_dashboard'],'dashicons-book-alt',3);
         foreach(['cel_livre','cel_histoire','cel_coloriage','cel_personnage','cel_lieu'] as $type){
             $object=get_post_type_object($type);
             if(!$object)continue;

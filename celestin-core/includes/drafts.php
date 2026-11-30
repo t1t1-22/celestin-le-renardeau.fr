@@ -8,6 +8,8 @@ final class Celestin_Drafts {
   add_action('init',[self::class,'register'],35);
   add_action('admin_menu',[self::class,'menu'],95);
   add_action('admin_post_cel_draft_save',[self::class,'save']);
+  add_filter('post_row_actions',[self::class,'import_action'],30,2);
+  add_action('admin_post_cel_draft_import_story',[self::class,'import_story']);
   add_action('admin_post_cel_draft_export',[self::class,'export']);
   add_action('wp_ajax_cel_draft_term',[self::class,'create_term']);
  }
@@ -33,6 +35,35 @@ final class Celestin_Drafts {
   $id=(int)(is_array($term)?$term['term_id']:$term);$t=get_term($id,$tax);
   if(!$t||is_wp_error($t))wp_send_json_error('Création impossible.',400);
   wp_send_json_success(['id'=>$id,'name'=>$t->name]);
+ }
+ static function import_action($actions,$post){
+  if($post->post_type==='cel_histoire'&&$post->post_status!=='trash'&&current_user_can('manage_options')&&current_user_can('edit_post',$post->ID)){
+   $url=wp_nonce_url(admin_url('admin-post.php?action=cel_draft_import_story&post='.$post->ID),'cel_draft_import_story_'.$post->ID);
+   $actions['cel_import_draft']='<a href="'.esc_url($url).'">Copier vers Mes ébauches</a>';
+  }return $actions;
+ }
+ static function import_story(){
+  $id=absint($_GET['post']??0);$p=get_post($id);
+  if(!$p||$p->post_type!=='cel_histoire'||$p->post_status==='trash'||!current_user_can('manage_options')||!current_user_can('edit_post',$id))wp_die('Accès refusé.');
+  check_admin_referer('cel_draft_import_story_'.$id);
+  $existing=get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>1,'fields'=>'ids','meta_key'=>'_cel_imported_story','meta_value'=>$id]);
+  if($existing){wp_safe_redirect(self::url(['id'=>$existing[0]]));exit;}
+  $text=(string)get_post_meta($id,'_cel_f_texte',true);if(trim($text)==='')$text=$p->post_content;
+  $text=self::clean(wpautop($text));
+  $new=wp_insert_post(wp_slash(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>$p->post_title,'post_content'=>$text]),true);
+  if(is_wp_error($new)||!$new)wp_die('Impossible de créer l’ébauche.');
+  $summary=(string)get_post_meta($id,'_cel_f_resume',true);
+  $d=['summary'=>$summary!==''?$summary:$p->post_excerpt,'audio'=>$text,'progress_status'=>'review','terms'=>[],'audio_files'=>[],'illustrations'=>[],'source_story_id'=>$id,'source_story_status'=>$p->post_status,'source_audio_urls'=>[]];
+  foreach(self::taxonomies() as $tax=>$label){$ids=wp_get_object_terms($id,$tax,['fields'=>'ids']);if(!is_wp_error($ids))$d['terms'][$tax]=array_map('intval',$ids);}
+  foreach(['audio'=>'Narration audio','resume_audio'=>'Résumé audio'] as $key=>$label){
+   $url=(string)get_post_meta($id,'_cel_f_'.$key,true);if(!$url&&$key==='audio')$url=(string)get_post_meta($id,'_cel_story_mp3',true);
+   if(!$url)continue;$d['source_audio_urls'][$key]=$url;$mid=attachment_url_to_postid($url);if(self::media($mid,'audio'))$d['audio_files'][]=['id'=>$mid,'note'=>$label];else $d['audio_notes']=trim(($d['audio_notes']??'')."\n".$label.' : '.$url);
+  }
+  $image=(int)get_post_meta($id,'_cel_section_image_principal',true);if(!$image)$image=get_post_thumbnail_id($id);
+  if(self::media($image,'image'))$d['illustrations']['import-cover']=['title'=>'Illustration principale','description'=>'','image'=>$image,'status'=>'done'];
+  $d['source_synchronisation']=(string)get_post_meta($id,'_cel_f_synchronisation',true);
+  update_post_meta($new,self::META,wp_slash($d));update_post_meta($new,'_cel_imported_story',$id);
+  wp_safe_redirect(self::url(['id'=>$new]));exit;
  }
  static function clean($v){return wp_kses_post((string)$v);}
  static function media($id,$kind){$id=absint($id);$p=get_post($id);return $p&&$p->post_type==='attachment'&&str_starts_with((string)get_post_mime_type($id),$kind.'/')?$id:0;}

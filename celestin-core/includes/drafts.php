@@ -8,6 +8,7 @@ final class Celestin_Drafts {
   add_action('init',[self::class,'register'],35);
   add_action('admin_menu',[self::class,'menu'],95);
   add_action('admin_post_cel_draft_save',[self::class,'save']);
+  add_action('wp_ajax_cel_draft_term',[self::class,'create_term']);
  }
  static function register(){
   register_post_type(self::TYPE,['label'=>'Ébauches','public'=>false,'publicly_queryable'=>false,'show_ui'=>false,'show_in_rest'=>false,'rewrite'=>false,'supports'=>['title','editor','revisions'],'capabilities'=>['edit_post'=>'manage_options','read_post'=>'manage_options','delete_post'=>'manage_options'],'map_meta_cap'=>false]);
@@ -15,7 +16,21 @@ final class Celestin_Drafts {
  static function menu(){add_submenu_page('cel-organisation','Mes ébauches','Mes ébauches','manage_options',self::SLUG,[self::class,'render']);}
  static function url($args=[]){return add_query_arg(array_merge(['page'=>self::SLUG],$args),admin_url('admin.php'));}
  static function get($id){$p=get_post($id);return $p&&$p->post_type===self::TYPE?$p:null;}
- static function taxonomies(){return ['cel_collection'=>'Thèmes','cel_book_event'=>'Événements','cel_book_season'=>'Saisons','cel_book_collection'=>'Collections'];}
+ static function taxonomies(){return ['cel_collection'=>'Thèmes','cel_book_event'=>'Événements','cel_book_season'=>'Saisons','cel_book_collection'=>'Collections','cel_book_age'=>'Tranches d’âge','cel_book_month'=>'Mois'];}
+ static function create_term(){
+  check_ajax_referer('cel_draft_term','nonce');
+  $tax=sanitize_key($_POST['taxonomy']??'');
+  if(!current_user_can('manage_options')||!isset(self::taxonomies()[$tax]))wp_send_json_error('Accès refusé.',403);
+  $obj=get_taxonomy($tax);
+  if(!$obj||!current_user_can($obj->cap->manage_terms))wp_send_json_error('Accès refusé.',403);
+  $name=trim(sanitize_text_field(wp_unslash($_POST['name']??'')));
+  if(!$name||mb_strlen($name)>150)wp_send_json_error('Indique un nom de 1 à 150 caractères.',400);
+  $term=term_exists($name,$tax);if(!$term)$term=wp_insert_term($name,$tax);
+  if(is_wp_error($term))wp_send_json_error($term->get_error_message(),400);
+  $id=(int)(is_array($term)?$term['term_id']:$term);$t=get_term($id,$tax);
+  if(!$t||is_wp_error($t))wp_send_json_error('Création impossible.',400);
+  wp_send_json_success(['id'=>$id,'name'=>$t->name]);
+ }
  static function clean($v){return wp_kses_post((string)$v);}
  static function media($id,$kind){$id=absint($id);$p=get_post($id);return $p&&$p->post_type==='attachment'&&str_starts_with((string)get_post_mime_type($id),$kind.'/')?$id:0;}
  static function save(){
@@ -105,8 +120,15 @@ final class Celestin_Drafts {
    }
   }
   if($tab==='info'){
-   foreach(['summary'=>'Résumé','idea'=>'Idée / scénario','characters'=>'Personnages','setting'=>'Lieux','audience'=>'Public / âge'] as $k=>$label)echo '<p><label>'.esc_html($label).'<textarea name="'.esc_attr($k).'">'.esc_textarea($d[$k]??'').'</textarea></label></p>';
-   foreach(self::taxonomies() as $tax=>$label){echo '<fieldset><legend><strong>'.esc_html($label).'</strong></legend>';$ts=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(!is_wp_error($ts))foreach($ts as $t)echo '<label style="display:inline-block;margin:8px"><input type="checkbox" name="terms['.esc_attr($tax).'][]" value="'.esc_attr($t->term_id).'" '.checked(in_array($t->term_id,$d['terms'][$tax]??[],true),true,false).'>'.esc_html($t->name).'</label>';echo '</fieldset>';}
+   echo '<style>.cel-drafts .info-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:20px;margin-top:20px;align-items:start}.cel-drafts .info-card{border:1px solid #e8dfd6;border-radius:12px;padding:18px;background:#fff}.cel-drafts .info-card h2{margin:0 0 6px;color:#8e4a20;font-size:17px}.cel-drafts .info-card .hint{color:#746b63;margin:0 0 16px}.cel-drafts .info-field{display:block;margin:0 0 14px;font-weight:600}.cel-drafts .info-field textarea{display:block;margin-top:5px;font-weight:400;min-height:44px!important;border-color:#d8d0c7;border-radius:7px}.cel-drafts .info-card .long textarea{min-height:100px!important}.cel-drafts .tax-group{padding:13px 0;border-bottom:1px solid #eee6de}.cel-drafts .tax-group:last-child{border:0}.cel-drafts .tax-group legend{font-weight:600;color:#514236}.cel-drafts .tax-chips{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}.cel-drafts .tax-chip{display:inline-flex;align-items:center;gap:4px;padding:6px 10px;border:1px solid #ded5cb;border-radius:20px;background:#faf8f5;cursor:pointer}.cel-drafts .tax-chip:has(input:checked){background:#fff0df;border-color:#e98932;color:#8e4a20}.cel-drafts .tax-chip input{margin:0;width:14px;height:14px}.cel-drafts .tax-add{display:flex;gap:6px;align-items:center}.cel-drafts .tax-add input{flex:1;min-width:0}.cel-drafts .tax-message{display:block;color:#8e4a20;font-size:12px;margin-top:5px}.cel-drafts .tax-search{margin:5px 0}.cel-drafts .tax-chip[hidden]{display:none}@media(max-width:900px){.cel-drafts .info-grid{grid-template-columns:1fr}}</style>';
+   echo '<div class="info-grid"><section class="info-card"><h2>À propos de l’histoire</h2><p class="hint">Les informations de travail et le futur résumé du site.</p>';
+   foreach(['summary'=>'Résumé','idea'=>'Idée / scénario','characters'=>'Personnages','setting'=>'Lieux','audience'=>'Public / âge'] as $k=>$label)echo '<label class="info-field '.(in_array($k,['summary','idea'],true)?'long':'').'">'.esc_html($label).'<textarea rows="'.(in_array($k,['summary','idea'],true)?4:2).'" name="'.esc_attr($k).'">'.esc_textarea($d[$k]??'').'</textarea></label>';
+   echo '</section><section class="info-card"><h2>Classement de l’histoire</h2><p class="hint">Les catégories sont partagées avec les contenus du site.</p>';
+   foreach(self::taxonomies() as $tax=>$label){
+    echo '<fieldset class="tax-group" data-tax="'.esc_attr($tax).'" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'"><legend>'.esc_html($label).'</legend><input class="tax-search" type="search" placeholder="Rechercher…" aria-label="'.esc_attr('Rechercher : '.$label).'"><div class="tax-chips">';
+    $ts=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(!is_wp_error($ts))foreach($ts as $t)echo '<label class="tax-chip"><input type="checkbox" name="terms['.esc_attr($tax).'][]" value="'.esc_attr($t->term_id).'" '.checked(in_array((int)$t->term_id,array_map('intval',$d['terms'][$tax]??[]),true),true,false).'><span>'.esc_html($t->name).'</span></label>';
+    echo '</div><div class="tax-add"><input class="tax-new" type="text" placeholder="Nouveau nom…" maxlength="150" aria-label="'.esc_attr('Ajouter : '.$label).'"><button type="button" class="button tax-create">+ Ajouter</button></div><span class="tax-message" role="status"></span></fieldset>';
+   }echo '</section></div>';
   }
   if($tab==='history'){
    echo '<h2>Versions datées</h2>';foreach(array_reverse($d['history']??[]) as $h)echo '<details><summary>'.esc_html($h['date'].' · '.($tabs[$h['tab']]??$h['tab'])).'</summary><div>'.wp_kses_post($h['content']).'</div><button type="submit" class="button" name="version" value="'.esc_attr($h['id']).'" onclick="this.form.operation.value=\'restore\'">Restaurer cette version</button></details>';
@@ -124,6 +146,18 @@ final class Celestin_Drafts {
  const root=document.querySelector('.cel-drafts');if(!root)return;
  function ed(){return window.tinymce&&tinymce.activeEditor}
  function count(){root.querySelectorAll('.cel-wordcount').forEach(el=>{const e=window.tinymce&&tinymce.get(el.dataset.editor);const raw=e&&!e.isHidden()?e.getContent({format:'text'}):document.getElementById(el.dataset.editor).value;const doc=new DOMParser().parseFromString(raw,'text/html');const s=(doc.body.textContent||'').trim();el.textContent=(s?s.split(/\s+/).length:0)+' mots';});}
+ root.querySelectorAll('.tax-group').forEach(group=>{
+ const search=group.querySelector('.tax-search'), chips=group.querySelector('.tax-chips'), field=group.querySelector('.tax-new'), button=group.querySelector('.tax-create'), msg=group.querySelector('.tax-message');
+ search.addEventListener('input',()=>{let q=search.value.toLocaleLowerCase();chips.querySelectorAll('.tax-chip').forEach(c=>c.hidden=!c.textContent.toLocaleLowerCase().includes(q));});
+ async function create(){let name=field.value.trim();if(!name){field.focus();return;}button.disabled=true;msg.textContent='Création…';try{
+ const body=new URLSearchParams({action:'cel_draft_term',nonce:group.dataset.nonce,taxonomy:group.dataset.tax,name});
+ const res=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body});const json=await res.json();if(!json.success)throw new Error(typeof json.data==='string'?json.data:'Création impossible');
+ const t=json.data;let existing=Array.from(chips.querySelectorAll('input')).find(x=>x.value===String(t.id));
+ if(existing)existing.checked=true;else{let label=document.createElement('label');label.className='tax-chip';let input=document.createElement('input');input.type='checkbox';input.name='terms['+group.dataset.tax+'][]';input.value=t.id;input.checked=true;let span=document.createElement('span');span.textContent=t.name;label.append(input,span);chips.append(label);}
+ field.value='';search.value='';search.dispatchEvent(new Event('input'));msg.textContent='Catégorie créée et sélectionnée. Enregistre l’ébauche pour conserver la sélection.';
+ }catch(e){msg.textContent=e.message;}finally{button.disabled=false;}}
+ button.addEventListener('click',create);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();create();}});
+ });
  root.addEventListener('input',count);setInterval(count,1200);count();
  let next=Date.now();
  function add(target,html){target.insertAdjacentHTML('beforeend',html);return target.lastElementChild;}

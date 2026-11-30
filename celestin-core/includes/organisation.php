@@ -10,8 +10,9 @@ final class Celestin_Organisation {
         add_action('admin_post_cel_org_save',[self::class,'save']);
     }
     static function menu(): void {
-        add_menu_page('Mon organisation','Mon organisation',self::CAP,self::SLUG,[self::class,'render'],'dashicons-calendar-alt',3.5);
-        foreach(self::TABS as $key=>$label) add_submenu_page(self::SLUG,$label,$label,self::CAP,$key==='dashboard'?self::SLUG:self::SLUG.'-'.$key,[self::class,'render']);
+        add_menu_page('Mon organisation','Mon organisation',self::CAP,self::SLUG,[Celestin_Drafts::class,'render'],'dashicons-calendar-alt',3.5);
+        add_submenu_page(self::SLUG,'Mes ébauches','Mes ébauches',self::CAP,self::SLUG,[Celestin_Drafts::class,'render']);
+        add_action('admin_menu',static function(){remove_submenu_page(self::SLUG,Celestin_Drafts::SLUG);},100);
     }
     static function defaults(): array {
         $groups=[

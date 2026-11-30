@@ -708,37 +708,52 @@ final class Celestin_Drafts {
  let pageLayout=null;
  // Visual page boundaries are decorations in the iframe, never part of the saved text.
  function layoutPages(editor,frame,body,doc){
-  const width=body.getBoundingClientRect().width;
-  if(!width)return 0;
+  const width=body.getBoundingClientRect().width;if(!width)return 0;
   const pageHeight=Math.round(width*297/210),gap=22,step=pageHeight+gap;
   const pad=parseFloat(doc.defaultView.getComputedStyle(body).paddingTop)||24;
+  let sheet=doc.getElementById('cel-a4-pagination-css');
+  if(!sheet){sheet=doc.createElement('style');sheet.id='cel-a4-pagination-css';doc.head.appendChild(sheet);}
   let overlay=doc.getElementById('cel-a4-guides');
   if(!overlay){overlay=doc.createElement('div');overlay.id='cel-a4-guides';overlay.setAttribute('aria-hidden','true');overlay.setAttribute('contenteditable','false');overlay.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:2;';doc.documentElement.appendChild(overlay);}
-  const contentHeight=Math.max(body.scrollHeight,body.getBoundingClientRect().height);
-  const pages=Math.max(1,Math.ceil(contentHeight/step));
-  const signature=[width,pages,pageHeight].join(':');
-  if(overlay.dataset.signature!==signature){
-   overlay.replaceChildren();overlay.dataset.signature=signature;
-   for(let i=0;i<pages;i++){
-    const guide=doc.createElement('div');guide.style.cssText='position:absolute;left:50%;transform:translateX(-50%);width:'+width+'px;top:'+(i*step+pageHeight-24)+'px;text-align:right;padding-right:14px;box-sizing:border-box;color:#a49a90;font:11px Arial;pointer-events:none;';
-    guide.textContent='Page '+(i+1);overlay.appendChild(guide);
+  // Layout-only CSS: no page break, wrapper or spacing is inserted into the story HTML.
+  sheet.textContent='';
+  const children=[...body.children],origin=body.getBoundingClientRect().top;
+  const blocks=children.map((el,i)=>{const r=el.getBoundingClientRect(),cs=doc.defaultView.getComputedStyle(el);return {i:i+1,top:r.top-origin,bottom:r.bottom-origin,margin:parseFloat(cs.marginTop)||0};}).filter(r=>r.bottom>r.top);
+  const naturalHeight=body.getBoundingClientRect().height;
+  const starts=[0],ends=[],rules=[];let offset=0,pageStart=0,pageEnd=pageHeight,hasBlock=false;
+  // Move complete paragraphs to the next sheet, leaving both bottom and top margins.
+  for(const block of blocks){
+   let top=block.top+offset,bottom=block.bottom+offset;
+   if(hasBlock&&bottom>pageEnd-pad){
+    const previousEnd=pageEnd;
+    ends.push(previousEnd);pageStart=previousEnd+gap;starts.push(pageStart);
+    const extra=Math.max(0,pageStart+pad-top);
+    if(extra){rules.push('body#tinymce > :nth-child('+block.i+'){margin-top:'+(block.margin+extra)+'px !important;}');offset+=extra;top+=extra;bottom+=extra;}
+    pageEnd=pageStart+pageHeight;hasBlock=false;
    }
+   // An unusually long indivisible block gets an extended sheet rather than a line through it.
+   if(bottom>pageEnd-pad)pageEnd=Math.ceil(bottom+pad);
+   hasBlock=true;
   }
-  // A continuous editing surface keeps selection, undo, formatting and spellcheck intact.
-  // Boundary lines are visual estimates, not destructive HTML page breaks.
-  body.style.backgroundImage='repeating-linear-gradient(to bottom,transparent 0,transparent '+(pageHeight-1)+'px,#d2c7ba '+(pageHeight-1)+'px,#d2c7ba '+pageHeight+'px,#f2ede7 '+pageHeight+'px,#f2ede7 '+step+'px)';
-  pageLayout={frame,step,pages};
+  pageEnd=Math.max(pageEnd,Math.ceil(naturalHeight+offset));ends.push(pageEnd);
+  const stops=[];
+  starts.forEach((start,i)=>{const end=ends[i];stops.push('#fff '+start+'px','#fff '+Math.max(start,end-1)+'px','#d2c7ba '+Math.max(start,end-1)+'px','#d2c7ba '+end+'px');if(i+1<starts.length)stops.push('#ebe5de '+end+'px','#ebe5de '+starts[i+1]+'px');});
+  sheet.textContent=rules.join('\n')+'\nbody#tinymce{min-height:'+pageEnd+'px!important;background-image:linear-gradient(to bottom,'+stops.join(',')+')!important;}';
+  body.style.backgroundImage='';
+  overlay.replaceChildren();
+  ends.forEach((end,i)=>{const guide=doc.createElement('div');guide.style.cssText='position:absolute;left:50%;transform:translateX(-50%);width:'+width+'px;top:'+(end-25)+'px;text-align:right;padding-right:14px;box-sizing:border-box;color:#a49a90;font:11px Arial;pointer-events:none;';guide.textContent='Page '+(i+1);overlay.appendChild(guide);});
+  const pages=starts.length;pageLayout={frame,step,pages,starts};
   if(pageTools){pageTools.querySelector('.draft-page-count').textContent=pages+' page'+(pages>1?'s':'');pageTools.querySelector('.draft-page-number').max=pages;}
-  return Math.max(pageHeight,contentHeight+24);
+  return Math.max(pageEnd,body.getBoundingClientRect().height);
  }
- function goPage(n){if(!pageLayout)return;const {frame,step,pages}=pageLayout;n=Math.max(1,Math.min(pages,Number(n)||1));pageTools.querySelector('.draft-page-number').value=n;window.scrollTo({top:window.scrollY+frame.getBoundingClientRect().top+(n-1)*step-130,behavior:'smooth'});}
+ function goPage(n){if(!pageLayout)return;const {frame,step,pages}=pageLayout;n=Math.max(1,Math.min(pages,Number(n)||1));pageTools.querySelector('.draft-page-number').value=n;window.scrollTo({top:window.scrollY+frame.getBoundingClientRect().top+(pageLayout.starts?.[n-1]??(n-1)*step)-130,behavior:'smooth'});}
  if(pageTools){
   const number=pageTools.querySelector('.draft-page-number');
   pageTools.querySelector('.draft-page-go').addEventListener('click',()=>goPage(number.value));
   pageTools.querySelector('.draft-page-prev').addEventListener('click',()=>goPage(Number(number.value)-1));
   pageTools.querySelector('.draft-page-next').addEventListener('click',()=>goPage(Number(number.value)+1));
   number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goPage(number.value);}});
-  window.addEventListener('scroll',()=>{if(!pageLayout||document.activeElement===number)return;const {frame,step,pages}=pageLayout;number.value=Math.max(1,Math.min(pages,Math.floor((130-frame.getBoundingClientRect().top)/step)+1));},{passive:true});
+  window.addEventListener('scroll',()=>{if(!pageLayout||document.activeElement===number)return;const {frame,step,pages}=pageLayout;number.value=Math.max(1,Math.min(pages,(pageLayout.starts||[]).filter(start=>start<=130-frame.getBoundingClientRect().top).length||1));},{passive:true});
   const findButton=pageTools.querySelector('.draft-find');
   const search=document.createElement('input');search.type='search';search.placeholder='Mot ou expression…';search.setAttribute('aria-label','Rechercher dans le texte');search.hidden=true;search.style.cssText='width:180px;max-width:100%';
   const feedback=document.createElement('span');feedback.style.fontSize='12px';pageTools.append(search,feedback);

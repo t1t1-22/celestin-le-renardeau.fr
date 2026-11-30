@@ -106,6 +106,26 @@ final class Celestin_Drafts {
 .cel-drafts .draft-status[data-status=production],.cel-drafts .draft-status[data-status=writing]{background:#fff0dd;color:#9a501d}.cel-drafts .draft-status[data-status=ready],.cel-drafts .draft-status[data-status=published]{background:#e8f3e8;color:#35623c}.cel-drafts .draft-status[data-status=review]{background:#f1eafa;color:#704d8c}
 .cel-drafts .draft-list-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0}
 .cel-drafts .draft-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cel-drafts{max-width:none}
+.cel-drafts .draft-card-link{color:inherit;text-decoration:none;cursor:pointer;box-sizing:border-box;min-width:0}
+.cel-drafts .draft-card-link h2{color:#75421f}.cel-drafts .draft-card-link:hover h2{text-decoration:underline;text-underline-offset:3px}
+.cel-drafts .draft-card-link:focus-visible{outline:2px solid #a85722;outline-offset:3px}
+.cel-drafts .draft-card-link .draft-date{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.cel-drafts .draft-card-classification{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px;padding-top:12px;border-top:1px solid #f0e8df}
+.cel-drafts .draft-card-tax{display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.55}
+.cel-drafts .draft-tax-label{display:flex;gap:5px;align-items:center;flex:0 0 88px;color:#786354;font-weight:600}
+.cel-drafts .draft-tax-label .dashicons{font-size:15px;width:15px;height:15px;color:#a86a3c}
+.cel-drafts .draft-tax-values{display:flex;flex-wrap:wrap;gap:4px;min-width:0}
+.cel-drafts .draft-tax-chip{display:inline-block;padding:3px 8px;border-radius:20px;background:#f4eadc;color:#794c29;overflow-wrap:anywhere}
+.cel-drafts [data-kind=event] .draft-tax-chip{background:#fce8d7;color:#9a501d}
+.cel-drafts [data-kind=season] .draft-tax-chip{background:#e8f1e7;color:#416546}
+.cel-drafts .draft-tax-empty{font-style:italic;color:#82766b}
+.cel-drafts .draft-list-tools{align-items:flex-end}.cel-drafts .draft-filters{align-items:flex-end}
+.cel-drafts .draft-filter-field{display:flex;flex-direction:column;gap:5px;font-weight:600;font-size:12px;color:#75675b}
+.cel-drafts .draft-filter-field select{font-weight:400;min-width:145px;max-width:230px}
+.cel-drafts .draft-reset{align-self:center;font-size:12px;color:#8e4a20}
+@media(max-width:782px){.cel-drafts .draft-filter-field{flex:1 1 140px}.cel-drafts .draft-filter-field select{max-width:100%;width:100%;min-width:0}}
+
 .cel-drafts .button,.cel-drafts select{border-radius:8px;min-height:36px;border-color:#d9cabb;color:#68472e;padding:4px 12px}
 .cel-drafts .button-primary{background:var(--accent);border-color:var(--accent);color:white;min-height:39px;padding:5px 18px;font-weight:600}
 .cel-drafts .button-primary:hover,.cel-drafts .button-primary:focus{background:#87421b;border-color:#87421b;color:white}
@@ -135,11 +155,35 @@ final class Celestin_Drafts {
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
    $status_filter=sanitize_key($_GET['progress']??'');
-   $filter=absint($_GET['theme']??0);$terms=[];foreach(self::taxonomies() as $tax=>$label){$ts=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(!is_wp_error($ts))foreach($ts as $t)$terms[$t->term_id]=$t->name;}
-   echo '<form class="draft-filters" method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'"><select name="theme"><option value="0">Tous les thèmes et événements</option>';foreach($terms as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filter,$tid,false).'>'.esc_html($name).'</option>';echo '</select> <select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';echo '</select> <button class="button">Filtrer</button></form></div><div class="draft-grid">';$visible_count=0;
+   $filter_types=['theme'=>['cel_collection','Tous les thèmes','Thème','tag'],'event'=>['cel_book_event','Tous les événements','Événement','calendar-alt'],'season'=>['cel_book_season','Toutes les saisons','Saison','palmtree']];
+   $filters=[];$terms_by_tax=[];
+   foreach($filter_types as $param=>$config){
+    $filters[$param]=absint($_GET[$param]??0);
+    $ts=get_terms(['taxonomy'=>$config[0],'hide_empty'=>false]);$terms_by_tax[$config[0]]=[];
+    if(!is_wp_error($ts))foreach($ts as $t)$terms_by_tax[$config[0]][(int)$t->term_id]=$t->name;
+   }
+   echo '<form class="draft-filters" method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'">';
+   foreach($filter_types as $param=>$config){
+    echo '<label class="draft-filter-field"><span>'.esc_html($config[2]).'</span><select name="'.esc_attr($param).'" aria-label="'.esc_attr($config[2]).'"><option value="0">'.esc_html($config[1]).'</option>';
+    foreach($terms_by_tax[$config[0]] as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filters[$param],$tid,false).'>'.esc_html($name).'</option>';
+    echo '</select></label>';
+   }
+   echo '<label class="draft-filter-field"><span>Avancement</span><select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';
+   echo '</select></label><button class="button">Filtrer</button>';
+   if(array_filter($filters)||$status_filter!=='')echo '<a class="draft-reset" href="'.esc_url(self::url()).'">Réinitialiser</a>';
+   echo '</form></div><div class="draft-grid">';$visible_count=0;
    foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $row){
-    $d=(array)get_post_meta($row->ID,self::META,true);$ids=[];foreach(($d['terms']??[]) as $a)$ids=array_merge($ids,(array)$a);if($filter&&!in_array($filter,$ids,true))continue;if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;$visible_count++;
-    echo '<article class="draft-panel"><h2><a href="'.esc_url(self::url(['id'=>$row->ID])).'">'.esc_html($row->post_title).'</a></h2><span class="draft-status" data-status="'.esc_attr(self::status($d)).'">'.esc_html(self::statuses()[self::status($d)]).'</span><p>'.esc_html(wp_trim_words($d['summary']??$row->post_content,30)).'</p><p>'.esc_html(implode(' · ',array_intersect_key($terms,array_flip($ids)))).'</p><p class="draft-date">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).'</p></article>';
+    $d=(array)get_post_meta($row->ID,self::META,true);
+    foreach($filter_types as $param=>$config){$selected_ids=array_map('absint',(array)($d['terms'][$config[0]]??[]));if($filters[$param]&&!in_array($filters[$param],$selected_ids,true))continue 2;}
+    if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;$visible_count++;
+    echo '<a class="draft-panel draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"><h2>'.esc_html($row->post_title).'</h2><span class="draft-status" data-status="'.esc_attr(self::status($d)).'">'.esc_html(self::statuses()[self::status($d)]).'</span><p>'.esc_html(wp_trim_words($d['summary']??$row->post_content,30)).'</p><div class="draft-card-classification">';
+    foreach($filter_types as $param=>$config){
+     $names=array_intersect_key($terms_by_tax[$config[0]],array_flip(array_map('absint',(array)($d['terms'][$config[0]]??[]))));
+     echo '<div class="draft-card-tax" data-kind="'.esc_attr($param).'"><span class="draft-tax-label"><span class="dashicons dashicons-'.esc_attr($config[3]).'" aria-hidden="true"></span>'.esc_html($config[2]).'</span><span class="draft-tax-values">';
+     if($names)foreach($names as $name)echo '<span class="draft-tax-chip">'.esc_html($name).'</span>';else echo '<span class="draft-tax-empty">Non renseigné</span>';
+     echo '</span></div>';
+    }
+    echo '</div><p class="draft-date">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></p></a>';
    }if(!$visible_count)echo '<div class="draft-empty"><strong>Aucune ébauche ici pour le moment.</strong><p>Crée une histoire ou modifie les filtres pour retrouver tes textes.</p></div>';echo '</div>';
    echo '</div>';return;
   }

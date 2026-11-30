@@ -8,6 +8,7 @@ final class Celestin_Drafts {
   add_action('init',[self::class,'register'],35);
   add_action('admin_menu',[self::class,'menu'],95);
   add_action('admin_post_cel_draft_save',[self::class,'save']);
+  add_action('admin_post_cel_draft_export',[self::class,'export']);
   add_action('wp_ajax_cel_draft_term',[self::class,'create_term']);
  }
  static function register(){
@@ -84,7 +85,99 @@ final class Celestin_Drafts {
   update_post_meta($id,self::META,wp_slash($d));
   wp_safe_redirect(self::url(['id'=>$id,'tab'=>$tab,'saved'=>1]));exit;
  }
- static function editor($value,$key){echo '<div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['content_style'=>'body#tinymce { max-width: 860px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box; font-size: 17px; line-height: 1.85; color: #46362c; background: #fffdfa; overflow-wrap: break-word; } body#tinymce p { margin: 0 0 1em; } @media(max-width:600px){ body#tinymce { padding: 18px; } }']]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
+ static function export(){
+  if(!current_user_can('manage_options'))wp_die('Accès refusé.');
+  check_admin_referer('cel_draft_export');
+  $v=wp_unslash($_POST);$id=absint($v['id']??0);$p=$id?self::get($id):null;
+  if($id&&!$p)wp_die('Ébauche introuvable.');
+  $tab=sanitize_key($v['tab']??'original');$labels=['original'=>'Texte original','audio'=>'Adaptation audio','book'=>'Adaptation livre'];
+  $format=sanitize_key($v['format']??'print');
+  if(!isset($labels[$tab])||!in_array($format,['print','pdf','docx'],true))wp_die('Format invalide.');
+  $d=$id?(array)get_post_meta($id,self::META,true):[];
+  $title=sanitize_text_field($v['title']??($p?$p->post_title:'Sans titre'))?:'Sans titre';
+  $content=self::clean($v['content']??'');$summary=(string)($d['summary']??'');
+  $categories=[];
+  foreach(self::taxonomies() as $tax=>$label){
+   $names=[];foreach((array)($d['terms'][$tax]??[]) as $tid){$term=get_term(absint($tid),$tax);if($term&&!is_wp_error($term))$names[]=$term->name;}
+   if($names)$categories[$label]=implode(' · ',$names);
+  }
+  $filename=(sanitize_title($title)?:'ebauche').'-'.sanitize_title($labels[$tab]);
+  if($format==='docx'){self::export_docx($title,$labels[$tab],$categories,$summary,$content,$filename);}
+  nocache_headers();header('Content-Type: text/html; charset=UTF-8');header('X-Robots-Tag: noindex, nofollow');
+  header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: https: http:; base-uri 'none'; form-action 'none'");
+  echo '<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>'.esc_html($filename).'</title><style>@page{size:A4;margin:22mm 20mm}*{box-sizing:border-box}body{font:12pt/1.65 Georgia,serif;color:#302820;margin:0 auto;max-width:175mm;padding:20px}h1{font: bold 25pt/1.2 Arial,sans-serif;color:#75421f;margin:6px 0 12px}h2{font: bold 13pt Arial,sans-serif;color:#75421f;margin:24px 0 8px}p{margin:0 0 1em}.version{font:10pt Arial,sans-serif;color:#786354;text-transform:uppercase;letter-spacing:1px}.meta{font:10pt/1.6 Arial,sans-serif;padding:12px 0;border-top:1px solid #d9cabb;border-bottom:1px solid #d9cabb}.meta div{margin:2px 0}.story{overflow-wrap:anywhere}.story img{max-width:100%;height:auto}.story table{max-width:100%;border-collapse:collapse}.story td,.story th{border:1px solid #ccc;padding:4px}.tools{font:11pt Arial,sans-serif;background:#f8eddf;padding:12px;margin-bottom:24px}.tools button{padding:8px 14px;cursor:pointer}@media print{body{padding:0;max-width:none}.tools{display:none}h1,h2{break-after:avoid}p{orphans:3;widows:3}}</style></head><body>';
+  echo '<div class="tools"><button type="button" onclick="window.print()">'.($format==='pdf'?'Enregistrer en PDF / Imprimer':'Imprimer').'</button> '.($format==='pdf'?'Choisis « Enregistrer au format PDF » dans la fenêtre d’impression.':'Choisis ton imprimante dans la fenêtre d’impression.').'</div>';
+  echo '<div class="version">'.esc_html($labels[$tab]).'</div><h1>'.esc_html($title).'</h1>';
+  if($categories){echo '<div class="meta">';foreach($categories as $label=>$value)echo '<div><strong>'.esc_html($label).' :</strong> '.esc_html($value).'</div>';echo '</div>';}
+  echo '<h2>Résumé</h2><p>'.($summary!==''?nl2br(esc_html($summary)):'Non renseigné').'</p><h2>'.esc_html($labels[$tab]).'</h2><div class="story">'.wp_kses_post(wpautop($content)).'</div><script>window.addEventListener("load",function(){window.print();});</script></body></html>';exit;
+ }
+ static function export_docx($title,$label,$categories,$summary,$content,$filename){
+  $xml=static fn($v)=>htmlspecialchars((string)$v,ENT_XML1|ENT_QUOTES|ENT_SUBSTITUTE,'UTF-8');
+  $run=static function($text,$bold=false,$italic=false,$underline=false)use($xml){
+   $out='<w:r>';if($bold||$italic||$underline)$out.='<w:rPr>'.($bold?'<w:b/>':'').($italic?'<w:i/>':'').($underline?'<w:u w:val="single"/>':'').'</w:rPr>';
+   $parts=preg_split('/\r\n|\r|\n/',(string)$text);
+   foreach($parts as $i=>$part){if($i)$out.='<w:br/>';$out.='<w:t xml:space="preserve">'.$xml($part).'</w:t>';}
+   return $out.'</w:r>';
+  };
+  $para=static function($runs,$style='Normal')use($xml){return '<w:p><w:pPr><w:pStyle w:val="'.$xml($style).'"/></w:pPr>'.$runs.'</w:p>';};
+  $body=$para($run($title),'Title').$para($run($label),'Subtitle');
+  foreach($categories as $key=>$value)$body.=$para($run($key.' : ',true).$run($value),'Metadata');
+  $body.=$para($run('Résumé'),'Heading1').$para($run($summary!==''?$summary:'Non renseigné')).$para($run($label),'Heading1');
+  // Convert the writing editor HTML to native editable Word paragraphs and runs.
+  if(class_exists('DOMDocument')){
+   $dom=new DOMDocument();$previous=libxml_use_internal_errors(true);
+   $dom->loadHTML('<?xml encoding="UTF-8"><html><body>'.wpautop($content).'</body></html>',LIBXML_NONET);
+   libxml_clear_errors();libxml_use_internal_errors($previous);
+   $inline=function($node,$b=false,$i=false,$u=false)use(&$inline,$run){
+    if($node->nodeType===XML_TEXT_NODE)return $run($node->nodeValue,$b,$i,$u);
+    if($node->nodeType!==XML_ELEMENT_NODE)return '';
+    $tag=strtolower($node->nodeName);if(in_array($tag,['script','style','img'],true))return '';
+    if($tag==='br')return '<w:r><w:br/></w:r>';
+    $b=$b||in_array($tag,['b','strong'],true);$i=$i||in_array($tag,['i','em'],true);$u=$u||$tag==='u';
+    $out='';foreach($node->childNodes as $child)$out.=$inline($child,$b,$i,$u);return $out;
+   };
+   $blocks=function($node)use(&$blocks,$inline,$para,$run){
+    $out='';$pending='';
+    foreach($node->childNodes as $child){
+     $tag=strtolower($child->nodeName);
+     if($child->nodeType===XML_ELEMENT_NODE&&in_array($tag,['p','div','section','article','blockquote','h1','h2','h3','h4','h5','h6','ul','ol','li','table','tr','td','th'],true)){
+      if($pending!==''){$out.=$para($pending);$pending='';}
+      if(in_array($tag,['div','section','article','ul','ol','table','tr'],true))$out.=$blocks($child);
+      else{$prefix=$tag==='li'?($node->nodeName==='ol'?'– ':'• '):'';$out.=$para(($prefix!==''?$run($prefix):'').$inline($child),preg_match('/^h[1-6]$/',$tag)?'Heading1':'Normal');}
+     }elseif($child->nodeType!==XML_TEXT_NODE||trim($child->nodeValue)!=='')$pending.=$inline($child);
+    }
+    if($pending!=='')$out.=$para($pending);return $out;
+   };
+   $htmlbody=$dom->getElementsByTagName('body')->item(0);
+   if($htmlbody)$body.=$blocks($htmlbody);
+  }else{
+   $plain=html_entity_decode(wp_strip_all_tags(preg_replace('/<\/(?:p|div|li|h[1-6])>|<br\s*\/?>/i',"\n",$content)),ENT_QUOTES,'UTF-8');
+   foreach(preg_split('/\R/',$plain) as $line)$body.=$para($run($line));
+  }
+  $ns='http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  $document='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="'.$ns.'"><w:body>'.$body.'<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1247" w:right="1134" w:bottom="1247" w:left="1134"/></w:sectPr></w:body></w:document>';
+  $styles='<?xml version="1.0" encoding="UTF-8"?><w:styles xmlns:w="'.$ns.'"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Georgia" w:hAnsi="Georgia"/><w:sz w:val="24"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="180" w:line="360" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>';
+  foreach(['Title'=>[48,'75421F',true],'Subtitle'=>[22,'786354',false],'Heading1'=>[28,'75421F',true],'Metadata'=>[20,'65584E',false]] as $key=>$style){
+   $styles.='<w:style w:type="paragraph" w:styleId="'.$key.'"><w:name w:val="'.$key.'"/><w:basedOn w:val="Normal"/><w:pPr>'.(in_array($key,['Title','Heading1'],true)?'<w:keepNext/>':'').'<w:spacing w:before="120" w:after="120"/></w:pPr><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/>'.($style[2]?'<w:b/>':'').'<w:color w:val="'.$style[1].'"/><w:sz w:val="'.$style[0].'"/></w:rPr></w:style>';
+  }
+  $styles.='</w:styles>';
+  $files=[
+   '[Content_Types].xml'=>'<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>',
+   '_rels/.rels'=>'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+   'word/document.xml'=>$document,
+   'word/styles.xml'=>$styles,
+   'word/_rels/document.xml.rels'=>'<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'
+  ];
+  // Small uncompressed ZIP package; no additional PHP extensions or libraries required.
+  $zip='';$central='';$count=0;
+  foreach($files as $name=>$data){$offset=strlen($zip);$size=strlen($data);$crc=crc32($data);$n=strlen($name);
+   $zip.=pack('VvvvvvVVVvv',0x04034b50,20,0,0,0,33,$crc,$size,$size,$n,0).$name.$data;
+   $central.=pack('VvvvvvvVVVvvvvvVV',0x02014b50,20,20,0,0,0,33,$crc,$size,$size,$n,0,0,0,0,0,$offset).$name;$count++;
+  }
+  $offset=strlen($zip);$zip.=$central.pack('VvvvvVVv',0x06054b50,0,0,$count,$count,strlen($central),$offset,0);
+  nocache_headers();header('Content-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document');header('Content-Disposition: attachment; filename="'.$filename.'.docx"');header('Content-Length: '.strlen($zip));header('X-Content-Type-Options: nosniff');echo $zip;exit;
+ }
+ static function editor($value,$key){echo '<div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'"><button type="button" class="button" data-export-format="print"><span class="dashicons dashicons-printer" aria-hidden="true"></span> Imprimer</button><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> PDF</button><button type="button" class="button" data-export-format="docx"><span class="dashicons dashicons-media-document" aria-hidden="true"></span> Word</button></span></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['content_style'=>'body#tinymce { max-width: 860px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box; font-size: 17px; line-height: 1.85; color: #46362c; background: #fffdfa; overflow-wrap: break-word; } body#tinymce p { margin: 0 0 1em; } @media(max-width:600px){ body#tinymce { padding: 18px; } }']]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
  static function render(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['id']??0);$p=$id?self::get($id):null;
@@ -139,7 +232,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
 .cel-drafts .draft-progress-field p{margin:0}
 .cel-drafts .cel-draft-font-control{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid #eee3d7;background:#fcf8f3;border-radius:10px;font-size:12px;color:#725e4d}
-.cel-drafts .cel-draft-font-control label{font-weight:600}.cel-drafts .cel-draft-font-control select{min-height:30px;padding:0 9px}
+.cel-drafts .draft-export-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}.cel-drafts .draft-export-actions .button{display:inline-flex;align-items:center;gap:5px;font-size:12px;min-height:32px}.cel-drafts .draft-export-actions .dashicons{font-size:16px;width:16px;height:16px}.cel-drafts .cel-draft-font-control label{font-weight:600}.cel-drafts .cel-draft-font-control select{min-height:30px;padding:0 9px}
 .cel-drafts .wp-editor-wrap{border:1px solid #e4d8c9;border-radius:12px;background:#fffdfa;overflow:hidden}
 .cel-drafts .wp-editor-tools{padding:0 9px;background:#faf5ee}.cel-drafts .wp-switch-editor{border:0;border-radius:6px 6px 0 0;background:#f0e7dc;color:#756454}
 .cel-drafts .tmce-active .switch-tmce,.cel-drafts .html-active .switch-html{background:white;color:#8e4a20}
@@ -239,6 +332,17 @@ final class Celestin_Drafts {
  <script>
  document.addEventListener('DOMContentLoaded',()=>{
  const root=document.querySelector('.cel-drafts');if(!root)return;
+ root.querySelectorAll('[data-export-format]').forEach(button=>button.addEventListener('click',()=>{
+  const group=button.closest('[data-export-tab]');
+  const tab=group.dataset.exportTab, format=button.dataset.exportFormat;
+  const editor=window.tinymce&&tinymce.get('cel_draft_'+tab);
+  const area=document.getElementById('cel_draft_'+tab);
+  const content=editor&&!editor.isHidden()?editor.getContent():area?.value||'';
+  const form=document.createElement('form');form.method='POST';form.action=root.querySelector('form[action]')?.action||'admin-post.php';form.target='_blank';
+  const payload={action:'cel_draft_export',_wpnonce:group.dataset.exportNonce,id:root.querySelector('input[name="id"]')?.value||'0',title:document.getElementById('cel-draft-title')?.value||'',tab,format,content};
+  Object.entries(payload).forEach(([name,value])=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);});
+  document.body.append(form);form.submit();form.remove();
+ }));
  function ed(){return window.tinymce&&tinymce.activeEditor}
  function count(){root.querySelectorAll('.cel-wordcount').forEach(el=>{const e=window.tinymce&&tinymce.get(el.dataset.editor);const raw=e&&!e.isHidden()?e.getContent({format:'text'}):document.getElementById(el.dataset.editor).value;const doc=new DOMParser().parseFromString(raw,'text/html');const s=(doc.body.textContent||'').trim();el.textContent=(s?s.split(/\s+/).length:0)+' mots';});}
  root.querySelectorAll('.tax-group').forEach(group=>{

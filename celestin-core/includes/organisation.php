@@ -4,7 +4,7 @@ final class Celestin_Organisation {
     const SLUG='cel-organisation';
     const CAP='manage_options';
     const OPTION='celestin_organisation_v1';
-    const TABS=['dashboard'=>'Tableau de bord','launch'=>'Le lancement','planning'=>'Mon planning','books'=>'Livres en production','audio'=>'Audios en production','gallery'=>'Illustrations annexes','characters'=>'Fiches personnages','activities'=>'Activités','editorial'=>'Calendrier éditorial','stats'=>'Mes statistiques','ideas'=>'Ma boîte à idées'];
+    const TABS=['dashboard'=>'Tableau de bord','launch'=>'Le lancement','planning'=>'Mon planning','characters'=>'Fiches personnages','activities'=>'Activités','editorial'=>'Calendrier éditorial','stats'=>'Mes statistiques','ideas'=>'Ma boîte à idées'];
     static function init(): void {
         add_action('admin_menu',[self::class,'menu'],90);
         add_action('admin_post_cel_org_save',[self::class,'save']);
@@ -57,6 +57,12 @@ final class Celestin_Organisation {
         if(isset($_GET['saved']))echo '<div class="notice notice-success is-dismissible"><p>Organisation enregistrée.</p></div>';
         if($tab==='dashboard'||$tab==='stats'){
             echo '<div class="org-card"><h2>Objectif : lancement le 1er mai 2027</h2><p>La tradition de mai · Illustrations, relectures, mise en page et impression.</p></div><div class="org-grid">';
+            if(class_exists('Celestin_Drafts')){
+                $drafts=get_posts(['post_type'=>Celestin_Drafts::TYPE,'post_status'=>'private','numberposts'=>-1]);
+                $ready=0;foreach($drafts as $draft){$meta=(array)get_post_meta($draft->ID,Celestin_Drafts::META,true);if(in_array(Celestin_Drafts::status($meta),['ready','published'],true))$ready++;}
+                $total=count($drafts);$pct=$total?round(100*$ready/$total):0;
+                echo '<section class="org-card"><h2><a href="'.esc_url(Celestin_Drafts::url()).'">Mes ébauches</a></h2><div class="org-number">'.esc_html($ready.' / '.$total).'</div><div class="org-bar"><span style="width:'.esc_attr($pct).'%"></span></div><p>Ébauches prêtes à publier ou publiées</p></section>';
+            }
             foreach($data as $key=>$rows){if(!isset(self::TABS[$key]))continue;[$done,$total]=self::progress($rows);$pct=$total?round(100*$done/$total):0;
             echo '<section class="org-card"><h2><a href="'.esc_url(self::url($key)).'">'.esc_html(self::TABS[$key]).'</a></h2><div class="org-number">'.esc_html($done.' / '.$total).'</div><div class="org-bar"><span style="width:'.esc_attr($pct).'%"></span></div><p>'.esc_html($pct).'% terminé · '.esc_html(array_sum(array_column($rows,'minutes'))).' min enregistrées</p></section>';
             }echo '</div></div>';return;

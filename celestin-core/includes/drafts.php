@@ -84,26 +84,67 @@ final class Celestin_Drafts {
   update_post_meta($id,self::META,wp_slash($d));
   wp_safe_redirect(self::url(['id'=>$id,'tab'=>$tab,'saved'=>1]));exit;
  }
- static function editor($value,$key){echo '<div class="cel-draft-font-control" style="display:flex;align-items:center;gap:8px;margin:14px 0 6px"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
+ static function editor($value,$key){echo '<div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['content_style'=>'body#tinymce { max-width: 860px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box; font-size: 17px; line-height: 1.85; color: #46362c; background: #fffdfa; overflow-wrap: break-word; } body#tinymce p { margin: 0 0 1em; } @media(max-width:600px){ body#tinymce { padding: 18px; } }']]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
  static function render(){
   if(!current_user_can('manage_options'))return;
   $id=absint($_GET['id']??0);$p=$id?self::get($id):null;
   $tabs=['original'=>'Texte original','audio'=>'Adaptation audio','book'=>'Adaptation livre','info'=>'Informations','history'=>'Versions'];
   $tab=sanitize_key($_GET['tab']??'original');if(!isset($tabs[$tab]))$tab='original';
-  echo '<div class="wrap cel-drafts"><h1>Mes ébauches</h1><style>.cel-drafts{max-width:1280px}.cel-drafts h1{color:#8e4a20}.cel-drafts .draft-panel{background:white;border:1px solid #e6ddd3;border-radius:12px;padding:20px;margin-top:18px}.cel-drafts .draft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.cel-drafts .draft-panel textarea:not(.wp-editor-area){width:100%;min-height:80px}.cel-drafts .draft-panel input[type=text]{width:100%}.cel-drafts .page-row{border:1px solid #e6ddd3;padding:12px;border-radius:8px;margin:12px 0}.cel-drafts .spread{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#d9d3ca;padding:8px;margin-top:8px}.cel-drafts .spread>div{background:white;padding:14px;min-height:150px;overflow-wrap:anywhere;white-space:pre-wrap}.cel-drafts .spread img{max-width:100%;height:auto}.cel-drafts .single{grid-template-columns:1fr}.cel-drafts .button-primary{background:#a85722;border-color:#a85722}@media(max-width:782px){.cel-drafts .spread{grid-template-columns:1fr}}</style>';
+  echo '<div class="wrap cel-drafts"><header class="draft-hero"><div><span class="draft-eyebrow">MON ATELIER CRÉATIF</span><h1>Mes ébauches</h1><p>Un endroit pour imaginer, écrire et faire grandir les histoires de Célestin.</p></div><span class="dashicons dashicons-edit-page" aria-hidden="true"></span></header><style>.cel-drafts{max-width:1280px}.cel-drafts h1{color:#8e4a20}.cel-drafts .draft-panel{background:white;border:1px solid #e6ddd3;border-radius:12px;padding:20px;margin-top:18px}.cel-drafts .draft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.cel-drafts .draft-panel textarea:not(.wp-editor-area){width:100%;min-height:80px}.cel-drafts .draft-panel input[type=text]{width:100%}.cel-drafts .page-row{border:1px solid #e6ddd3;padding:12px;border-radius:8px;margin:12px 0}.cel-drafts .spread{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#d9d3ca;padding:8px;margin-top:8px}.cel-drafts .spread>div{background:white;padding:14px;min-height:150px;overflow-wrap:anywhere;white-space:pre-wrap}.cel-drafts .spread img{max-width:100%;height:auto}.cel-drafts .single{grid-template-columns:1fr}.cel-drafts .button-primary{background:#a85722;border-color:#a85722}@media(max-width:782px){.cel-drafts .spread{grid-template-columns:1fr}}
+.cel-drafts{--ink:#46362c;--accent:#a85722;--line:#eadfd3;--paper:#fffdfa;max-width:1320px;padding:8px 0 36px;color:var(--ink);font-size:14px}
+.cel-drafts .draft-hero{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:26px 30px;background:linear-gradient(115deg,#fff7eb,#f5e3d1);border:1px solid #e8d5c1;border-radius:20px;margin:12px 0 22px}
+.cel-drafts .draft-hero h1{font-size:30px;font-weight:650;line-height:1.2;padding:0;margin:6px 0 8px;letter-spacing:-.7px;color:#75421f}
+.cel-drafts .draft-eyebrow{font-size:10px;font-weight:700;letter-spacing:2px;color:#a66a3d}
+.cel-drafts .draft-hero p{margin:0;color:#786354;font-size:14px}.cel-drafts .draft-hero .dashicons{font-size:50px;width:50px;height:50px;color:#bc7947;margin-right:8px}
+.cel-drafts .draft-panel{border-color:var(--line);border-radius:18px;padding:28px;box-shadow:0 4px 20px #6b432008;background:#fff;margin-top:18px}
+.cel-drafts .draft-grid{grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:18px;margin:20px 0}
+.cel-drafts .draft-grid .draft-panel{margin:0;display:flex;flex-direction:column;gap:9px;min-height:180px;padding:22px;border-top:3px solid #e8ae79;transition:box-shadow .16s,transform .16s}
+.cel-drafts .draft-grid .draft-panel:hover{box-shadow:0 8px 24px #75421f12;transform:translateY(-2px)}
+.cel-drafts .draft-grid h2{margin:0;font-size:20px;line-height:1.35}.cel-drafts .draft-grid h2 a{color:#75421f;text-decoration:none}.cel-drafts .draft-grid h2 a:hover{text-decoration:underline}
+.cel-drafts .draft-grid p{margin:0;line-height:1.65;color:#65584e}.cel-drafts .draft-grid .draft-date{margin-top:auto;padding-top:12px;font-size:12px;color:#786f65;border-top:1px solid #f0e8df}
+.cel-drafts .draft-status{display:inline-flex;align-self:flex-start;border-radius:99px;background:#f3eee6;color:#745c44;padding:5px 11px;font-size:12px;font-weight:600;line-height:1.4}
+.cel-drafts .draft-status[data-status=production],.cel-drafts .draft-status[data-status=writing]{background:#fff0dd;color:#9a501d}.cel-drafts .draft-status[data-status=ready],.cel-drafts .draft-status[data-status=published]{background:#e8f3e8;color:#35623c}.cel-drafts .draft-status[data-status=review]{background:#f1eafa;color:#704d8c}
+.cel-drafts .draft-list-tools{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:20px 0}
+.cel-drafts .draft-filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.cel-drafts .button,.cel-drafts select{border-radius:8px;min-height:36px;border-color:#d9cabb;color:#68472e;padding:4px 12px}
+.cel-drafts .button-primary{background:var(--accent);border-color:var(--accent);color:white;min-height:39px;padding:5px 18px;font-weight:600}
+.cel-drafts .button-primary:hover,.cel-drafts .button-primary:focus{background:#87421b;border-color:#87421b;color:white}
+.cel-drafts .draft-back{display:inline-flex;gap:6px;align-items:center;color:#8e4a20;text-decoration:none;font-weight:600}
+.cel-drafts .nav-tab-wrapper{display:flex;flex-wrap:wrap;gap:6px;border:0;padding:7px;background:#eae2d9;border-radius:13px;margin:16px 0}
+.cel-drafts .nav-tab{float:none;margin:0;padding:11px 16px;border:0;background:transparent;color:#66594d;font-size:13px;font-weight:600;border-radius:8px;line-height:1.4}
+.cel-drafts .nav-tab:hover{background:#f8f2eb;color:#75421f}.cel-drafts .nav-tab-active,.cel-drafts .nav-tab-active:hover{background:white;color:#984b1e;box-shadow:0 2px 6px #6b432012}
+.cel-drafts .draft-heading{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:22px;margin-bottom:24px}
+.cel-drafts .draft-heading label{font-size:12px;font-weight:600;color:#75675b;display:block;margin-bottom:6px}
+.cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
+.cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
+.cel-drafts .draft-progress-field p{margin:0}
+.cel-drafts .cel-draft-font-control{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid #eee3d7;background:#fcf8f3;border-radius:10px;font-size:12px;color:#725e4d}
+.cel-drafts .cel-draft-font-control label{font-weight:600}.cel-drafts .cel-draft-font-control select{min-height:30px;padding:0 9px}
+.cel-drafts .wp-editor-wrap{border:1px solid #e4d8c9;border-radius:12px;background:#fffdfa;overflow:hidden}
+.cel-drafts .wp-editor-tools{padding:0 9px;background:#faf5ee}.cel-drafts .wp-switch-editor{border:0;border-radius:6px 6px 0 0;background:#f0e7dc;color:#756454}
+.cel-drafts .tmce-active .switch-tmce,.cel-drafts .html-active .switch-html{background:white;color:#8e4a20}
+.cel-drafts .wp-editor-container,.cel-drafts .mce-panel{border-color:#e4d8c9!important}
+.cel-drafts .mce-toolbar-grp{background:#faf5ee!important;padding:5px 8px!important}.cel-drafts .mce-btn:hover{background:#f0e4d5!important}
+.cel-drafts .wp-editor-area{line-height:1.8;background:#fffdfa}
+.cel-drafts .cel-wordcount{display:inline-block;margin:12px 0;color:#76685c;font-size:12px;font-weight:600;background:#f5efe7;border-radius:20px;padding:5px 12px}
+.cel-drafts .draft-savebar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:24px -28px -28px;padding:14px 28px;background:#fffdf9;border-top:1px solid #eee4da;border-radius:0 0 18px 18px;box-shadow:0 -4px 16px #56381906}
+.cel-drafts .draft-savebar small{color:#77695c}
+.cel-drafts .draft-archive{color:#77695c;overflow:auto}.cel-drafts .draft-archive summary{cursor:pointer;font-weight:600}.cel-drafts .draft-empty{grid-column:1/-1;text-align:center;padding:44px 20px;background:#fffdfa;border:1px dashed #e2d2c2;border-radius:14px;color:#77695c}
+@media(max-width:782px){.cel-drafts .draft-hero{padding:20px}.cel-drafts .draft-hero h1{font-size:25px}.cel-drafts .draft-hero .dashicons{display:none}.cel-drafts .draft-panel{padding:16px}.cel-drafts .draft-heading{grid-template-columns:1fr;gap:12px}.cel-drafts .draft-title-field input[type=text]{font-size:21px}.cel-drafts .nav-tab{padding:9px 10px}.cel-drafts .draft-savebar{margin:20px -16px -16px;padding:12px 16px}.cel-drafts .draft-list-tools,.cel-drafts .draft-filters{align-items:stretch}.cel-drafts .draft-filters select{max-width:100%}}
+</style>';
   if(!$p&&!isset($_GET['new'])){
-   echo '<p><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a></p>';
+   echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
    $status_filter=sanitize_key($_GET['progress']??'');
    $filter=absint($_GET['theme']??0);$terms=[];foreach(self::taxonomies() as $tax=>$label){$ts=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(!is_wp_error($ts))foreach($ts as $t)$terms[$t->term_id]=$t->name;}
-   echo '<form method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'"><select name="theme"><option value="0">Tous les thèmes et événements</option>';foreach($terms as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filter,$tid,false).'>'.esc_html($name).'</option>';echo '</select> <select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';echo '</select> <button class="button">Filtrer</button></form><div class="draft-grid">';
+   echo '<form class="draft-filters" method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'"><select name="theme"><option value="0">Tous les thèmes et événements</option>';foreach($terms as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filter,$tid,false).'>'.esc_html($name).'</option>';echo '</select> <select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';echo '</select> <button class="button">Filtrer</button></form></div><div class="draft-grid">';$visible_count=0;
    foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $row){
-    $d=(array)get_post_meta($row->ID,self::META,true);$ids=[];foreach(($d['terms']??[]) as $a)$ids=array_merge($ids,(array)$a);if($filter&&!in_array($filter,$ids,true))continue;if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;
-    echo '<article class="draft-panel"><h2><a href="'.esc_url(self::url(['id'=>$row->ID])).'">'.esc_html($row->post_title).'</a></h2><p><strong>Avancement : </strong>'.esc_html(self::statuses()[self::status($d)]).'</p><p>'.esc_html(wp_trim_words($d['summary']??$row->post_content,30)).'</p><p>'.esc_html(implode(' · ',array_intersect_key($terms,array_flip($ids)))).'</p><p>Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).'</p></article>';
-   }echo '</div>';
+    $d=(array)get_post_meta($row->ID,self::META,true);$ids=[];foreach(($d['terms']??[]) as $a)$ids=array_merge($ids,(array)$a);if($filter&&!in_array($filter,$ids,true))continue;if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;$visible_count++;
+    echo '<article class="draft-panel"><h2><a href="'.esc_url(self::url(['id'=>$row->ID])).'">'.esc_html($row->post_title).'</a></h2><span class="draft-status" data-status="'.esc_attr(self::status($d)).'">'.esc_html(self::statuses()[self::status($d)]).'</span><p>'.esc_html(wp_trim_words($d['summary']??$row->post_content,30)).'</p><p>'.esc_html(implode(' · ',array_intersect_key($terms,array_flip($ids)))).'</p><p class="draft-date">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).'</p></article>';
+   }if(!$visible_count)echo '<div class="draft-empty"><strong>Aucune ébauche ici pour le moment.</strong><p>Crée une histoire ou modifie les filtres pour retrouver tes textes.</p></div>';echo '</div>';
    // Les anciennes listes restent consultables sans recréer des rubriques de production.
    if(class_exists('Celestin_Organisation')){
     $legacy=Celestin_Organisation::data();
-    echo '<details class="draft-panel"><summary>Archives des anciennes tâches de production</summary><p>Anciennes listes conservées en lecture seule. La production se poursuit désormais dans les ébauches.</p>';
+    echo '<details class="draft-panel draft-archive"><summary>Archives des anciennes tâches de production</summary><p>Anciennes listes conservées en lecture seule. La production se poursuit désormais dans les ébauches.</p>';
     foreach(['books'=>'Livres','audio'=>'Audios','gallery'=>'Illustrations annexes'] as $group=>$label){
      $rows=$legacy[$group]??[];if(!$rows)continue;
      echo '<h3>'.esc_html($label).'</h3><table class="widefat striped"><thead><tr><th>Tâche</th><th>Avancement</th><th>Échéance</th><th>Minutes</th><th>Notes</th></tr></thead><tbody>';
@@ -115,16 +156,16 @@ final class Celestin_Drafts {
    echo '</div>';return;
   }
   $d=$p?(array)get_post_meta($id,self::META,true):[];if(!$p)$tab='original';
-  echo '<p><a href="'.esc_url(self::url()).'">← Toutes mes ébauches</a></p>';
+  echo '<p><a class="draft-back" href="'.esc_url(self::url()).'">← Toutes mes ébauches</a></p>';
   if(isset($_GET['saved']))echo '<div class="notice notice-success"><p>Ébauche enregistrée.</p></div>';
   if($p){echo '<nav class="nav-tab-wrapper">';foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'">'.esc_html($label).'</a>';echo '</nav>';}
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
-  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><label>Titre <input type="text" name="title" value="'.esc_attr($p?$p->post_title:'').'"></label>';
+  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'"></div>';
   if($tab!=='history'){
-   echo '<p><label for="cel-draft-progress"><strong>Statut d’avancement</strong></label> <select id="cel-draft-progress" name="progress_status">';
+   echo '<div class="draft-progress-field"><label for="cel-draft-progress">Statut d’avancement</label><select id="cel-draft-progress" name="progress_status">';
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
-   echo '</select></p>';
-  }
+   echo '</select></div>';
+  }echo '</div>';
   if($tab==='original')self::editor($p?$p->post_content:'','original');
   if($tab==='audio'||$tab==='book'){
    echo '<p>Cette adaptation est indépendante du texte original.</p>';
@@ -155,7 +196,7 @@ final class Celestin_Drafts {
   if($tab==='history'){
    echo '<h2>Versions datées</h2>';foreach(array_reverse($d['history']??[]) as $h)echo '<details><summary>'.esc_html($h['date'].' · '.($tabs[$h['tab']]??$h['tab'])).'</summary><div>'.wp_kses_post($h['content']).'</div><button type="submit" class="button" name="version" value="'.esc_attr($h['id']).'" onclick="this.form.operation.value=\'restore\'">Restaurer cette version</button></details>';
    echo '<input type="hidden" name="operation" value="restore">';
-  }else echo '<p><button class="button button-primary" name="operation" value="save">Enregistrer</button></p>';
+  }else echo '<div class="draft-savebar"><small>Ton espace privé · Les modifications sont conservées après enregistrement.</small><button class="button button-primary" name="operation" value="save">Enregistrer les modifications</button></div>';
   echo '</form></div></div>';
   if(in_array($tab,['audio','book'],true))wp_enqueue_media();
   self::script();

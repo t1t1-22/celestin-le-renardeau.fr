@@ -324,7 +324,7 @@ final class Celestin_Drafts {
   $offset=strlen($zip);$zip.=$central.pack('VvvvvVVv',0x06054b50,0,0,$count,$count,strlen($central),$offset,0);
   self::download_document($zip,$filename.'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
  }
- static function editor($value,$key){echo '<div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'"><button type="button" class="button" data-export-format="print"><span class="dashicons dashicons-printer" aria-hidden="true"></span> Imprimer</button><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> PDF</button><button type="button" class="button" data-export-format="docx"><span class="dashicons dashicons-media-document" aria-hidden="true"></span> Word</button></span></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['browser_spellcheck'=>true,'contextmenu'=>false,'content_style'=>'body#tinymce { max-width: 860px; margin: 0 auto; padding: 28px 32px; box-sizing: border-box; font-size: 17px; line-height: 1.85; color: #46362c; background: #fffdfa; overflow-wrap: break-word; } body#tinymce p { margin: 0 0 1em; } @media(max-width:600px){ body#tinymce { padding: 18px; } }']]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
+ static function editor($value,$key){echo '<div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'"><button type="button" class="button" data-export-format="print"><span class="dashicons dashicons-printer" aria-hidden="true"></span> Imprimer</button><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> PDF</button><button type="button" class="button" data-export-format="docx"><span class="dashicons dashicons-media-document" aria-hidden="true"></span> Word</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><strong>Vue A4</strong><span class="draft-page-count">1 page</span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['browser_spellcheck'=>true,'contextmenu'=>false,'plugins'=>'lists,paste,link,fullscreen,searchreplace,wordpress,wpautoresize,wpeditimage,wpdialogs,wplink,wptextpattern,wpview','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '<p class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'"></p>';}
  static function classification_panel($d){
   $groups=[];$filled=0;
   foreach(self::taxonomies() as $tax=>$label){
@@ -428,7 +428,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-activity-tax{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px}.cel-drafts .draft-activity-tax legend{font-weight:600}.cel-drafts .draft-tax-choices{display:flex;flex-wrap:wrap;gap:5px;max-height:180px;overflow:auto}.cel-drafts .draft-tax-choices label{padding:5px 8px;border:1px solid #eadfd3;border-radius:8px;background:white;font-size:12px}.cel-drafts .draft-tax-choices label:has(input:checked){background:#fff0dd;border-color:#e8ae79}
 @media(max-width:900px){.cel-drafts .draft-illustration-row,.cel-drafts .draft-activity-grid{grid-template-columns:1fr}}@media(max-width:600px){.cel-drafts .draft-activity-images{grid-template-columns:1fr}}
 .cel-drafts .cel-draft-font-control{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid #eee3d7;background:#fcf8f3;border-radius:10px;font-size:12px;color:#725e4d}
-.cel-drafts .draft-spell-control{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0 6px}.cel-drafts .draft-spell-control input{margin:0}.cel-drafts .draft-export-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}.cel-drafts .draft-export-actions .button{display:inline-flex;align-items:center;gap:5px;font-size:12px;min-height:32px}.cel-drafts .draft-export-actions .dashicons{font-size:16px;width:16px;height:16px}.cel-drafts .cel-draft-font-control label{font-weight:600}.cel-drafts .cel-draft-font-control select{min-height:30px;padding:0 9px}
+.cel-drafts .draft-spell-control{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0 6px}.cel-drafts .draft-spell-control input{margin:0}.cel-drafts .draft-export-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}.cel-drafts .draft-export-actions .button{display:inline-flex;align-items:center;gap:5px;font-size:12px;min-height:32px}.cel-drafts .draft-export-actions .dashicons{font-size:16px;width:16px;height:16px}.cel-drafts .draft-page-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5eee5;border:1px solid #e8dfd3;padding:10px 12px;border-radius:10px;margin-bottom:8px;position:sticky;top:32px;z-index:10;color:#75421f}.cel-drafts .draft-page-tools input{width:55px;min-height:32px}.cel-drafts .draft-page-tools .button{min-height:32px}.cel-drafts .draft-page-count{margin-right:auto;font-size:12px}.cel-drafts .wp-editor-wrap{max-width:1000px;margin:0 auto}.cel-drafts .draft-page-tools{max-width:1000px;box-sizing:border-box;margin-left:auto;margin-right:auto}.cel-drafts .cel-draft-font-control label{font-weight:600}.cel-drafts .cel-draft-font-control select{min-height:30px;padding:0 9px}
 .cel-drafts .wp-editor-wrap{border:1px solid #e4d8c9;border-radius:12px;background:#fffdfa;overflow:hidden}
 .cel-drafts .wp-editor-tools{padding:0 9px;background:#faf5ee}.cel-drafts .wp-switch-editor{border:0;border-radius:6px 6px 0 0;background:#f0e7dc;color:#756454}
 .cel-drafts .tmce-active .switch-tmce,.cel-drafts .html-active .switch-html{background:white;color:#8e4a20}
@@ -704,6 +704,43 @@ final class Celestin_Drafts {
  });
  applyDraftSpell();
  const resizeBoundEditors=new WeakSet();
+ const pageTools=root.querySelector('.draft-page-tools');
+ let pageLayout=null;
+ // Visual page boundaries are decorations in the iframe, never part of the saved text.
+ function layoutPages(editor,frame,body,doc){
+  const width=body.getBoundingClientRect().width;
+  if(!width)return 0;
+  const pageHeight=Math.round(width*297/210),gap=22,step=pageHeight+gap;
+  const pad=parseFloat(doc.defaultView.getComputedStyle(body).paddingTop)||24;
+  let overlay=doc.getElementById('cel-a4-guides');
+  if(!overlay){overlay=doc.createElement('div');overlay.id='cel-a4-guides';overlay.setAttribute('aria-hidden','true');overlay.setAttribute('contenteditable','false');overlay.style.cssText='position:absolute;inset:0;pointer-events:none;z-index:2;';doc.documentElement.appendChild(overlay);}
+  const contentHeight=Math.max(body.scrollHeight,body.getBoundingClientRect().height);
+  const pages=Math.max(1,Math.ceil(contentHeight/step));
+  const signature=[width,pages,pageHeight].join(':');
+  if(overlay.dataset.signature!==signature){
+   overlay.replaceChildren();overlay.dataset.signature=signature;
+   for(let i=0;i<pages;i++){
+    const guide=doc.createElement('div');guide.style.cssText='position:absolute;left:50%;transform:translateX(-50%);width:'+width+'px;top:'+(i*step+pageHeight-24)+'px;text-align:right;padding-right:14px;box-sizing:border-box;color:#a49a90;font:11px Arial;pointer-events:none;';
+    guide.textContent='Page '+(i+1);overlay.appendChild(guide);
+   }
+  }
+  // A continuous editing surface keeps selection, undo, formatting and spellcheck intact.
+  // Boundary lines are visual estimates, not destructive HTML page breaks.
+  body.style.backgroundImage='repeating-linear-gradient(to bottom,transparent 0,transparent '+(pageHeight-1)+'px,#d2c7ba '+(pageHeight-1)+'px,#d2c7ba '+pageHeight+'px,#f2ede7 '+pageHeight+'px,#f2ede7 '+step+'px)';
+  pageLayout={frame,step,pages};
+  if(pageTools){pageTools.querySelector('.draft-page-count').textContent=pages+' page'+(pages>1?'s':'');pageTools.querySelector('.draft-page-number').max=pages;}
+  return Math.max(pageHeight,contentHeight+24);
+ }
+ function goPage(n){if(!pageLayout)return;const {frame,step,pages}=pageLayout;n=Math.max(1,Math.min(pages,Number(n)||1));pageTools.querySelector('.draft-page-number').value=n;window.scrollTo({top:window.scrollY+frame.getBoundingClientRect().top+(n-1)*step-130,behavior:'smooth'});}
+ if(pageTools){
+  const number=pageTools.querySelector('.draft-page-number');
+  pageTools.querySelector('.draft-page-go').addEventListener('click',()=>goPage(number.value));
+  pageTools.querySelector('.draft-page-prev').addEventListener('click',()=>goPage(Number(number.value)-1));
+  pageTools.querySelector('.draft-page-next').addEventListener('click',()=>goPage(Number(number.value)+1));
+  number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goPage(number.value);}});
+  window.addEventListener('scroll',()=>{if(!pageLayout||document.activeElement===number)return;const {frame,step,pages}=pageLayout;number.value=Math.max(1,Math.min(pages,Math.floor((130-frame.getBoundingClientRect().top)/step)+1));},{passive:true});
+  pageTools.querySelector('.draft-find').addEventListener('click',()=>{const marker=root.querySelector('.cel-wordcount');const editor=marker&&window.tinymce&&tinymce.get(marker.dataset.editor);if(editor&&!editor.isHidden()){try{editor.execCommand('mceSearchReplace');}catch(e){window.alert('Utilise Ctrl + F pour rechercher dans le texte.');}}else window.alert('Utilise Ctrl + F pour rechercher dans le texte.');});
+ }
  function resizeDraftEditors(){
   applyDraftFont();
   applyDraftSpell();
@@ -726,7 +763,7 @@ final class Celestin_Drafts {
    body.style.minHeight='0';
    body.style.overflowY='hidden';
    doc.documentElement.style.overflowY='hidden';
-   const desired=Math.max(420,Math.ceil(body.scrollHeight)+24);
+   const desired=layoutPages(editor,frame,body,doc)||Math.max(420,Math.ceil(body.scrollHeight)+24);
    if(Math.abs(frame.offsetHeight-desired)>3)frame.style.height=desired+'px';
   });
  }

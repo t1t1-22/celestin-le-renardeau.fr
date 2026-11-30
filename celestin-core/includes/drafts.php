@@ -158,7 +158,54 @@ final class Celestin_Drafts {
  }catch(e){msg.textContent=e.message;}finally{button.disabled=false;}}
  button.addEventListener('click',create);field.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();create();}});
  });
- root.addEventListener('input',count);setInterval(count,1200);count();
+ // Ajuster les éditeurs au contenu : aucune barre de défilement dans le texte.
+ const resizeBoundEditors=new WeakSet();
+ function resizeDraftEditors(){
+  root.querySelectorAll('.cel-wordcount').forEach(marker=>{
+   const id=marker.dataset.editor;
+   const textarea=document.getElementById(id);
+   // L'onglet « Code » utilise une zone de texte native.
+   if(textarea&&textarea.offsetParent!==null){
+    textarea.style.height='auto';
+    textarea.style.height=Math.max(420,textarea.scrollHeight+8)+'px';
+   }
+   const editor=window.tinymce&&tinymce.get(id);
+   if(!editor||editor.isHidden())return;
+   const frame=editor.iframeElement||editor.getContainer()?.querySelector('iframe');
+   const body=editor.getBody(), doc=editor.getDoc();
+   if(!frame||!body||!doc)return;
+   // Ne pas se baser sur documentElement.scrollHeight : il peut suivre
+   // la hauteur de l'iframe et l'agrandir indéfiniment.
+   body.style.height='auto';
+   body.style.minHeight='0';
+   body.style.overflowY='hidden';
+   doc.documentElement.style.overflowY='hidden';
+   const desired=Math.max(420,Math.ceil(body.scrollHeight)+24);
+   if(Math.abs(frame.offsetHeight-desired)>3)frame.style.height=desired+'px';
+  });
+ }
+ let resizePending=false;
+ function scheduleDraftResize(){
+  if(resizePending)return;
+  resizePending=true;
+  requestAnimationFrame(()=>{resizePending=false;resizeDraftEditors();});
+ }
+ function bindDraftEditors(){
+  if(!window.tinymce)return;
+  root.querySelectorAll('.cel-wordcount').forEach(marker=>{
+   const editor=tinymce.get(marker.dataset.editor);
+   if(!editor||resizeBoundEditors.has(editor))return;
+   resizeBoundEditors.add(editor);
+   editor.on('init SetContent change input keyup Paste Undo Redo NodeChange',scheduleDraftResize);
+   scheduleDraftResize();
+  });
+ }
+ root.addEventListener('input',()=>{count();scheduleDraftResize();});
+ root.addEventListener('click',e=>{
+  if(e.target.closest('.wp-switch-editor'))setTimeout(scheduleDraftResize,50);
+ });
+ setInterval(()=>{count();bindDraftEditors();resizeDraftEditors();},1200);
+ count();bindDraftEditors();scheduleDraftResize();
  let next=Date.now();
  function add(target,html){target.insertAdjacentHTML('beforeend',html);return target.lastElementChild;}
  const audio=document.getElementById('cel-audio-rows'), pages=document.getElementById('cel-page-rows');

@@ -39,7 +39,7 @@ final class Celestin_Drafts {
  }
  static function workflow_groups($d){
   $groups=['writing'=>['Rédaction de l’histoire',['write'=>'Écrire l’histoire','proof'=>'Vérifier et corriger le texte','reader'=>'Faire lire à un proche et intégrer ses retours']]];
-  if(self::adaptation_enabled($d,'audio'))$groups['audio']=['Production audio',['adapt'=>'Adapter le texte pour la narration','record'=>'Générer ou enregistrer la narration','listen'=>'Écouter, modifier et corriger','listener'=>'Faire écouter à un proche et intégrer ses retours','edit'=>'Monter l’intro, l’outro et les bruitages si nécessaire','summary'=>'Réaliser le résumé audio','cover'=>'Pochette audio finalisée']];
+  if(self::adaptation_enabled($d,'audio'))$groups['audio']=['Production audio',['adapt'=>'Adapter le texte pour la narration','record'=>'Générer ou enregistrer la narration','listen'=>'Écouter, modifier et corriger','listener'=>'Faire écouter à un proche et intégrer ses retours','edit'=>'Monter l’intro, l’outro et les bruitages si nécessaire','summary_record'=>'Enregistrer le résumé audio','summary_listen'=>'Écouter et corriger le résumé','summary_listener'=>'Faire écouter le résumé à un proche et intégrer ses retours','summary'=>'Valider le résumé audio','cover'=>'Pochette audio finalisée']];
   if(self::adaptation_enabled($d,'book')){
    $groups['book']=['Livre · Préparation des scènes',['adapt'=>'Reprendre le texte existant et l’adapter au livre','scenes'=>'Découper le texte en scènes à illustrer','references'=>'Imaginer et générer les références de chaque scène','layout'=>'Construire le chemin de fer : pages, doubles pages et placement du texte','inventory'=>'Établir la liste complète des illustrations à dessiner']];
   }
@@ -70,6 +70,14 @@ final class Celestin_Drafts {
  }
  static function workflow_state($d,$group,$step){
   if($group==='audio'&&in_array($step,['edit','summary','cover'],true))return self::audio_workflow_state($d,$step);
+  if($group==='audio'&&in_array($step,['summary_record','summary_listen','summary_listener'],true)){
+   if(self::audio_workflow_state($d,'summary')==='validated')return 'validated';
+   foreach(array_reverse((array)($d['audio_files']??[])) as $file)if(!empty($file['id'])&&self::audio_role($file)==='summary'){
+    if($step==='summary_record')return 'validated';
+    $state=$file['checks'][substr($step,8)]??'todo';return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction'],true)?$state:'todo');
+   }
+   return 'todo';
+  }
   if($group==='audio'&&in_array($step,['record','listen','listener'],true)){
    if(self::audio_workflow_state($d,'edit')==='validated')return 'validated';
    $files=array_reverse((array)($d['audio_files']??[]));
@@ -154,7 +162,7 @@ final class Celestin_Drafts {
    echo '<details class="draft-workflow-group" '.(!$isIll||($stats['done']>0&&$stats['done']<$stats['total'])?'open':'').'><summary><strong>'.esc_html($info[0]).'</strong><span class="draft-group-count">'.esc_html($stats['done'].' / '.$stats['total']).'</span></summary><div class="draft-group-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
    foreach($info[1] as $step=>$label){
     $state=self::workflow_state($d,$group,$step);
-    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'"'.($group==='audio'&&(in_array($step,['record','listen','listener','edit','summary','cover'],true))?' disabled title="Statut synchronisé depuis les fichiers audio ou la pochette"':'').'>';
+    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'"'.($group==='audio'&&(in_array($step,['record','listen','listener','edit','summary_record','summary_listen','summary_listener','summary','cover'],true))?' disabled title="Statut synchronisé depuis les fichiers audio ou la pochette"':'').'>';
     foreach(['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé'] as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
     echo '</select></label>';
    }
@@ -912,7 +920,7 @@ final class Celestin_Drafts {
   echo '<div class="draft-audio-meta"><label>Type <select name="'.esc_attr($n.'[role]').'">';
   foreach(['full'=>'Audio monté complet','summary'=>'Résumé audio','other'=>'Autre version'] as $role=>$label)echo '<option value="'.esc_attr($role).'" '.selected(self::audio_role($a),$role,false).'>'.esc_html($label).'</option>';
   echo '</select></label>';self::editorial_select($n.'[status]',$a['status']??'todo','Statut du fichier');echo '</div>';
-  echo '<div class="draft-audio-checks"'.(self::audio_role($a)==='full'?'':' hidden').'>';
+  echo '<div class="draft-audio-checks"'.(in_array(self::audio_role($a),['full','summary'],true)?'':' hidden').'>';
   foreach(['listen'=>'Écouter et corriger','listener'=>'Faire écouter à un proche et corriger'] as $step=>$label){
    $value=in_array($a['status']??'todo',['done','validated'],true)?'validated':($a['checks'][$step]??'todo');
    self::editorial_select($n.'[checks]['.$step.']',$value,$label);
@@ -1157,6 +1165,12 @@ final class Celestin_Drafts {
      if(['record','listen','listener'].includes(step)&&full)value='validated';
      if(step==='edit')value=full?'validated':'todo';
      if(step==='summary')value=summary?'validated':'todo';
+     if(['summary_record','summary_listen','summary_listener'].includes(step)){
+      const candidates=[...root.querySelectorAll('.draft-audio-compact')].filter(r=>r.querySelector('select[name$="[role]"]')?.value==='summary'&&Number(r.querySelector('.media-id')?.value)>0);
+      const latest=candidates[candidates.length-1];
+      value=summary?'validated':step==='summary_record'?(latest?'validated':'todo'):(latest?.querySelector('select[name$="[checks]['+step.slice(8)+']"]')?.value||'todo');
+      if(complete(value))value='validated';
+     }
      if(step==='cover')value=cover?'validated':'todo';
     }
     if(value!==null&&[...select.options].some(o=>o.value===value)){select.value=value;select.dataset.status=value;}
@@ -1174,7 +1188,7 @@ final class Celestin_Drafts {
  }
  function refreshAudioChecks(row){
   const role=row.querySelector('select[name$="[role]"]'),status=row.querySelector('select[name$="[status]"]'),checks=row.querySelector('.draft-audio-checks');if(!checks)return;
-  checks.hidden=role.value!=='full';if(['done','validated'].includes(status.value))checks.querySelectorAll('select').forEach(el=>{el.value='validated';el.dataset.status='validated';});
+  checks.hidden=!['full','summary'].includes(role.value);if(['done','validated'].includes(status.value))checks.querySelectorAll('select').forEach(el=>{el.value='validated';el.dataset.status='validated';});
  }
  root.querySelectorAll('.draft-audio-compact').forEach(refreshAudioChecks);
  root.addEventListener('change',e=>{const row=e.target.closest('.draft-audio-compact');if(row)refreshAudioChecks(row);});

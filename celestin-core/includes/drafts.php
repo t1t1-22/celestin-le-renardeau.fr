@@ -1338,6 +1338,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-workspace-grid.is-list[data-workspace=activities] .draft-activity-card .draft-card-more{margin:0}
 @media(max-width:1250px){.cel-drafts .draft-workspace-grid.is-list[data-workspace=activities] .draft-activity-card .draft-fold-main{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.cel-drafts .draft-workspace-grid.is-list[data-workspace=activities] .draft-activity-card .draft-fold-main{grid-template-columns:1fr}}
+.cel-drafts .draft-activity-card-title-copy{flex:1;min-width:0}.cel-drafts .draft-activity-card-subtitle{display:block;color:#a06b44;font-size:11px;line-height:1.35;margin-top:4px;font-weight:600}.cel-drafts .draft-activity-card .draft-activity-card-origin[data-linked=true],.cel-drafts .draft-linked-editor-origin[data-linked=true]{background:#faf4eb;border-color:#e9d8c6;color:#80552e}.cel-drafts .draft-activity-card .draft-activity-card-origin[data-linked=true] strong,.cel-drafts .draft-linked-editor-origin[data-linked=true] strong{color:#75421f}
 </style>';
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
@@ -1594,6 +1595,11 @@ final class Celestin_Drafts {
   foreach(self::taxonomies() as $tax=>$label){$terms=$id&&is_object_in_taxonomy('cel_coloriage',$tax)?wp_get_object_terms($id,$tax,['fields'=>'ids']):[];$a['terms'][$tax]=is_wp_error($terms)?[]:array_map('intval',$terms);}
   return ['activities'=>['activity-independent'=>$a],'workflow'=>['act-activity-independent'=>$id?(array)get_post_meta($id,'_cel_independent_activity_workflow',true):[]]];
  }
+ static function cover_activity_title($d,$fallback){
+  $key=$d['covers']['audio_cover']??'';$title=trim((string)($d['illustrations'][$key]['title']??''));
+  if($title!==''&&!in_array(mb_strtolower($title),['pochette audio','illustration principale'],true))return $title;
+  return $fallback?:'Illustration sans titre';
+ }
  static function activity_catalog(){
   $rows=[];$owned=[];$associations=[];$publicStories=[];
   foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $story){
@@ -1607,9 +1613,9 @@ final class Celestin_Drafts {
     if($isCover){$state['ready']=self::cover_activity_ready($d);$state['pct']=50*((int)!empty($a['image'])+(int)!empty($d['illustrations'][$key]['image']));$state['label']=$state['ready']?'Prêt à publier':'En préparation';}
     $status=$state['post_status']==='publish'?'published':($state['ready']?'ready':(in_array($a['status'],['ready','published'],true)?'production':$a['status']));
     if($state['post_status']==='publish'){$state['pct']=100;$state['label']='Publié';}elseif($state['post_status']==='future')$state['label']='Programmé';
-    $rows[]=['pid'=>$pid,'thumbnail'=>self::media($isCover?($d['illustrations'][$key]['image']??0):($a['model']??0),'image')?:self::media($a['image']??0,'image'),'title'=>$isCover?'Coloriage – '.$story->post_title:$a['title'],'type'=>$a['type'],'resume'=>$a['resume'],'status'=>$status,'label'=>$state['label'],'pct'=>$state['pct'],'stories'=>[$story->post_title],'terms'=>!empty($a['custom_terms'])?$a['terms']:($d['terms']??[]),'automatic'=>$isCover,'url'=>self::activities_url(['story'=>$story->ID,'activity_key'=>$isCover?'__cover':$key]),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
+    $rows[]=['pid'=>$pid,'thumbnail'=>self::media($isCover?($d['illustrations'][$key]['image']??0):($a['model']??0),'image')?:self::media($a['image']??0,'image'),'title'=>$isCover?self::cover_activity_title($d,$story->post_title):$a['title'],'type'=>$a['type'],'resume'=>$a['resume'],'status'=>$status,'label'=>$state['label'],'pct'=>$state['pct'],'stories'=>[$story->post_title],'terms'=>!empty($a['custom_terms'])?$a['terms']:($d['terms']??[]),'automatic'=>$isCover,'url'=>self::activities_url(['story'=>$story->ID,'activity_key'=>$isCover?'__cover':$key]),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
    }
-   if(self::adaptation_enabled($d,'audio')&&$cover==='')$rows[]=['pid'=>0,'title'=>'Coloriage – '.$story->post_title,'type'=>'Coloriage','resume'=>'','status'=>'idea','label'=>'En préparation','pct'=>0,'stories'=>[$story->post_title],'terms'=>$d['terms']??[],'automatic'=>true,'url'=>self::activities_url(['story'=>$story->ID,'activity_key'=>'__cover']),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
+   if(self::adaptation_enabled($d,'audio')&&$cover==='')$rows[]=['pid'=>0,'title'=>self::cover_activity_title($d,$story->post_title),'type'=>'Coloriage','resume'=>'','status'=>'idea','label'=>'En préparation','pct'=>0,'stories'=>[$story->post_title],'terms'=>$d['terms']??[],'automatic'=>true,'url'=>self::activities_url(['story'=>$story->ID,'activity_key'=>'__cover']),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
   }
   foreach($rows as &$row)if($row['pid']&&!empty($associations[$row['pid']]))$row['stories']=array_values(array_unique(array_merge($row['stories'],$associations[$row['pid']])));unset($row);
   foreach(get_posts(['post_type'=>'cel_coloriage','post_status'=>['draft','pending','private','publish','future'],'numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $post){
@@ -1653,7 +1659,7 @@ final class Celestin_Drafts {
    foreach($filterTypes as $param=>$config)if($filters[$param]&&!in_array($filters[$param],array_map('intval',(array)($row['terms'][$config[0]]??[])),true))continue 2;$count++;
    $thumb=empty($row['thumbnail'])?'':wp_get_attachment_image($row['thumbnail'],'thumbnail',false,['loading'=>'lazy','alt'=>'']);
    $pct=max(0,min(100,(int)$row['pct']));
-   echo '<article class="draft-panel draft-fold-card draft-story-card draft-activity-card"><a class="draft-card-link draft-fold-main" href="'.esc_url($row['url']).'"><div class="draft-story-card-heading">'.self::card_top_terms($row['terms'],$termsByTax).'<div class="draft-story-card-title"><h2>'.esc_html($row['title']).'</h2>'.($thumb?'<span class="draft-story-card-thumb">'.$thumb.'</span>':'').'</div><div class="draft-story-card-stages"><span class="draft-status" data-status="'.esc_attr($row['status']).'">'.esc_html($row['label']).'</span></div><span class="draft-activity-card-type">'.esc_html($row['type']).($row['automatic']?' · Automatique':'').'</span></div>';
+   echo '<article class="draft-panel draft-fold-card draft-story-card draft-activity-card"><a class="draft-card-link draft-fold-main" href="'.esc_url($row['url']).'"><div class="draft-story-card-heading">'.self::card_top_terms($row['terms'],$termsByTax).'<div class="draft-story-card-title"><div class="draft-activity-card-title-copy"><h2>'.esc_html($row['title']).'</h2>'.($row['automatic']?'<span class="draft-activity-card-subtitle">Coloriage de la pochette audio</span>':'').'</div>'.($thumb?'<span class="draft-story-card-thumb">'.$thumb.'</span>':'').'</div><div class="draft-story-card-stages"><span class="draft-status" data-status="'.esc_attr($row['status']).'">'.esc_html($row['label']).'</span></div>'.($row['automatic']?'':'<span class="draft-activity-card-type">'.esc_html($row['type']).'</span>').'</div>';
    echo '<div class="draft-story-card-progress" aria-label="Avancement de l’activité"><div class="draft-story-progress-line" data-complete="'.($pct===100?'true':'false').'"><span class="dashicons dashicons-art" aria-hidden="true"></span><span class="draft-story-progress-label">Création</span><span class="draft-story-progress-track"><span style="width:'.esc_attr($pct).'%"></span></span><strong>'.esc_html($pct).'%</strong></div></div>';
    echo '<div class="draft-activity-card-origin" data-linked="'.($linked?'true':'false').'"><span class="dashicons dashicons-'.($linked?'book-alt':'art').'" aria-hidden="true"></span><div><small>'.($linked?(count($row['stories'])>1?'Histoires associées':'Histoire associée'):'Activité indépendante').'</small>';
    if($linked)echo '<strong>'.esc_html(implode(' · ',$row['stories'])).'</strong>';
@@ -1675,7 +1681,7 @@ final class Celestin_Drafts {
    $cover=$key==='__cover'||($coverKey!==''&&$key===$coverKey);
    if($cover){
     if(!self::adaptation_enabled($source,'audio'))wp_die('Coloriage automatique indisponible.');
-    $key='__cover';$a=self::activity_defaults($source,$coverKey);$a['title']='Coloriage – '.$story->post_title;$a['type']='Coloriage';$a['model']=absint($source['illustrations'][$coverKey]['image']??0);$a['status']=self::cover_activity_ready($source)?'ready':'idea';
+    $key='__cover';$a=self::activity_defaults($source,$coverKey);$a['title']=self::cover_activity_title($source,$story->post_title);$a['type']='Coloriage';$a['model']=absint($source['illustrations'][$coverKey]['image']??0);$a['status']=self::cover_activity_ready($source)?'ready':'idea';
     $steps=['model'=>'Illustration finale disponible','image'=>'Tracé noir disponible'];$states=['model'=>$a['model']?'validated':'todo','image'=>$a['image']?'validated':'todo'];
    }else{
     if(!isset($source['activities'][$key])&&!isset($source['illustrations'][$key]))wp_die('Activité introuvable.');

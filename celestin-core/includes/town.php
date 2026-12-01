@@ -59,6 +59,8 @@ final class Celestin_Town {
   @media(max-width:600px){.cel-album-main-portrait{gap:9px;padding:8px}.cel-album-main-portrait .cel-album-zoom{width:80px;height:80px;flex-basis:80px}}
   #cel-album-rows .cel-album-tax-group{border:1px solid #e8dfd3;border-radius:7px;background:#fffdfa;padding:8px 10px}
   #cel-album-rows .cel-album-tax-group summary{cursor:pointer;color:#75421f}
+  #cel-album-rows .cel-album-fixed-title{display:block;color:#75421f}
+  #cel-album-rows .cel-album-term-choices label{font-size:12px}
   #cel-album-rows .cel-album-term-choices{display:flex;gap:6px;flex-wrap:wrap;padding:9px 0}
   #cel-album-rows .cel-album-term-choices label{display:inline-flex;align-items:center;gap:3px;padding:4px 7px;border:1px solid #e8dfd3;border-radius:6px;background:#fff;color:#543b2b}
   #cel-album-rows .cel-album-term-choices input{margin:0;accent-color:#75421f}
@@ -137,14 +139,15 @@ final class Celestin_Town {
   ?><div class="cel-album-row" style="display:grid;grid-template-columns:120px 1fr;gap:15px;padding:14px;border:1px solid #ead5bb;border-radius:10px;margin-bottom:12px;background:#fffaf4"><div><img style="width:100%;aspect-ratio:1;object-fit:contain" src="<?php echo esc_url($id?wp_get_attachment_image_url($id,'thumbnail'):''); ?>" <?php if(!$id)echo 'hidden'; ?>><input type="hidden" name="<?php echo esc_attr($n.'[image]'); ?>" value="<?php echo $id; ?>"><button type="button" class="button cel-album-pick">Choisir l’image</button></div><div><label>Nom de la photo<input class="widefat" name="<?php echo esc_attr($n.'[title]'); ?>" value="<?php echo esc_attr($a['title']??''); ?>"></label><p><label>Description<textarea class="widefat" rows="3" name="<?php echo esc_attr($n.'[description]'); ?>"><?php echo esc_textarea($a['description']??''); ?></textarea></label></p><?php foreach(['categorie'=>'Thèmes','saison'=>'Saisons','mois'=>'Mois','evenement'=>'Événements'] as $key=>$label):
     $terms=get_terms(['taxonomy'=>Celestin_Library::TAX[$key],'hide_empty'=>false]);$selected=array_map('absint',(array)($a[$key]??[]));
     $taxonomy=Celestin_Library::TAX[$key];$fieldName=$n.'['.$key.'][]';$object=get_taxonomy($taxonomy);
-    echo '<details class="cel-album-tax-group" data-taxonomy="'.esc_attr($taxonomy).'" data-field-name="'.esc_attr($fieldName).'" style="margin:8px 0"><summary><strong>'.esc_html($label).'</strong></summary><div class="cel-album-term-choices">';
+    $fixed=in_array($key,['saison','mois'],true);$tag=$fixed?'div':'details';
+    echo '<'.$tag.' class="cel-album-tax-group" data-taxonomy="'.esc_attr($taxonomy).'" data-field-name="'.esc_attr($fieldName).'" style="margin:8px 0">'.($fixed?'<strong class="cel-album-fixed-title">'.esc_html($label).'</strong>':'<summary><strong>'.esc_html($label).'</strong></summary>').'<div class="cel-album-term-choices">';
     if(!is_wp_error($terms))foreach($terms as $term)echo '<label><input type="checkbox" name="'.esc_attr($n.'['.$key.'][]').'" value="'.(int)$term->term_id.'"'.checked(in_array((int)$term->term_id,$selected,true),true,false).'> '.esc_html($term->name).'</label>';
     echo '</div>';
-    if($object&&current_user_can('manage_options')&&current_user_can($object->cap->manage_terms)){
+    if(!$fixed&&$object&&current_user_can('manage_options')&&current_user_can($object->cap->manage_terms)){
      $singular=['categorie'=>'thème','saison'=>'saison','mois'=>'mois','evenement'=>'événement'][$key];
      echo '<div class="cel-album-term-create" data-taxonomy="'.esc_attr($taxonomy).'"><input type="text" class="cel-album-term-name" maxlength="150" placeholder="'.esc_attr('Ajouter : '.$singular).'" aria-label="'.esc_attr('Nom du nouveau terme : '.$singular).'"><button type="button" class="button cel-album-term-add">+ Ajouter</button><small class="cel-album-term-message" role="status" aria-live="polite"></small></div>';
     }
-    echo '</details>';
+    echo '</'.$tag.'>';
   endforeach; ?><button type="button" class="button cel-album-remove">Retirer</button></div></div><?php
  }
  static function position_box($p){

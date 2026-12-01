@@ -1029,6 +1029,19 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-library .draft-audio-role-head{margin-bottom:8px}.cel-drafts .draft-audio-library .draft-audio-role-head>strong{font-size:14px;font-weight:700}.cel-drafts .draft-audio-library .draft-audio-role-group{padding:10px 12px}.cel-drafts .draft-audio-library .draft-audio-role-empty{text-align:center;border:1px dashed #ded4c8;border-radius:7px;padding:8px;margin:0}
 .cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-annotations{border:0;background:transparent;padding:0;margin:6px 0 0}.cel-drafts .draft-audio-note-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.cel-drafts .draft-audio-note-actions .button{display:inline-flex;align-items:center;gap:5px;font-size:12px;min-height:28px;line-height:24px;padding:0 8px;color:#75421f}.cel-drafts .draft-audio-note-actions .draft-annotation-open{background:transparent;border-color:transparent;padding-left:0}.cel-drafts .draft-annotation-count{font-size:11px;background:#f0e8dd;padding:0 6px;border-radius:10px;line-height:20px;white-space:nowrap}.cel-drafts .draft-audio-note-actions .dashicons{font-size:15px;width:15px;height:15px;color:#75421f}
 .cel-drafts dialog.draft-file-dialog{position:fixed;inset:0;width:min(640px,92vw);max-width:92vw;max-height:86vh;overflow:auto;box-sizing:border-box;margin:auto;padding:20px;background:#fffaf6;border:1px solid #e8dfd3;border-radius:12px;color:#75421f;box-shadow:0 14px 40px #392a2033;z-index:100001}.cel-drafts dialog.draft-file-dialog:not([open]){display:none!important}.cel-drafts dialog.draft-file-dialog::backdrop{background:#30282066}.cel-drafts .draft-file-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.cel-drafts .draft-file-dialog-head h3{margin:0;font-size:17px;color:#75421f}.cel-drafts .draft-file-dialog-head .button{font-size:19px;min-height:28px;line-height:24px;padding:0 8px}.cel-drafts .draft-file-dialog .button-primary{background:#75421f;border-color:#75421f;color:#fff}.cel-drafts .draft-file-dialog .dashicons{color:inherit}.cel-drafts .draft-file-dialog .draft-dialog-file-name{font-size:12px;color:#786354;margin:0 0 12px}.cel-drafts .draft-dialog-audio-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f2ece4;border-radius:8px;padding:10px}.cel-drafts .draft-dialog-audio-controls input[type=range]{flex:1;min-width:80px;accent-color:#75421f}.cel-drafts .draft-dialog-audio-controls .draft-audio-time{margin:0;font-variant-numeric:tabular-nums}.cel-drafts .draft-dialog-audio-controls .button{font-size:12px;min-height:28px}.cel-drafts .draft-file-dialog .draft-annotation-remaining{font-weight:600;margin:12px 0 6px}.cel-drafts .draft-file-dialog .draft-annotation-empty{color:#786354;font-size:12px;text-align:center;padding:12px}.cel-drafts .draft-file-dialog .draft-annotation-empty[hidden]{display:none!important}.cel-drafts .draft-file-dialog .draft-annotation{display:grid;grid-template-columns:1fr auto auto;gap:7px;border:1px solid #e8dfd3;background:#fff;border-radius:8px;padding:10px;margin-top:8px}.cel-drafts .draft-file-dialog .draft-annotation textarea{grid-column:1/-1;grid-row:2;min-height:65px!important;width:100%;margin:0!important}.cel-drafts .draft-file-dialog .draft-annotation-seek{justify-self:start;color:#a85722}.cel-drafts .draft-file-dialog .draft-annotation-done{font-size:12px}.cel-drafts .draft-file-dialog .draft-annotation:has(.draft-annotation-done input:checked){background:#e5f5e8;opacity:1}.cel-drafts .draft-file-dialog .draft-annotation:has(.draft-annotation-done input:checked) textarea{color:#507456}.cel-drafts .draft-file-dialog .draft-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}.cel-drafts .draft-file-dialog .draft-audio-meta{display:block;margin:0 0 12px}.cel-drafts .draft-file-dialog .draft-audio-note{width:100%;min-height:70px}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-summary{display:grid;grid-template-columns:24px minmax(0,1fr) 28px 28px;align-items:center}
+.cel-drafts .draft-audio-library .draft-audio-summary .draft-file-player{grid-column:1/-1;grid-row:2}
+.cel-drafts .draft-audio-library .draft-audio-summary .draft-audio-download{grid-column:3;grid-row:1}.cel-drafts .draft-audio-library .draft-audio-summary .draft-audio-gear{grid-column:4;grid-row:1}
+.cel-drafts .draft-audio-library .draft-audio-title-line{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-width:0}
+.cel-drafts .draft-audio-library .draft-audio-version-toggle{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;border:0;background:transparent;padding:0;text-align:left;color:#75421f;cursor:pointer}
+.cel-drafts .draft-audio-library .draft-audio-version-toggle .dashicons{font-size:13px;width:13px;height:13px;flex:none;color:#90785f}
+.cel-drafts .draft-audio-library .draft-audio-version-approved{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;white-space:nowrap;margin:0;color:#786354;cursor:pointer}
+.cel-drafts .draft-audio-library .draft-audio-version-approved input{margin:0;width:14px;height:14px;min-width:14px;accent-color:#478355}
+.cel-drafts .draft-audio-library .draft-audio-compact[data-version-approved=true] .draft-audio-version-approved{color:#2f6a3b;font-weight:600}
+.cel-drafts .draft-audio-library .draft-audio-compact[data-version-expanded=false] .draft-audio-version-toggle .dashicons{transform:rotate(-90deg)}
+.cel-drafts .draft-audio-library .draft-audio-compact[data-version-expanded=false] .draft-file-player,.cel-drafts .draft-audio-library .draft-audio-compact[data-version-expanded=false] .draft-audio-note-actions{display:none!important}
+.cel-drafts .draft-audio-library .draft-audio-compact[data-version-expanded=false]>.draft-audio-annotations:not(:has(dialog[open])){margin:0;padding:0}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact[data-version-expanded=false]{padding:6px 8px!important}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1225,7 +1238,8 @@ final class Celestin_Drafts {
  }
  static function audio_row($i,$a){
   $n='audio_files['.$i.']';$url=!empty($a['id'])?wp_get_attachment_url($a['id']):'';
-  echo '<div class="page-row draft-audio-compact"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
+  $validated=in_array($a['status']??'todo',['done','validated'],true);
+  echo '<div class="page-row draft-audio-compact" data-version-expanded="true"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><div class="draft-audio-title-line"><button type="button" class="draft-audio-version-toggle" aria-expanded="true" title="Replier ou déplier la version"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong></button><label class="draft-audio-version-approved"><input type="checkbox" class="draft-audio-version-check" '.checked($validated,true,false).($url?'':' disabled').'> <span>Version validée</span></label></div><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
   echo '<dialog class="draft-audio-edit draft-file-dialog" aria-label="Paramètres du fichier audio"><div class="draft-file-dialog-head"><h3>Paramètres du fichier</h3><button type="button" class="button draft-audio-close" aria-label="Fermer">×</button></div><div class="draft-audio-meta"><label>Type <select name="'.esc_attr($n.'[role]').'">';
   foreach(['full'=>'Audio monté complet','summary'=>'Résumé audio','other'=>'Autre version'] as $role=>$label)echo '<option value="'.esc_attr($role).'" '.selected(self::audio_role($a),$role,false).'>'.esc_html($label).'</option>';
   echo '</select></label>';self::editorial_select($n.'[status]',$a['status']??'todo','Statut du fichier');echo '</div>';
@@ -2078,14 +2092,48 @@ final class Celestin_Drafts {
   const row=fragment.querySelector('.draft-audio-compact');row.querySelector('select[name$="[role]"]').value=role;row.querySelector('.draft-audio-note').value=note;row.querySelector('.draft-audio-label').textContent=note||'Fichier audio';
   const group=audio.querySelector('[data-audio-role="'+role+'"] .draft-audio-role-rows');(group||audio).append(fragment);refreshAudioRoleGroups();refreshAudioChecks(row);return row;
  }
+ function setAudioVersionExpanded(row,expanded){
+  row.dataset.versionExpanded=String(expanded);
+  const toggle=row.querySelector('.draft-audio-version-toggle');
+  toggle.setAttribute('aria-expanded',String(expanded));
+  toggle.title=expanded?'Replier la version':'Déplier la version';
+  if(!expanded)row.querySelector('.draft-file-player')?.pause();
+ }
+ const latestVersions=new WeakMap();
+ function refreshAudioVersionApproval(row){
+  const check=row.querySelector('.draft-audio-version-check'),status=row.querySelector('select[name$="[status]"]');if(!check||!status)return;
+  check.checked=['done','validated'].includes(status.value);
+  check.disabled=!Number(row.querySelector('.media-id')?.value);
+  row.dataset.versionApproved=String(check.checked);
+ }
  function refreshAudioRoleGroups(){
   if(!audio)return;
   audio.querySelectorAll('.draft-audio-role-group').forEach(group=>{
-   const empty=!group.querySelector('.draft-audio-compact');group.hidden=group.dataset.audioRole==='other'&&empty;
+   const rows=[...group.querySelectorAll('.draft-audio-compact')],empty=!rows.length,latest=rows[rows.length-1];
+   group.hidden=group.dataset.audioRole==='other'&&empty;
    group.querySelector('.draft-audio-role-empty').hidden=!empty;
+   if(latestVersions.get(group)!==latest||rows.some(row=>!row.dataset.versionInitialized)){
+    rows.forEach(row=>{setAudioVersionExpanded(row,row===latest);row.dataset.versionInitialized='1';});
+    latestVersions.set(group,latest);
+   }
+   rows.forEach(refreshAudioVersionApproval);
   });
  }
  if(audio){
+  audio.addEventListener('click',e=>{
+   const toggle=e.target.closest('.draft-audio-version-toggle');if(!toggle)return;
+   const row=toggle.closest('.draft-audio-compact');setAudioVersionExpanded(row,row.dataset.versionExpanded!=='true');
+  });
+  audio.addEventListener('change',e=>{
+   const row=e.target.closest('.draft-audio-compact');if(!row)return;
+   if(e.target.matches('.draft-audio-version-check')){
+    const status=row.querySelector('select[name$="[status]"]');
+    if(e.target.checked){row.dataset.previousVersionStatus=status.value;status.value='validated';}
+    else status.value=['todo','working','review','correction','paused'].includes(row.dataset.previousVersionStatus)?row.dataset.previousVersionStatus:'todo';
+    status.dataset.status=status.value;decorateStatus(status);status.dispatchEvent(new Event('change',{bubbles:true}));
+   }
+   if(e.target.matches('.draft-audio-version-check,select[name$="[status]"],.media-id'))refreshAudioVersionApproval(row);
+  });
   audio.querySelectorAll('.draft-audio-add-role').forEach(button=>button.addEventListener('click',()=>{
    const row=appendAudioVersion(button.dataset.role);row.querySelector('.cel-media')?.click();
   }));
@@ -2094,7 +2142,7 @@ final class Celestin_Drafts {
    const row=e.target.closest('.draft-audio-compact'),group=audio.querySelector('[data-audio-role="'+e.target.value+'"] .draft-audio-role-rows');
    if(row&&group&&row.parentNode!==group)group.append(row);refreshAudioRoleGroups();
   });
-  new MutationObserver(refreshAudioRoleGroups).observe(audio,{childList:true,subtree:true});refreshAudioRoleGroups();
+  new MutationObserver(records=>{if(records.some(record=>[...record.addedNodes,...record.removedNodes].some(node=>node.nodeType===1&&node.matches('.draft-audio-compact'))))refreshAudioRoleGroups();}).observe(audio,{childList:true,subtree:true});refreshAudioRoleGroups();
  }
  document.getElementById('cel-add-audio')?.addEventListener('click',()=>{const row=appendAudioVersion();row.querySelector('.cel-media')?.click();});
  root.addEventListener('click',e=>{

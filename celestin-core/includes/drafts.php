@@ -938,6 +938,11 @@ final class Celestin_Drafts {
 .cel-drafts .draft-workflow-row:has(>select[data-status]:not([data-status=validated]))>span:first-child:before,.cel-drafts .draft-cover-subtask:has(>select[data-status]:not([data-status=validated]))>span:first-child:before{content:"➜";color:#c44545;font-size:16px;margin-right:8px;display:inline-block!important}
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-row:not([data-future=true]):has(>select[data-status]:not([data-status=validated])){background:#fbe9e7;border-color:#efd0cc}
 .cel-drafts .draft-cover-task{width:100%;min-width:0;box-sizing:border-box}.cel-drafts .draft-cover-task>summary{list-style:none}.cel-drafts .draft-cover-task>summary::-webkit-details-marker{display:none}.cel-drafts .draft-cover-task>summary .draft-cover-task-count{white-space:nowrap;color:#786354}.cel-drafts .draft-cover-task>summary .draft-cover-task-count:before{content:"▸ ";color:#75421f}.cel-drafts .draft-cover-task[open]>summary .draft-cover-task-count:before{content:"▾ "}.cel-drafts .draft-cover-task>summary select:disabled{opacity:1;cursor:default}.cel-drafts .draft-cover-task-children{display:grid;gap:4px;padding:6px 0 6px 18px}.cel-drafts .draft-cover-subtask{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:5px 8px;border:1px solid #e8dfd3;border-radius:7px;background:#fff}.cel-drafts .draft-cover-subtask>span{flex:1;min-width:0;overflow-wrap:anywhere}.cel-drafts .draft-cover-subtask select{flex:0 0 110px;width:110px;margin:0}.cel-drafts .draft-cover-subtask:has(>select[data-status]:not([data-status=validated])){border-left:3px solid #c44545}.cel-drafts .draft-cover-subtask:has(>select[data-status=validated])>span{color:#2f6a3b}
+.cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=false]:has(>select[data-status]:not([data-status=validated])),.cel-drafts .draft-cover-subtask[data-future=false]:has(>select[data-status]:not([data-status=validated])){background:#fbe9e7!important;border:1px solid #c44545!important;border-left-width:3px!important;color:#b43c3c!important}
+.cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=false]:has(>select[data-status]:not([data-status=validated]))>span:first-child,.cel-drafts .draft-cover-subtask[data-future=false]:has(>select[data-status]:not([data-status=validated]))>span:first-child{color:#b43c3c!important}
+.cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true],.cel-drafts .draft-cover-subtask[data-future=true]{background:#f2f2f2!important;border:1px solid #dedede!important;border-left-width:3px!important;border-left-color:#aaa!important;color:#777!important}
+.cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true]>span:first-child,.cel-drafts .draft-cover-subtask[data-future=true]>span:first-child{color:#777!important}
+.cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true]>span:first-child:before,.cel-drafts .draft-cover-subtask[data-future=true]>span:first-child:before{content:"➜";color:#999!important;display:inline-block!important;font-size:16px;margin-right:8px}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1446,6 +1451,16 @@ final class Celestin_Drafts {
  root.querySelectorAll('.draft-audio-compact').forEach(refreshAudioChecks);
  root.addEventListener('change',e=>{const row=e.target.closest('.draft-audio-compact');if(row)refreshAudioChecks(row);});
  const workflow=root.querySelector('.draft-workflow');
+ function audioWorkflowPriority(steps){
+  const adapted=steps.some(step=>step.id==='adapt'&&step.state==='validated');
+  let unlocked=true;
+  return steps.map(step=>{
+   const done=step.state==='validated';
+   const future=!done&&!(step.id==='cover'?adapted:unlocked);
+   if(step.id!=='cover'&&!done)unlocked=false;
+   return future;
+  });
+ }
  if(workflow){
   const refresh=()=>{
    const coverTask=workflow.querySelector('.draft-cover-task');
@@ -1458,9 +1473,21 @@ final class Celestin_Drafts {
    const rows=[...workflow.querySelectorAll('.draft-workflow-row')];
    const summaryField=root.querySelector('#draft-common-summary'),summaryRow=rows.find(r=>r.dataset.key==='writing/summary');
    if(summaryField&&summaryRow){const select=summaryRow.querySelector('select');select.value=summaryField.value.trim()?'validated':'todo';select.dataset.status=select.value;decorateStatus(select);}
-   if(workflow.closest('.draft-audio-progress')){
-    let unlocked=true;rows.forEach(row=>{const state=row.querySelector('select').value;row.hidden=false;row.dataset.future=String(!unlocked&&state!=='validated');if(state!=='validated')unlocked=false;});
-   }else if(workflow.closest('.draft-local-workflow')){
+   const audioRows=rows.filter(row=>row.dataset.key.startsWith('audio/'));
+   if(audioRows.length){
+    const steps=audioRows.map(row=>({id:row.dataset.key.split('/')[1],state:row.querySelector('select').value}));
+    const priorities=audioWorkflowPriority(steps);
+    audioRows.forEach((row,i)=>{const select=row.querySelector('select');row.hidden=false;row.dataset.future=String(priorities[i]);select.dataset.status=select.value;});
+    if(coverTask){
+     let unlocked=steps.some(step=>step.id==='adapt'&&step.state==='validated');
+     coverTask.querySelectorAll('.draft-cover-subtask').forEach(sub=>{
+      const select=sub.querySelector('select'),done=select.value==='validated';
+      sub.dataset.future=String(!unlocked&&!done);select.dataset.status=select.value;
+      if(!done)unlocked=false;
+     });
+    }
+   }
+   if(!workflow.closest('.draft-audio-progress')&&workflow.closest('.draft-local-workflow')){
     let unlocked=true;rows.forEach(row=>{const state=row.querySelector('select').value;row.hidden=!unlocked&&state==='todo';if(state!=='validated')unlocked=false;});
    }
    function updateStats(rows,pctEl,meter,count,next,doneList){

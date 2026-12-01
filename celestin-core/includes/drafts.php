@@ -658,7 +658,7 @@ final class Celestin_Drafts {
 .cel-drafts .wp-editor-area{line-height:1.8;background:#fffdfa}
 .cel-drafts .cel-wordcount{display:inline-block;margin:12px 0;color:#76685c;font-size:12px;font-weight:600;background:#f5efe7;border-radius:20px;padding:5px 12px}
 .cel-drafts .draft-savebar{position:sticky;bottom:0;z-index:5;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:24px -28px -28px;padding:14px 28px;background:#fffdf9;border-top:1px solid #eee4da;border-radius:0 0 18px 18px;box-shadow:0 -4px 16px #56381906}
-.cel-drafts .draft-savebar small{color:#77695c}
+.cel-drafts .draft-savebar small{color:#77695c}.cel-drafts .draft-save-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;margin-left:auto}.cel-drafts .draft-saved-inline{display:inline-flex;align-items:center;gap:5px;color:#2f6a3b;font-size:13px;font-weight:600}.cel-drafts .draft-saved-inline .dashicons{font-size:18px;width:18px;height:18px}
 .cel-drafts .draft-archive{color:#77695c;overflow:auto}.cel-drafts .draft-archive summary{cursor:pointer;font-weight:600}.cel-drafts .draft-empty{grid-column:1/-1;text-align:center;padding:44px 20px;background:#fffdfa;border:1px dashed #e2d2c2;border-radius:14px;color:#77695c}
 @media(max-width:782px){.cel-drafts .draft-hero{padding:20px}.cel-drafts .draft-hero h1{font-size:25px}.cel-drafts .draft-hero .dashicons{display:none}.cel-drafts .draft-panel{padding:16px}.cel-drafts .draft-heading{grid-template-columns:1fr;gap:12px}.cel-drafts .draft-title-field input[type=text]{font-size:21px}.cel-drafts .nav-tab{padding:9px 10px}.cel-drafts .draft-savebar{margin:20px -16px -16px;padding:12px 16px}.cel-drafts .draft-list-tools,.cel-drafts .draft-filters{align-items:stretch}.cel-drafts .draft-filters select{max-width:100%}}
 </style>';
@@ -699,7 +699,7 @@ final class Celestin_Drafts {
   }
   $d=self::shared_illustrations($p?(array)get_post_meta($id,self::META,true):[]);if(!$p)$tab='original';
   echo '<p><a class="draft-back" href="'.esc_url(self::url()).'">← Toutes mes ébauches</a></p>';
-  if(isset($_GET['saved']))echo '<div class="notice notice-success"><p>Ébauche enregistrée.</p></div>';
+
   if($p){echo '<nav class="nav-tab-wrapper">';foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'">'.esc_html($label).'</a>';echo '</nav>';}
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div></div>';
@@ -760,7 +760,7 @@ final class Celestin_Drafts {
   if($tab==='history'){
    echo '<h2>Versions datées</h2>';foreach(array_reverse($d['history']??[]) as $h)echo '<details><summary>'.esc_html($h['date'].' · '.($tabs[$h['tab']]??$h['tab'])).'</summary><div>'.wp_kses_post($h['content']).'</div><button type="submit" class="button" name="version" value="'.esc_attr($h['id']).'" onclick="this.form.operation.value=\'restore\'">Restaurer cette version</button></details>';
    echo '<input type="hidden" name="operation" value="restore">';
-  }else echo '<div class="draft-savebar"><small>Ton espace privé · Les modifications sont conservées après enregistrement.</small><button class="button button-primary" name="operation" value="save">Enregistrer les modifications</button></div>';
+  }else echo '<div class="draft-savebar"><small>Ton espace privé · Les modifications sont conservées après enregistrement.</small><div class="draft-save-actions">'.(isset($_GET['saved'])?'<span class="draft-saved-inline" role="status"><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> Ébauche enregistrée</span>':'').'<button class="button button-primary" name="operation" value="save">Enregistrer les modifications</button></div></div>';
   echo '</form></div></div>';
   if(in_array($tab,['audio','book','illustrations','activities'],true))wp_enqueue_media();
   self::script();

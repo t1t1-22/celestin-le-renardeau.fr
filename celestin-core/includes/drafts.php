@@ -12,6 +12,18 @@ final class Celestin_Drafts {
   add_action('admin_post_cel_draft_import_story',[self::class,'import_story']);
   add_action('admin_post_cel_draft_export',[self::class,'export']);
   add_action('wp_ajax_cel_draft_term',[self::class,'create_term']);
+  add_action('wp_ajax_cel_draft_audio_toggle',[self::class,'audio_toggle']);
+ }
+ static function audio_toggle(){
+  check_ajax_referer('cel_draft_save','nonce');
+  if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
+  $id=absint($_POST['id']??0);if(!$id||!self::get($id))wp_send_json_error('Ébauche introuvable.',404);
+  $d=(array)get_post_meta($id,self::META,true);$enabled=($_POST['enabled']??'')==='1';
+  $d['adaptation_enabled']['audio']=$enabled;
+  update_post_meta($id,self::META,wp_slash($d));
+  $saved=(array)get_post_meta($id,self::META,true);
+  if(!isset($saved['adaptation_enabled']['audio'])||(bool)$saved['adaptation_enabled']['audio']!==$enabled)wp_send_json_error('Enregistrement impossible.',500);
+  wp_send_json_success(['enabled'=>$enabled,'icons'=>self::format_icons(self::shared_illustrations($saved))]);
  }
  static function register(){
   register_post_type(self::TYPE,['label'=>'Ébauches','public'=>false,'publicly_queryable'=>false,'show_ui'=>false,'show_in_rest'=>false,'rewrite'=>false,'supports'=>['title','editor','revisions'],'capabilities'=>['edit_post'=>'manage_options','read_post'=>'manage_options','delete_post'=>'manage_options'],'map_meta_cap'=>false]);
@@ -109,6 +121,7 @@ final class Celestin_Drafts {
  static function workflow_scope($d,$format='all'){
   $groups=self::workflow_groups($d);
   if($format==='all')return $groups;
+  if($format==='audio')return isset($groups['audio'])?['audio'=>$groups['audio']]:[];
   $out=[];
   foreach($groups as $key=>$info){
    if($key==='writing'||($format==='audio'&&$key==='audio')||($format==='book'&&in_array($key,['book','book_finish'],true)))$out[$key]=$info;
@@ -866,9 +879,9 @@ final class Celestin_Drafts {
   if($tab==='original')echo '<div class="draft-stable-header is-writing">';
   if($tab==='audio'){
    $enabled=self::adaptation_enabled($d,'audio');
-   echo '<div class="draft-stable-header is-writing draft-audio-header"><div class="draft-adaptation-nav" role="tablist" aria-label="Sections audio">';
+   echo '<div class="draft-stable-header is-writing draft-audio-header"><div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>Prévoir une adaptation audio</strong></label><span class="draft-adaptation-hint" aria-live="polite">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><div class="draft-adaptation-nav" role="tablist" aria-label="Sections audio">';
    foreach(['text'=>'1- Adaptation du texte','files'=>'2- Fichiers audio','artwork'=>'3- Pochette audio'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
-   echo '</div><div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>Prévoir une adaptation audio</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div>';
+   echo '</div>';
   }
   echo '<div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div>';
   if(in_array($tab,['original','audio'],true)){
@@ -1168,7 +1181,27 @@ final class Celestin_Drafts {
    root.querySelector('.draft-adaptation-hint').textContent=enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées';
    adaptationStatus.dataset.status=adaptationStatus.value;
   };
-  adaptationToggle.addEventListener('change',refreshAdaptation);adaptationStatus.addEventListener('change',refreshAdaptation);
+  adaptationToggle.addEventListener('change',async()=>{
+   const beforeY=window.scrollY, beforeX=window.scrollX;
+   const enabled=adaptationToggle.checked;
+   refreshAdaptation();
+   window.scrollTo({top:beforeY,left:beforeX,behavior:'instant'});
+   if(root.querySelector('[name="tab"]')?.value!=='audio')return;
+   const form=adaptationToggle.closest('form'),hint=root.querySelector('.draft-adaptation-hint');
+   const id=form?.querySelector('[name="id"]')?.value,nonce=form?.querySelector('[name="_wpnonce"]')?.value;
+   if(!id||!nonce)return;
+   adaptationToggle.disabled=true;
+   hint.textContent='Enregistrement…';
+   try{
+    const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body:new URLSearchParams({action:'cel_draft_audio_toggle',id,nonce,enabled:enabled?'1':'0'})});
+    const result=await response.json();if(!response.ok||!result.success)throw Error('Enregistrement impossible.');
+    const current=root.querySelector('.draft-heading .draft-format-icons');
+    if(current&&result.data.icons){const template=document.createElement('template');template.innerHTML=result.data.icons.trim();if(template.content.firstElementChild)current.replaceWith(template.content.firstElementChild);}
+    root.querySelector('.draft-workflow')?.dispatchEvent(new Event('change'));
+    hint.textContent=enabled?'Adaptation activée · enregistrée':'Non prévue · les données existantes sont conservées';
+   }catch(error){adaptationToggle.checked=!enabled;refreshAdaptation();hint.textContent='Activation non enregistrée. Réessaie.';}
+   finally{adaptationToggle.disabled=false;}
+  });adaptationStatus.addEventListener('change',refreshAdaptation);
   refreshAdaptation();
   const marker=root.querySelector('.cel-wordcount');
   const attach=()=>{const editor=marker&&window.tinymce&&tinymce.get(marker.dataset.editor);if(editor){editor.on('init',refreshAdaptation);refreshAdaptation();return true;}return false;};

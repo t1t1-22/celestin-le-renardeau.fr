@@ -194,6 +194,19 @@ final class Celestin_Drafts {
   }
   return $html.'</span>';
  }
+ static function category_chip($name,$tax){
+  $n=remove_accents(mb_strtolower($name));
+  $rules=[
+   'cel_book_event'=>['carnaval'=>'🎭','chandeleur'=>'🥞','epiphanie'=>'👑','musique'=>'🎵','meres'=>'🌷','peres'=>'👔','halloween'=>'🎃','noel'=>'🎄','nouvel an|saint.sylvestre'=>'🎆','paques'=>'🐣','rentree'=>'🎒','saint.nicolas'=>'🎁','vacances.*hiver'=>'❄️','vacances.*ete'=>'☀️','vacances.*printemps'=>'🌸','vacances.*automne|toussaint'=>'🍂','1er mai|premier mai|muguet'=>'🌼','fontaine'=>'⛲','anniversaire'=>'🎂','saint.valentin'=>'💌','14 juillet'=>'🎇','vacances'=>'🧳'],
+   'cel_book_season'=>['printemps'=>'🌸','ete'=>'☀️','automne'=>'🍂','hiver'=>'❄️'],
+   'cel_collection'=>['crepes?'=>'🥞','patisserie|gateau'=>'🧁','cuisine|recette'=>'🍳','amitie'=>'🤝','famille'=>'🏡','emotion'=>'💛','aventure'=>'🧭','nature|environnement'=>'🌿','animaux'=>'🐾','ecole'=>'🎒','peur'=>'😨','joie'=>'😊','tristesse'=>'💧','colere'=>'😠','entraide|solidarite'=>'🤝','decouverte'=>'🔎','humour'=>'😄','tradition'=>'🎉','difference'=>'🌈','quotidien'=>'🏠','courage'=>'💪','partage'=>'🤲']
+  ];
+  $icon=$tax==='cel_book_event'?'🎉':($tax==='cel_book_season'?'🍃':'🏷️');
+  foreach($rules[$tax]??[] as $pattern=>$symbol)if(preg_match('/'.$pattern.'/u',$n)){$icon=$symbol;break;}
+  $tone=$tax==='cel_book_event'?'sun':($tax==='cel_book_season'?'nature':'theme');
+  foreach(['winter'=>'noel|hiver|neige|glace|janvier','autumn'=>'halloween|automne|octobre|citrouille','nature'=>'nature|printemps|jardin|muguet|paques|animaux','family'=>'famille|amitie|meres|peres|amour|emotion','sun'=>'crepe|cuisine|patisserie|chandeleur|gateau|ete|soleil'] as $color=>$pattern)if(preg_match('/'.$pattern.'/u',$n)){$tone=$color;break;}
+  return '<span class="draft-tax-chip" data-tone="'.esc_attr($tone).'"><span class="draft-tax-emoji" aria-hidden="true">'.esc_html($icon).'</span>'.esc_html($name).'</span>';
+ }
  static function taxonomies(){return ['cel_collection'=>'Thèmes','cel_book_event'=>'Événements','cel_book_season'=>'Saisons','cel_book_collection'=>'Collections','cel_book_age'=>'Tranches d’âge','cel_book_month'=>'Mois'];}
  static function create_term(){
   check_ajax_referer('cel_draft_term','nonce');
@@ -828,7 +841,7 @@ final class Celestin_Drafts {
     foreach($filter_types as $param=>$config){
      $names=array_intersect_key($terms_by_tax[$config[0]],array_flip(array_map('absint',(array)($d['terms'][$config[0]]??[]))));
      echo '<div class="draft-card-tax" data-kind="'.esc_attr($param).'"><span class="draft-tax-label"><span class="dashicons dashicons-'.esc_attr($config[3]).'" aria-hidden="true"></span>'.esc_html($config[2]).'</span><span class="draft-tax-values">';
-     if($names)foreach($names as $name)echo '<span class="draft-tax-chip" data-tax="'.esc_attr($config[0]).'">'.esc_html($name).'</span>';else echo '<span class="draft-tax-empty">Non renseigné</span>';
+     if($names)foreach($names as $name)echo self::category_chip($name,$config[0]);else echo '<span class="draft-tax-empty">Non renseigné</span>';
      echo '</span></div>';
     }
     echo '</div><p class="draft-date">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></p></a>';
@@ -1304,7 +1317,7 @@ final class Celestin_Drafts {
    const audioHeader=workflow.closest('#cel-audio-progress-fields');
    if(audioHeader){
     const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length)),next=rows.find(r=>r.querySelector('select').value!=='validated');
-    const badge=audioHeader.querySelector('.draft-audio-pct');badge.textContent=pct+'%';badge.dataset.complete=String(pct===100);
+    const badge=audioHeader.querySelector('.draft-audio-pct');badge.textContent=pct+'%';badge.dataset.complete=String(pct===100);const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="audio"]');if(icon){icon.dataset.tone=pct===100?'green':pct>0?'orange':'gray';icon.querySelector('small').textContent=pct+'%';}
     const message=audioHeader.querySelector('.draft-audio-next');message.textContent=next?done+'/'+rows.length+' · '+next.dataset.label:'✓ Adaptation audio validée · '+done+'/'+rows.length;message.dataset.complete=String(!next);
    }
    const writingHeader=workflow.closest('#draft-writing-inline');
@@ -1427,6 +1440,7 @@ final class Celestin_Drafts {
  }
  const classification=root.querySelector('.draft-classification'),dialog=root.querySelector('.draft-classification-dialog'),saveForm=classification?.closest('form');
  if(saveForm&&dialog){
+  if(identityDialog&&identityDialog.contains(dialog))saveForm.append(dialog);
   let skipReminder=false,pendingSubmitter=null;
   saveForm.addEventListener('submit',e=>{
    if(skipReminder){skipReminder=false;return;}

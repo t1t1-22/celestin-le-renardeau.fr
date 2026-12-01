@@ -121,10 +121,11 @@ final class Celestin_Drafts {
   return $d;
  }
  static function illustration_row($key,$r){
-  $n='illustrations['.$key.']';echo '<div class="page-row draft-illustration-row"><div class="draft-asset-fields"><label>Titre de l’illustration<input type="text" name="'.esc_attr($n.'[title]').'" value="'.esc_attr($r['title']??'').'"></label><label>Description<textarea name="'.esc_attr($n.'[description]').'">'.esc_textarea($r['description']??'').'</textarea></label><label>Statut d’avancement<select class="draft-illustration-status" name="'.esc_attr($n.'[status]').'" data-status="'.esc_attr($r['status']??'idea').'">';
+  $n='illustrations['.$key.']';$title=$r['title']??'';$description=$r['description']??'';$image=absint($r['image']??0);
+  echo '<div class="page-row draft-illustration-row draft-illustration-compact"><div class="draft-ill-summary"><div class="draft-ill-thumb">'.($image?wp_get_attachment_image($image,'thumbnail'):'<span class="dashicons dashicons-format-image" aria-hidden="true"></span>').'</div><div class="draft-ill-copy"><strong class="draft-ill-title">'.esc_html($title?:'Nouvelle illustration').'</strong><span class="draft-ill-description">'.esc_html($description?:'Aucune description').'</span></div><label class="draft-ill-status-label"><span class="screen-reader-text">Statut d’avancement</span><select class="draft-illustration-status" name="'.esc_attr($n.'[status]').'" data-status="'.esc_attr($r['status']??'idea').'">';
   foreach(self::illustration_statuses() as $status=>$label)echo '<option value="'.esc_attr($status).'" '.selected($r['status']??'idea',$status,false).'>'.esc_html($label).'</option>';
-  echo '</select></label><button type="button" class="button cel-remove">Retirer de la liste</button></div><div class="draft-asset-media">';
-  self::asset_picker($n.'[image]',absint($r['image']??0),'Fichier de l’illustration');echo '</div></div>';
+  echo '</select></label><button type="button" class="button draft-ill-settings" aria-label="Modifier l’illustration" title="Modifier l’illustration" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div><div class="draft-ill-edit" hidden><div class="draft-asset-fields"><label>Titre de l’illustration<input class="draft-ill-title-input" type="text" name="'.esc_attr($n.'[title]').'" value="'.esc_attr($title).'"></label><label>Description<textarea class="draft-ill-description-input" name="'.esc_attr($n.'[description]').'">'.esc_textarea($description).'</textarea></label><div><button type="button" class="button draft-ill-close">Fermer</button> <button type="button" class="button cel-remove">Retirer de la liste</button></div></div><div class="draft-asset-media">';
+  self::asset_picker($n.'[image]',$image,'Fichier de l’illustration');echo '</div></div></div>';
  }
  static function asset_picker($name,$id,$label){
   echo '<div class="draft-media-slot"><strong>'.esc_html($label).'</strong><div class="media-preview">'.($id?wp_get_attachment_image($id,'medium'):'Aucune image sélectionnée').'</div><input type="hidden" class="media-id" name="'.esc_attr($name).'" value="'.esc_attr($id).'"><button type="button" class="button cel-media" data-kind="image">Choisir une image</button> <button type="button" class="button cel-clear-media">Retirer</button></div>';
@@ -452,6 +453,13 @@ final class Celestin_Drafts {
 .cel-drafts .draft-illustration-status[data-status=finish],.cel-drafts .draft-illustration-status[data-status=review]{background-color:#f1eafa;color:#704d8c;border-color:#dac8ef}
 .cel-drafts .draft-illustration-status[data-status=done]{background-color:#e5f5e8;color:#2f6a3b;border-color:#c5e5cc}
 .cel-drafts .draft-illustration-status[data-status=paused]{background-color:#efefef;color:#5f5f5f;border-color:#dbdbdb}
+.cel-drafts .draft-illustration-row.draft-illustration-compact{display:block;padding:10px 14px;margin:8px 0;background:#fffdfa;border-radius:10px}
+.cel-drafts .draft-ill-summary{display:grid;grid-template-columns:64px minmax(0,1fr) minmax(150px,220px) 38px;gap:14px;align-items:center}
+.cel-drafts .draft-ill-thumb{width:64px;height:64px;display:grid;place-items:center;overflow:hidden;border-radius:8px;background:#f2e9dc;color:#a86a3c}.cel-drafts .draft-ill-thumb img{width:100%;height:100%;object-fit:contain}
+.cel-drafts .draft-ill-copy{display:grid;gap:5px;min-width:0}.cel-drafts .draft-ill-title{font-size:15px;color:#75421f;overflow-wrap:anywhere}.cel-drafts .draft-ill-description{font-size:12px;color:#786354;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cel-drafts .draft-ill-status-label select{width:100%;max-width:none}.cel-drafts .draft-ill-settings{display:grid;place-items:center;padding:0;width:38px;height:38px}
+.cel-drafts .draft-ill-edit{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;margin-top:12px;padding-top:14px;border-top:1px solid #eadfd3}.cel-drafts .draft-ill-edit[hidden]{display:none!important}
+@media(max-width:650px){.cel-drafts .draft-ill-summary{grid-template-columns:48px minmax(0,1fr) 38px;gap:8px}.cel-drafts .draft-ill-thumb{width:48px;height:48px}.cel-drafts .draft-ill-status-label{grid-column:2;grid-row:2}.cel-drafts .draft-ill-settings{grid-column:3;grid-row:1}.cel-drafts .draft-ill-edit{grid-template-columns:1fr}}
 .cel-drafts .draft-asset-fields{display:grid;gap:12px}.cel-drafts .draft-asset-fields label{display:grid;gap:6px;font-weight:600;color:#755338}
 .cel-drafts .draft-asset-fields input,.cel-drafts .draft-asset-fields textarea,.cel-drafts .draft-asset-fields select{width:100%;max-width:none;box-sizing:border-box;font-weight:400}
 .cel-drafts .draft-media-slot{border:1px solid #eadfd3;background:white;border-radius:12px;padding:12px;min-width:0}
@@ -626,7 +634,7 @@ final class Celestin_Drafts {
   const fragment=template.content.cloneNode(true);fragment.querySelectorAll('[name]').forEach(el=>el.name=el.name.replace('[placeholder]','['+key+']'));target.append(fragment);
  });
  root.addEventListener('click',e=>{
-  const clear=e.target.closest('.cel-clear-media');if(clear){const slot=clear.closest('.draft-media-slot');slot.querySelector('.media-id').value='0';slot.querySelector('.media-preview').textContent='Aucune image sélectionnée';return;}
+  const clear=e.target.closest('.cel-clear-media');if(clear){const slot=clear.closest('.draft-media-slot');slot.querySelector('.media-id').value='0';slot.querySelector('.media-preview').textContent='Aucune image sélectionnée';const row=slot.closest('.draft-illustration-compact');if(row)updateIllustrationSummary(row);return;}
   const pdf=e.target.closest('.cel-pdf-media');if(pdf&&window.wp?.media){const picker=wp.media({title:'Choisir un PDF',library:{type:'application/pdf'},multiple:false});picker.on('select',()=>{pdf.closest('.draft-pdf-slot').querySelector('.draft-pdf-url').value=picker.state().get('selection').first().toJSON().url;});picker.open();}
  });
  root.addEventListener('change',e=>{if(e.target.matches('.draft-illustration-status'))e.target.dataset.status=e.target.value;});
@@ -692,6 +700,18 @@ final class Celestin_Drafts {
   const remove=document.createElement('button');remove.type='button';remove.className='button draft-annotation-remove';remove.textContent='×';remove.setAttribute('aria-label','Supprimer l’annotation');
   item.append(hidden,seek,comment,label,remove);panel.querySelector('.draft-annotation-list').append(item);comment.focus();
  });
+ function updateIllustrationSummary(row){
+  row.querySelector('.draft-ill-title').textContent=row.querySelector('.draft-ill-title-input').value.trim()||'Nouvelle illustration';
+  row.querySelector('.draft-ill-description').textContent=row.querySelector('.draft-ill-description-input').value.trim()||'Aucune description';
+  const thumb=row.querySelector('.draft-ill-thumb'),image=row.querySelector('.media-preview img');
+  if(image){thumb.replaceChildren(image.cloneNode(true));}else{const icon=document.createElement('span');icon.className='dashicons dashicons-format-image';thumb.replaceChildren(icon);}
+ }
+ root.addEventListener('click',e=>{
+  const button=e.target.closest('.draft-ill-settings,.draft-ill-close');if(!button)return;
+  const row=button.closest('.draft-illustration-compact'),edit=row.querySelector('.draft-ill-edit'),gear=row.querySelector('.draft-ill-settings');
+  edit.hidden=button.matches('.draft-ill-close')||!edit.hidden;gear.setAttribute('aria-expanded',String(!edit.hidden));updateIllustrationSummary(row);
+ });
+ root.addEventListener('input',e=>{const row=e.target.closest('.draft-illustration-compact');if(row)updateIllustrationSummary(row);});
  function ed(){return window.tinymce&&tinymce.activeEditor}
  function count(){root.querySelectorAll('.cel-wordcount').forEach(el=>{const e=window.tinymce&&tinymce.get(el.dataset.editor);const raw=e&&!e.isHidden()?e.getContent({format:'text'}):document.getElementById(el.dataset.editor).value;const doc=new DOMParser().parseFromString(raw,'text/html');const s=(doc.body.textContent||'').trim();el.textContent=(s?s.split(/\s+/).length:0)+' mots';});}
  function refreshClassification(){
@@ -936,7 +956,7 @@ final class Celestin_Drafts {
  if(b.classList.contains('cel-remove')){row.remove();return}
  if(b.classList.contains('cel-up')&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
  if(b.classList.contains('cel-down')&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
- if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}}});f.open();}
+ if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}}});f.open();}
  });
  root.addEventListener('input',e=>{let row=e.target.closest('.page-row');if(!row)return;if(e.target.matches('.page-text'))row.querySelector('.page-preview').textContent=e.target.value;if(e.target.matches('.page-layout'))row.querySelector('.spread').classList.toggle('single',e.target.value==='single');});
  });

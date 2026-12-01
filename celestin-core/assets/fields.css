@@ -136,3 +136,26 @@ body.cel-book-custom-editor #wpcontent{background:#fcf7ef}
 .cel-tax-picker .cel-theme-chip button{flex:none;min-width:17px;width:auto;box-shadow:none}
 .cel-tax-picker .cel-theme-chip button:focus-visible{outline:2px solid #e98932;outline-offset:1px}
 .cel-tax-picker .cel-theme-chip .cel-theme-grip{cursor:grab}
+
+/* Compact character personality pickers and full-length descriptions. */
+.cel-character-choice{border:1px solid #e8dfd3;border-radius:8px;background:#fff;padding:9px;min-width:0}
+.cel-character-choice textarea[hidden],.cel-character-choice [hidden]{display:none!important}
+.cel-character-selected{display:flex;flex-wrap:wrap;gap:6px;min-height:26px;align-items:center;margin-bottom:8px}
+.cel-character-selected small{color:#786354;font-size:12px}
+.cel-character-chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #e4d9ca;background:#f6eee4;color:#75421f;border-radius:6px;padding:4px 6px;font-size:12px;max-width:100%;overflow-wrap:anywhere}
+.cel-character-chip button{background:transparent;color:#9b7564;border:0;cursor:pointer;font-size:16px;padding:0 2px;line-height:1}
+.cel-character-choice-menu{border-top:1px solid #eee6dc;padding-top:7px}
+.cel-character-choice-menu summary{color:#75421f;font-size:12px;font-weight:600;cursor:pointer}
+.cel-character-choice-search{margin:8px 0!important;box-sizing:border-box}
+.cel-character-choice-options{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px;max-height:230px;overflow:auto;padding:3px}
+.cel-field .cel-character-choice-options label{display:inline-flex;align-items:center;gap:5px;margin:0;padding:5px 7px;border:1px solid #e8dfd3;border-radius:6px;font-weight:400;font-size:12px;max-width:100%;overflow-wrap:anywhere}
+.cel-field .cel-character-choice-options input[type=checkbox]{width:16px!important;height:16px!important;min-width:16px;padding:0!important;margin:0!important;accent-color:#75421f}
+.cel-character-choice-options label:has(input:checked){background:#f5ece0;border-color:#cdb59c}
+.cel-character-choice-create{display:flex;align-items:center;gap:6px;margin-top:8px}
+.cel-character-choice-create input{flex:1;min-width:0;box-sizing:border-box}
+.cel-character-choice-create .button{flex:none;color:white!important;background:#75421f!important;border-color:#75421f!important}
+.cel-character-choice-message{display:block;color:#786354;margin-top:4px}
+.cel-character-choice-message:empty{display:none}
+.draft-character-form .cel-field input:not([type=checkbox]),.draft-character-form .cel-field textarea,.draft-character-form .cel-field select{box-sizing:border-box;max-width:100%;width:100%;min-width:0}
+.draft-character-form .cel-field input:focus,.draft-character-form .cel-field textarea:focus,.draft-character-form .cel-field select:focus{border-color:#a87750!important;box-shadow:0 0 0 1px #a87750!important;outline:none}
+.draft-character-form textarea#cel_f_description,.draft-character-form textarea#cel_f_anecdote,.draft-character-form .cel-album-row textarea{overflow:hidden;resize:vertical;max-height:none!important;line-height:1.55;box-sizing:border-box}

@@ -42,22 +42,23 @@ final class Celestin_Drafts {
    elseif(in_array($key,['adaptation_ready','ready','published'],true))$key='review';
   }return isset(self::statuses()[$key])?$key:'idea';}
  static function story_statuses(){
-  return ['idea'=>'Brouillon','writing'=>'En rédaction','adaptation_ready'=>'Histoire terminée','audio_production'=>'En production audio','audio_review'=>'Audio · Infos à vérifier','audio_ready'=>'Audio prêt à publier','audio_scheduled'=>'Audio programmé','audio_published'=>'Audio publié','book_production'=>'En production livre','book_ready'=>'Livre prêt à publier','book_finished'=>'Livre terminé · mise en ligne validée','paused'=>'En pause'];
+  return ['idea'=>'Brouillon','writing'=>'En rédaction','adaptation_ready'=>'Histoire terminée','audio_production'=>'En production audio','audio_review'=>'Audio · Infos à vérifier','audio_ready'=>'Audio prêt à publier','audio_scheduled'=>'Audio programmé','audio_published'=>'Audio publié · À jour','audio_update'=>'Audio publié · Mise à jour nécessaire','book_production'=>'En production livre','book_ready'=>'Livre prêt à publier','book_finished'=>'Livre terminé · mise en ligne validée','paused'=>'En pause'];
  }
  static function story_stage_keys($d,$title='',$body=''){
-  if(($d['progress_status']??'')==='paused')return ['paused'];
+  $publishedId=self::publication_story_id($d);$live=$publishedId&&get_post_status($publishedId)==='publish';$liveStage=$live?(self::publication_changes($d,$title,$body)?'audio_update':'audio_published'):'';
+  if(($d['progress_status']??'')==='paused')return $live?['paused',$liveStage]:['paused'];
   $writing=self::workflow_stats($d,self::workflow_scope($d,'original'));
   if($writing['pct']!==100){
    $started=trim(wp_strip_all_tags($body))!==''||$writing['done']>0;
    foreach(self::workflow_countable_steps($d,self::workflow_scope($d,'original')) as $step)if($step['state']!=='todo')$started=true;
-   return [$started?'writing':'idea'];
+   $stages=[$started?'writing':'idea'];if($live)$stages[]=$liveStage;return $stages;
   }
   $stages=[];
   if(self::adaptation_enabled($d,'audio')){
    $sid=self::publication_story_id($d);$published=$sid?get_post_status($sid):'';
    $cfg=(array)($d['audio_publication']??[]);$stats=self::workflow_stats($d,self::workflow_scope($d,'audio'));
    $filesReady=$stats['total']>0&&$stats['done']===$stats['total']&&self::audio_cover_approved($d)&&self::cover_activity_ready($d)&&self::publication_audio_url($d,'full',absint($cfg['narration']??0),true)&&self::publication_audio_url($d,'summary',absint($cfg['teaser']??0),true)&&trim($d['summary']??'')!==''&&trim(wp_strip_all_tags($body))!==''&&trim($title)!==''&&$title!=='Sans titre';
-   if($published==='publish')$stages[]='audio_published';
+   if($published==='publish')$stages[]=self::publication_changes($d,$title,$body)?'audio_update':'audio_published';
    elseif($published==='future')$stages[]='audio_scheduled';
    elseif($filesReady)$stages[]=($cfg['information_review']??'review')==='approved'?'audio_ready':'audio_review';
    else $stages[]='audio_production';
@@ -70,6 +71,7 @@ final class Celestin_Drafts {
     $stages[]=$beforePublication['total']>0&&$beforePublication['done']===$beforePublication['total']?'book_ready':'book_production';
    }
   }
+  if($live&&!in_array('audio_published',$stages,true)&&!in_array('audio_update',$stages,true))$stages[]=$liveStage;
   return $stages?:['adaptation_ready'];
  }
  static function story_status($d){return self::story_stage_keys($d)[0];}
@@ -1425,6 +1427,10 @@ final class Celestin_Drafts {
 .cel-drafts .draft-classification-chip[data-tone=sun]{background:#fff6d8;color:#805a17}
 .cel-drafts .draft-identity-classification-box .draft-tag-empty{font-size:11px;color:#938272;font-style:italic;line-height:1.4;padding:3px 0}
 @container(min-width:650px){.cel-drafts .draft-identity-classification-box .draft-writing-tags{grid-template-columns:repeat(3,minmax(0,1fr))}.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_book_collection]{grid-column:auto}.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_collection]{grid-column:auto;padding-bottom:7px;border-bottom:1px solid #f1eae2}}
+
+.cel-drafts .draft-publish-side .draft-pub-status[data-status=publish][data-changed=true],.cel-drafts .draft-story-card-stages [data-status=audio_update]{background:#fff0df;color:#98501e}
+.cel-drafts .draft-public-version-link{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:#75421f;margin:0 0 8px;text-decoration:none}
+.cel-drafts .draft-public-version-link .dashicons{font-size:13px;width:13px;height:13px}
 </style>';
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
@@ -1900,7 +1906,7 @@ final class Celestin_Drafts {
   foreach(['narration'=>['full','audio','Narration'],'teaser'=>['summary','resume_audio','Résumé audio']] as $key=>$info)if((string)get_post_meta($id,'_cel_f_'.$info[1],true)!==self::publication_audio_url($d,$info[0],absint($cfg[$key]??0),true))$changes[]=$info[2];
   if((int)get_post_thumbnail_id($id)!==(int)($d['illustrations'][$cover]['image']??0))$changes[]='Pochette audio';
   $pid=absint($d['activities'][$cover]['post_id']??0);
-  if(!$pid||get_post_status($pid)!=='publish'||(int)get_post_meta($pid,'_cel_section_image_principal',true)!==(int)($d['activities'][$cover]['image']??0))$changes[]='Coloriage obligatoire';
+  if(!$pid||get_post_status($pid)!=='publish'||(int)get_post_meta($pid,'_cel_section_image_principal',true)!==(int)($d['activities'][$cover]['image']??0)||(int)get_post_meta($pid,'_cel_section_image_modele_colore',true)!==(int)($d['illustrations'][$cover]['image']??0))$changes[]='Coloriage obligatoire';
   foreach(self::taxonomies() as $tax=>$label){
    if(!is_object_in_taxonomy('cel_histoire',$tax))continue;
    $old=wp_get_object_terms($id,$tax,['fields'=>'ids']);if(is_wp_error($old))continue;
@@ -1910,12 +1916,17 @@ final class Celestin_Drafts {
   $rel=(array)get_post_meta($id,'_cel_relations',true);
   foreach((array)($cfg['selected_activity_keys']??[]) as $key){if(!isset($d['activities'][$key])||!self::activity_destination($d,$key,'audio'))continue;$state=self::publication_activity_state($d,$key);if($state['ready']&&!in_array($state['post_status'],['publish','future'],true)){$changes[]='Activités supplémentaires';break;}}
   foreach(self::associated_activity_ids($d) as $pid){$snapshot=self::associated_activity_snapshot($pid);if(!$snapshot)continue;if((get_post_status($pid)==='publish'&&!in_array($pid,array_map('intval',(array)($rel['cel_coloriage']??[])),true))||($snapshot['state']['ready']&&in_array($pid,(array)($cfg['selected_activity_ids']??[]),true)&&!in_array(get_post_status($pid),['publish','future'],true))){$changes[]='Activités supplémentaires';break;}}
-  foreach((array)($cfg['characters']??[]) as $cid)if(!in_array((int)$cid,array_map('intval',(array)($rel['cel_personnage']??[])),true)){$changes[]='Personnages associés';break;}
-  return $changes;
+  $managed=(array)get_post_meta($id,'_cel_draft_managed_relations',true);
+  $expectedCharacters=self::publication_relation_ids($cfg['characters']??[],'cel_personnage');
+  if(array_diff($expectedCharacters,array_map('intval',(array)($rel['cel_personnage']??[])))||array_diff(array_map('intval',(array)($managed['cel_personnage']??[])),$expectedCharacters))$changes[]='Personnages associés';
+  $expectedActivities=array_values(array_filter(self::associated_activity_ids($d),static fn($pid)=>in_array(get_post_status($pid),['publish','future'],true)));
+  foreach((array)($d['activities']??[]) as $key=>$a){$pid=absint($a['post_id']??0);if($pid&&($key===$cover||self::activity_destination($d,$key,'audio'))&&in_array(get_post_status($pid),['publish','future'],true))$expectedActivities[]=$pid;}
+  if(array_diff($expectedActivities,array_map('intval',(array)($rel['cel_coloriage']??[])))||array_diff(array_map('intval',(array)($managed['cel_coloriage']??[])),$expectedActivities))$changes[]='Activités supplémentaires';
+  return array_values(array_unique($changes));
  }
  static function audio_publication_panel($d,$p){
   $id=self::publication_story_id($d);$status=$id?get_post_status($id):'';$settings=(array)($d['audio_publication']??[]);
-  $title=$p?$p->post_title:'';$body=$p?$p->post_content:'';
+  $title=$p?$p->post_title:'';$body=$p?$p->post_content:'';$publicationChanges=self::publication_changes($d,$title,$body);
   $notice=get_transient('cel_draft_publish_notice_'.get_current_user_id());if($notice){delete_transient('cel_draft_publish_notice_'.get_current_user_id());echo '<div class="notice notice-'.($notice[0]==='error'?'error':'success').' inline"><p>'.esc_html($notice[1]).'</p></div>';}
   echo '<input type="hidden" name="audio_publication_present" value="1"><div class="draft-publish-layout"><div class="draft-publish-main">';
   echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Contenu de la mini-histoire</h3><span class="draft-pub-linked">↔ Lié à l’histoire</span></div><label>Titre public<input class="draft-pub-title-preview" type="text" readonly value="'.esc_attr($title).'"></label><label>Résumé affiché sur le site<textarea class="draft-pub-summary-preview" rows="4" readonly>'.esc_textarea($d['summary']??'').'</textarea></label><div class="draft-pub-content-item"><div><strong>Classement de l’histoire</strong><div class="draft-pub-tax-chips">';
@@ -1958,7 +1969,7 @@ final class Celestin_Drafts {
   }
   if(!$hasActivities)echo '<small>Aucune activité supplémentaire pour le moment.</small>';
   echo '</div><p class="draft-pub-activities-empty" hidden>Aucune activité ne correspond à la recherche.</p><div class="draft-dialog-actions"><button type="button" class="button draft-pub-activities-cancel">Annuler</button><button type="button" class="button button-primary draft-pub-activities-confirm">Appliquer la sélection</button></div></dialog></section></div><div class="draft-publish-side">';
-  echo '<section class="draft-pub-card"><h3>Mise en ligne</h3><div class="draft-pub-status" data-status="'.esc_attr($status).'">'.esc_html($status==='publish'?'Publié sur le site':($status==='future'?'Publication programmée':($id?'Brouillon WordPress':'Non publié'))).'</div><div class="draft-pub-changes" aria-live="polite"></div><div class="draft-pub-checklist" aria-live="polite"></div><label class="draft-pub-check draft-pub-information-review" data-ready="'.(($settings['information_review']??'review')==='approved'?'true':'false').'"><span>Vérifier les informations</span><select name="audio_publish_information_review" aria-label="Statut de la vérification des informations"><option value="review" '.selected($settings['information_review']??'review','review',false).'>En vérification</option><option value="approved" '.selected($settings['information_review']??'review','approved',false).'>Tout est bon</option></select></label><div class="draft-pub-progress"><span></span></div></section>';
+  echo '<section class="draft-pub-card"><h3>Mise en ligne</h3><div class="draft-pub-status" role="status" data-status="'.esc_attr($status).'" data-changed="'.($publicationChanges?'true':'false').'">'.esc_html($status==='publish'?($publicationChanges?'Publié · Mise à jour nécessaire':'Publié · À jour'):($status==='future'?'Publication programmée':'Non publié')).'</div>'.($status==='publish'?'<a class="draft-public-version-link" href="'.esc_url(get_permalink($id)).'" target="_blank" rel="noopener">Voir la version actuellement en ligne <span class="dashicons dashicons-external" aria-hidden="true"></span></a>':'').'<div class="draft-pub-changes" aria-live="polite"></div><div class="draft-pub-checklist" aria-live="polite"></div><label class="draft-pub-check draft-pub-information-review" data-ready="'.(($settings['information_review']??'review')==='approved'?'true':'false').'"><span>Vérifier les informations</span><select name="audio_publish_information_review" aria-label="Statut de la vérification des informations"><option value="review" '.selected($settings['information_review']??'review','review',false).'>En vérification</option><option value="approved" '.selected($settings['information_review']??'review','approved',false).'>Tout est bon</option></select></label><div class="draft-pub-progress"><span></span></div></section>';
   echo '<section class="draft-pub-card"><h3>Paramètres de publication</h3><small>Adresse de la page : '.esc_html($id?get_permalink($id):sanitize_title($title)).'</small><label>Publication<select name="audio_publish_mode"><option value="now" '.selected($settings['mode']??'now','now',false).'>Publier maintenant</option><option value="schedule" '.selected($settings['mode']??'now','schedule',false).'>Programmer</option></select></label><label class="draft-pub-date">Date et heure (heure du site)<input type="datetime-local" name="audio_publish_date" value="'.esc_attr($settings['date']??'').'"></label><div class="draft-pub-buttons"><button type="submit" class="button" name="operation" value="preview_audio">Préparer l’aperçu</button>';
   $preview=absint($d['audio_preview_id']??0);
   if($preview&&get_post_type($preview)==='cel_histoire'&&get_post_status($preview)==='draft'&&current_user_can('edit_post',$preview))echo '<a class="button" target="_blank" rel="noopener" href="'.esc_url(get_preview_post_link($preview)).'">Voir l’aperçu WordPress</a>';
@@ -3439,8 +3450,9 @@ final class Celestin_Drafts {
  }
  function renderPublicationChanges(changes){
   const box=root.querySelector('.draft-pub-changes'),status=root.querySelector('.draft-pub-status');if(!box||status?.dataset.status!=='publish')return;
-  box.replaceChildren();if(!changes.length){box.textContent='✓ À jour avec le site';box.dataset.changed='false';return;}
-  box.dataset.changed='true';const title=document.createElement('strong');title.textContent='Modifications à publier';box.append(title);
+  box.replaceChildren();status.dataset.changed=String(changes.length>0);status.textContent=changes.length?'Publié · Mise à jour nécessaire':'Publié · À jour';
+  if(!changes.length){box.dataset.changed='false';return;}
+  box.dataset.changed='true';const title=document.createElement('strong');title.textContent='Modifications non visibles sur le site';box.append(title);
   const list=document.createElement('ul');changes.forEach(change=>{const li=document.createElement('li');li.textContent=change;list.append(li);});box.append(list);
  }
  const initialPublicationChanges=root.querySelector('.draft-pub-initial-changes');if(initialPublicationChanges){try{renderPublicationChanges(JSON.parse(initialPublicationChanges.value));}catch(e){}}

@@ -743,7 +743,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-classification-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:14px;padding:4px 15px 15px}
 .cel-drafts .draft-tax-picker{min-width:0;margin:0;padding:0}.cel-drafts .draft-tax-picker legend{font-size:12px;font-weight:600;color:#755338;margin-bottom:6px}
 .cel-drafts .draft-tax-selected{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:5px}.cel-drafts .draft-tax-selected:empty{display:none}
-.cel-drafts .draft-tax-token{display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:16px;background:#f1e4d3;color:#75421f;font-size:12px}.cel-drafts .draft-tax-remove{border:0;background:transparent;color:inherit;cursor:pointer;font-size:16px;padding:0 2px}
+.cel-drafts .draft-tax-token{display:inline-flex;align-items:center;gap:7px;padding:4px 10px;border:1px solid #e1d8cc;border-radius:16px;background:#fff;color:#75421f;font-size:13px}.cel-drafts .draft-tax-token>span{display:inline-flex;align-items:center;gap:6px}.cel-drafts .draft-tax-emoji{font-size:19px;line-height:1.15;font-weight:400;font-family:"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}.cel-drafts .draft-tax-results .draft-tax-emoji{font-size:19px;margin-right:6px}.cel-drafts .draft-tax-remove{border:0;background:transparent;color:inherit;cursor:pointer;font-size:16px;padding:0 2px}
 .cel-drafts .draft-tax-search-wrap{position:relative}.cel-drafts .draft-tax-query{width:100%;min-height:36px;border:1px solid #d9cabb;border-radius:8px;background:white;padding:6px 9px}
 .cel-drafts .draft-tax-results{position:absolute;top:100%;left:0;right:0;z-index:20;max-height:210px;overflow:auto;background:white;border:1px solid #e8dfd3;border-radius:8px;box-shadow:0 5px 16px #56381918}
 .cel-drafts .draft-tax-no-results{padding:9px 10px;color:#786354;font-size:12px}.cel-drafts .draft-tax-results[hidden]{display:none}.cel-drafts .draft-tax-results button{display:block;width:100%;border:0;background:white;text-align:left;padding:9px 10px;cursor:pointer;color:#75421f}.cel-drafts .draft-tax-results button:hover,.cel-drafts .draft-tax-results button:focus{background:#fff0dd}
@@ -1303,27 +1303,33 @@ final class Celestin_Drafts {
   const emojiMaps={
    cel_book_event:[[/carnaval/,'🎭'],[/chandeleur/,'🥞'],[/epiphanie/,'👑'],[/fete de la musique/,'🎵'],[/fete des meres/,'🌷'],[/fete des peres/,'👔'],[/grands.meres/,'💐'],[/grands.peres/,'👴'],[/halloween/,'🎃'],[/noel/,'🎄'],[/nouvel an|saint.sylvestre/,'🎆'],[/paques/,'🐣'],[/rentree/,'🎒'],[/saint.nicolas/,'🎁'],[/vacances.*hiver/,'❄️'],[/vacances.*ete/,'☀️'],[/vacances.*printemps/,'🌸'],[/vacances.*automne|toussaint/,'🍂'],[/1er mai|premier mai|muguet/,'🌼'],[/fontaine/,'⛲'],[/anniversaire/,'🎂'],[/saint.valentin/,'💌'],[/14 juillet/,'🎇'],[/vacances/,'🧳']],
    cel_book_season:[[/printemps/,'🌸'],[/ete/,'☀️'],[/automne/,'🍂'],[/hiver/,'❄️']],
-   cel_collection:[[/amitie/,'🤝'],[/famille/,'🏡'],[/emotion/,'💛'],[/aventure/,'🧭'],[/nature|environnement/,'🌿'],[/animaux/,'🐾'],[/ecole/,'🎒'],[/peur/,'😨'],[/joie/,'😊'],[/tristesse/,'💧'],[/colere/,'😠'],[/entraide|solidarite/,'🤝'],[/decouverte/,'🔎'],[/humour/,'😄'],[/tradition/,'🎉'],[/difference/,'🌈'],[/quotidien/,'🏠'],[/courage/,'💪'],[/partage/,'🤲']]
+   cel_collection:[[/crepes?/,'🥞'],[/patisserie|gateau/,'🧁'],[/cuisine|recette/,'🍳'],[/amitie/,'🤝'],[/famille/,'🏡'],[/emotion/,'💛'],[/aventure/,'🧭'],[/nature|environnement/,'🌿'],[/animaux/,'🐾'],[/ecole/,'🎒'],[/peur/,'😨'],[/joie/,'😊'],[/tristesse/,'💧'],[/colere/,'😠'],[/entraide|solidarite/,'🤝'],[/decouverte/,'🔎'],[/humour/,'😄'],[/tradition/,'🎉'],[/difference/,'🌈'],[/quotidien/,'🏠'],[/courage/,'💪'],[/partage/,'🤲']]
   };
   function decorateTerm(name){
    const rules=emojiMaps[group.dataset.tax];if(!rules||/^\p{Extended_Pictographic}/u.test(name))return name;
    const hit=rules.find(([pattern])=>pattern.test(normalize(name)));
    return (hit?.[1]||(group.dataset.tax==='cel_book_event'?'🎉':group.dataset.tax==='cel_collection'?'🏷️':'🍃'))+' '+name;
   }
-  selected.querySelectorAll('.draft-tax-token').forEach(chip=>{const label=chip.querySelector('span');if(label)label.textContent=decorateTerm(label.textContent);});
+  function renderTerm(target,name){
+   const decorated=decorateTerm(name),match=decorated.match(/^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(.*)$/u);
+   if(!match){target.textContent=decorated;return;}
+   const emoji=document.createElement('span');emoji.className='draft-tax-emoji';emoji.textContent=match[1];emoji.setAttribute('aria-hidden','true');
+   target.replaceChildren(emoji,document.createTextNode(match[2]));
+  }
+  selected.querySelectorAll('.draft-tax-token').forEach(chip=>{const label=chip.querySelector('span');if(label)renderTerm(label,label.textContent);});
   const chosen=()=>new Set([...selected.querySelectorAll('input')].map(i=>Number(i.value)));
   function choose(term){
    if(!chosen().has(Number(term.id))){
     const chip=document.createElement('span');chip.className='draft-tax-token';
     const input=document.createElement('input');input.type='hidden';input.name='terms['+group.dataset.tax+'][]';input.value=term.id;
-    const label=document.createElement('span');label.textContent=decorateTerm(term.name);
+    const label=document.createElement('span');renderTerm(label,term.name);
     const remove=document.createElement('button');remove.type='button';remove.className='draft-tax-remove';remove.textContent='×';remove.setAttribute('aria-label','Retirer '+term.name);
     chip.append(input,label,remove);selected.append(chip);
    }
    group.classList.remove('is-missing');query.value='';results.hidden=true;refreshClassification();query.focus();results.hidden=true;
   }
-  function suggestion(text,action){
-   const b=document.createElement('button');b.type='button';b.textContent=text;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',action);results.append(b);
+  function suggestion(text,action,termName){
+   const b=document.createElement('button');b.type='button';if(termName!==undefined)renderTerm(b,termName);else b.textContent=text;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',action);results.append(b);
   }
   async function create(){
    const name=query.value.trim();if(!name)return;query.disabled=true;message.textContent='Création…';
@@ -1338,7 +1344,7 @@ final class Celestin_Drafts {
    const q=normalize(query.value);results.replaceChildren();
    if(group.dataset.tax==='cel_book_event'&&!q)suggestion('➖ Aucun',()=>{selected.querySelectorAll('.draft-tax-token').forEach(t=>t.remove());query.value='';query.placeholder='Aucun';results.hidden=true;refreshClassification();});
    const ids=chosen();const matches=options.filter(t=>!ids.has(Number(t.id))&&(!q||normalize(t.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
-   matches.forEach(t=>suggestion(decorateTerm(t.name),()=>choose(t)));
+   matches.forEach(t=>suggestion(t.name,()=>choose(t),t.name));
    if(q&&!options.some(t=>normalize(t.name)===q))suggestion('+ Ajouter « '+query.value.trim()+' »',create);
    if(!results.children.length){const empty=document.createElement('div');empty.className='draft-tax-no-results';empty.textContent=q?'Déjà sélectionné ou aucun résultat.':'Aucune autre catégorie. Saisis un nom pour en ajouter une.';results.append(empty);}
    results.hidden=false;

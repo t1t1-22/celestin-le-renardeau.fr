@@ -252,7 +252,7 @@ final class Celestin_Town {
      const own=[...rows.querySelectorAll('.cel-album-row')].map(row=>({key:row.dataset.photoKey,row,data:read(row),shared:false}));
      const shared=[...editor.querySelectorAll('.cel-album-shared-card')].map(row=>({key:'shared-'+row.dataset.sharedKey,row,data:{title:row.dataset.sharedTitle,workflow:JSON.parse(row.dataset.sharedWorkflow||'{}')},shared:true}));
      const entries=[...own,...shared],keys=new Set(entries.map(entry=>entry.key));
-     let complete=0;
+     let complete=0,validated=0;
      for(const details of [...host.children])if(!keys.has(details.dataset.key))details.remove();
      for(const entry of entries){
       const {key,row,data,shared}=entry;let details=[...host.children].find(el=>el.dataset.key===key);
@@ -269,12 +269,21 @@ final class Celestin_Town {
        }
        const open=document.createElement('button');open.type='button';open.className='button cel-side-album-open';open.textContent=shared?'Consulter la création associée':'Ouvrir l’illustration';open.addEventListener('click',()=>shared?row.querySelector('.cel-album-shared-open')?.click():openRow(row));body.append(open);details.append(body);host.append(details);
       }
-      const done=stepKeys.filter(step=>data.workflow[step]==='validated').length,pct=Math.round(100*done/stepKeys.length);if(done===stepKeys.length)complete++;
+      const done=stepKeys.filter(step=>data.workflow[step]==='validated').length,pct=Math.round(100*done/stepKeys.length);if(done===stepKeys.length)complete++;validated+=done;
       details.dataset.complete=String(done===stepKeys.length);
       setText(details.querySelector('.cel-side-album-name'),data.title?.trim()||'Illustration sans titre');setText(details.querySelector('.cel-side-album-summary-count'),done+'/'+stepKeys.length+' · '+pct+' %');setText(details.querySelector('.cel-side-album-pct'),pct+' %');details.querySelector('.cel-side-album-meter i').style.width=pct+'%';
       let next=true;for(const select of details.querySelectorAll('[data-side-step]')){const state=data.workflow[select.dataset.sideStep]||'todo';if(select.value!==state)select.value=state;const label=select.closest('label');label.dataset.state=state;label.dataset.next=String(next&&state!=='validated');if(state!=='validated')next=false;}
      }
      const group=host.closest('[data-character-group=album]');setText(group.querySelector('.draft-character-group-head small'),complete+' / '+entries.length);group.querySelector('.draft-character-album-workflow-empty').hidden=!!entries.length;
+     const total=entries.length*stepKeys.length,pct=total?Math.round(100*validated/total):0;
+     const badge=editor.querySelector('.draft-character-album-percent');
+     if(badge){badge.dataset.done=String(validated);badge.dataset.total=String(total);setText(badge,pct+'%');}
+     if(editor.querySelector('[data-tab=album]')?.getAttribute('aria-selected')==='true'){
+      setText(editor.querySelector('.draft-character-workflow-title'),'Étapes de création · Album');
+      setText(editor.querySelector('.draft-character-workflow-percent'),pct+'%');
+      setText(editor.querySelector('.draft-character-count'),validated+' / '+total+' étapes validées');
+      const meter=editor.querySelector('.draft-character-workflow .draft-workflow-meter span');if(meter)meter.style.width=pct+'%';
+     }
     }
     function syncRows(){
      const data=collect();

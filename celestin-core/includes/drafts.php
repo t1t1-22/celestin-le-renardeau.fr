@@ -42,32 +42,55 @@ final class Celestin_Drafts {
    elseif(in_array($key,['adaptation_ready','ready','published'],true))$key='review';
   }return isset(self::statuses()[$key])?$key:'idea';}
  static function story_statuses(){
-  return array_merge(self::statuses(),['audio_production'=>'En production audio','book_production'=>'En production du livre','combined_production'=>'En production audio et livre','adaptation_pending'=>'Adaptation à poursuivre']);
+  return ['idea'=>'Brouillon','writing'=>'En rédaction','adaptation_ready'=>'Histoire terminée','audio_production'=>'En production audio','audio_review'=>'Audio à vérifier','audio_ready'=>'Audio prêt à publier','audio_scheduled'=>'Audio programmé','audio_published'=>'Audio publié','book_production'=>'En production livre','book_ready'=>'Livre prêt à publier','book_finished'=>'Livre terminé · mise en ligne validée','paused'=>'En pause'];
  }
- static function story_status($d){
-  $original=self::status($d,'original');
-  if(($d['progress_status']??'')==='paused')return 'paused';
-  if($original!=='adaptation_ready')return $original;
-  $enabled=[];$active=[];$finished=[];
-  foreach(['audio','book'] as $format){
-   if(!self::adaptation_enabled($d,$format))continue;
-   $enabled[]=$format;
-   $scope=self::workflow_scope($d,$format);
-   $stats=self::workflow_stats($d,$scope);
-   if($stats['total']>0&&$stats['done']===$stats['total']){$finished[]=$format;continue;}
-   // A completed original is not evidence that the book adaptation has begun.
-   unset($scope['writing']);
-   foreach(self::workflow_countable_steps($d,$scope) as $entry){
-    if($entry['state']!=='todo'){$active[]=$format;break;}
+ static function story_stage_keys($d,$title='',$body=''){
+  if(($d['progress_status']??'')==='paused')return ['paused'];
+  $writing=self::workflow_stats($d,self::workflow_scope($d,'original'));
+  if($writing['pct']!==100){
+   $started=trim(wp_strip_all_tags($body))!==''||$writing['done']>0;
+   foreach(self::workflow_countable_steps($d,self::workflow_scope($d,'original')) as $step)if($step['state']!=='todo')$started=true;
+   return [$started?'writing':'idea'];
+  }
+  $stages=[];
+  if(self::adaptation_enabled($d,'audio')){
+   $sid=self::publication_story_id($d);$published=$sid?get_post_status($sid):'';
+   $cfg=(array)($d['audio_publication']??[]);$stats=self::workflow_stats($d,self::workflow_scope($d,'audio'));
+   $filesReady=$stats['total']>0&&$stats['done']===$stats['total']&&self::audio_cover_approved($d)&&self::cover_activity_ready($d)&&self::publication_audio_url($d,'full',absint($cfg['narration']??0),true)&&self::publication_audio_url($d,'summary',absint($cfg['teaser']??0),true)&&trim($d['summary']??'')!==''&&trim(wp_strip_all_tags($body))!==''&&trim($title)!==''&&$title!=='Sans titre';
+   if($published==='publish')$stages[]='audio_published';
+   elseif($published==='future')$stages[]='audio_scheduled';
+   elseif($filesReady)$stages[]=($cfg['information_review']??'review')==='approved'?'audio_ready':'audio_review';
+   else $stages[]='audio_production';
+  }
+  if(self::adaptation_enabled($d,'book')){
+   $scope=self::workflow_scope($d,'book');$stats=self::workflow_stats($d,$scope);
+   if($stats['total']>0&&$stats['done']===$stats['total'])$stages[]='book_finished';
+   else{
+    unset($scope['book_finish'][1]['website']);$beforePublication=self::workflow_stats($d,$scope);
+    $stages[]=$beforePublication['total']>0&&$beforePublication['done']===$beforePublication['total']?'book_ready':'book_production';
    }
   }
-  if(!$enabled)return 'adaptation_ready';
-  if(count($finished)===count($enabled))return 'ready';
-  if(count($active)===2)return 'combined_production';
-  if(in_array('audio',$active,true))return 'audio_production';
-  if(in_array('book',$active,true))return 'book_production';
-  if($finished)return 'adaptation_pending';
-  return 'adaptation_ready';
+  return $stages?:['adaptation_ready'];
+ }
+ static function story_status($d){return self::story_stage_keys($d)[0];}
+ static function story_card_thumbnail($d){
+  $items=(array)($d['illustrations']??[]);$covers=(array)($d['covers']??[]);$candidates=[];
+  $approved=self::audio_cover_approved($d);$versions=self::audio_cover_versions($d);
+  if($approved)$candidates[]=$versions[$approved]['image']??0;
+  foreach(['audio_cover','book_front','book_back'] as $slot)$candidates[]=$items[$covers[$slot]??'']['image']??0;
+  foreach($items as $item)$candidates[]=$item['image']??0;
+  foreach((array)($d['pages']??[]) as $page)$candidates[]=$page['image']??0;
+  foreach($candidates as $candidate)if($id=self::media($candidate,'image')){$image=wp_get_attachment_image($id,'thumbnail',false,['loading'=>'lazy','alt'=>'']);if($image)return '<span class="draft-story-card-thumb">'.$image.'</span>';}
+  return '';
+ }
+ static function story_card_progress($d){
+  $html='<div class="draft-story-card-progress" aria-label="Avancement de la production">';
+  foreach(['original'=>['edit-page','Rédaction'],'audio'=>['format-audio','Audio'],'book'=>['book','Livre'],'activities'=>['art','Activités']] as $format=>$info){
+   if($format==='activities'){$activity=self::activity_progress($d);if(!$activity['count'])continue;$pct=$activity['pct'];}
+   else{if($format!=='original'&&!self::adaptation_enabled($d,$format))continue;$pct=self::progress_percent($d,$format);}
+   $html.='<div class="draft-story-progress-line" data-complete="'.($pct===100?'true':'false').'"><span class="dashicons dashicons-'.esc_attr($info[0]).'" aria-hidden="true"></span><span class="draft-story-progress-label">'.esc_html($info[1]).'</span><span class="draft-story-progress-track"><span style="width:'.esc_attr($pct).'%"></span></span><strong>'.esc_html($pct).'%</strong></div>';
+  }
+  return $html.'</div>';
  }
  static function adaptation_enabled($d,$format){
   if(isset($d['adaptation_enabled'][$format]))return (bool)$d['adaptation_enabled'][$format];
@@ -1299,6 +1322,8 @@ final class Celestin_Drafts {
 .cel-drafts .draft-independent-form .draft-standalone-activity{padding:0;border:0;background:transparent;box-shadow:none;margin:0}.cel-drafts .draft-independent-form .draft-standalone-activity .draft-ill-summary{display:flex;justify-content:flex-end;align-items:center;padding:0 0 12px;border:0;background:none}.cel-drafts .draft-independent-form .draft-standalone-activity .draft-ill-thumb,.cel-drafts .draft-independent-form .draft-standalone-activity .draft-ill-copy{display:none}.cel-drafts .draft-independent-form .draft-ill-status-label{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.cel-drafts .draft-standalone-status-label{font-size:12px;color:#75421f;font-weight:600}.cel-drafts .draft-independent-form .draft-standalone-activity .draft-act-edit{margin:0;padding:0;border:0;display:block!important}.cel-drafts .draft-independent-form .draft-activity-grid{display:grid;grid-template-columns:1fr;gap:18px}.cel-drafts .draft-independent-form .draft-asset-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cel-drafts .draft-independent-form .draft-asset-fields>label:has(textarea),.cel-drafts .draft-independent-form .draft-activity-optional{grid-column:1/-1}.cel-drafts .draft-independent-form .draft-asset-fields input,.cel-drafts .draft-independent-form .draft-asset-fields textarea,.cel-drafts .draft-independent-form .draft-asset-fields select{font-size:14px;min-height:36px;border:1px solid #dfd5c9;border-radius:7px;padding:7px 10px;background-color:#fff}.cel-drafts .draft-independent-form .draft-act-description-input{min-height:115px;resize:vertical}.cel-drafts .draft-independent-form .draft-activity-optional{border:1px solid #e8dfd3;border-radius:8px;padding:9px;background:#fff}.cel-drafts .draft-independent-form .draft-activity-optional summary{cursor:pointer;color:#75421f}.cel-drafts .draft-independent-form .draft-activity-optional[open] summary{margin-bottom:8px}.cel-drafts .draft-independent-form .draft-activity-images{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cel-drafts .draft-independent-form .draft-standalone-files-heading{grid-column:1/-1;margin:0;color:#75421f}.cel-drafts .draft-independent-form .draft-activity-details{margin-top:14px}.cel-drafts .draft-independent-form .draft-activity-file-slot{min-width:0}.cel-drafts .draft-independent-form .draft-activity-file-slot .media-preview{min-height:100px}.cel-drafts .draft-independent-form .draft-activity-drawing-list .draft-workflow-row[data-future=true]{background:#f7f5f2;color:#8b8177;border-color:#ebe5de}.cel-drafts .draft-independent-form .draft-savebar{display:flex;justify-content:flex-end}@media(max-width:650px){.cel-drafts .draft-independent-form .draft-asset-fields,.cel-drafts .draft-independent-form .draft-activity-images{grid-template-columns:1fr}}
 .cel-drafts .draft-workspace-grid:not(.is-list){align-items:stretch}.cel-drafts .draft-workspace-grid:not(.is-list)>.draft-fold-card{display:flex;flex-direction:column;box-sizing:border-box;height:auto;max-height:none;min-height:0;aspect-ratio:auto;overflow:visible;gap:8px}.cel-drafts .draft-workspace-grid:not(.is-list)>.draft-activity-square{min-height:255px;aspect-ratio:auto;height:auto;max-height:none}.cel-drafts .draft-workspace-grid:not(.is-list) .draft-fold-main{flex:0 0 auto;min-height:0;height:auto;gap:8px}.cel-drafts .draft-workspace-grid:not(.is-list) .draft-card-more{flex:0 0 auto;min-height:0;margin:0;padding:7px 0 0}.cel-drafts .draft-workspace-grid:not(.is-list) .draft-date{flex:0 0 auto;margin: auto 0 0;padding-top:9px;min-height:0}.cel-drafts .draft-workspace-grid:not(.is-list) .draft-activity-card-origin{margin-top:0}.cel-drafts .draft-workspace-grid .draft-card-top-terms{height:auto;max-height:none;overflow:visible}.cel-drafts .draft-workspace-grid .draft-activity-card-top h2{margin:0}.cel-drafts .draft-workspace-grid .draft-fold-main>h2{margin:0}
 .cel-drafts .draft-linked-editor-origin{margin:8px 0 15px;max-width:100%;padding:12px}.cel-drafts .draft-linked-editor-origin strong{display:block;-webkit-line-clamp:unset}.cel-drafts .draft-independent-form[data-cover=true] .draft-activity-optional,.cel-drafts .draft-independent-form[data-cover=true] .draft-ill-status-label{display:none}.cel-drafts .draft-independent-form[data-cover=true] .draft-activity-file-slot .draft-activity-pdf-name{color:#a52e32}
+
+.cel-drafts .draft-workspace-grid[data-workspace=stories]:not(.is-list){grid-template-columns:repeat(auto-fill,minmax(min(255px,100%),1fr));gap:14px;align-items:stretch}.cel-drafts .draft-workspace-grid[data-workspace=stories] .draft-story-card{padding:14px;gap:8px;min-height:0}.cel-drafts .draft-story-card .draft-fold-main{display:flex;flex-direction:column;gap:10px;justify-content:flex-start;align-items:stretch}.cel-drafts .draft-story-card-heading{display:flex;flex-direction:column;gap:7px;min-width:0}.cel-drafts .draft-story-card .draft-card-top-terms{min-height:0;margin:0}.cel-drafts .draft-story-card .draft-card-top-terms:empty{display:none}.cel-drafts .draft-story-card-title{display:flex;align-items:flex-start;gap:10px}.cel-drafts .draft-story-card-title h2{flex:1;min-width:0;line-height:1.28;font-size:17px;margin:0;overflow-wrap:anywhere}.cel-drafts .draft-story-card-thumb{flex:0 0 64px;width:64px;height:64px;overflow:hidden;border-radius:8px;background:#f8f2ea}.cel-drafts .draft-story-card-thumb img{width:100%;height:100%;object-fit:contain;display:block}.cel-drafts .draft-story-card-stages{display:flex;align-items:flex-start;flex-wrap:wrap;gap:4px}.cel-drafts .draft-story-card-stages .draft-status{font-size:11px;line-height:1.3;padding:4px 8px;white-space:normal}.cel-drafts .draft-story-card-stages :is([data-status=audio_ready],[data-status=book_ready],[data-status=audio_published],[data-status=book_finished],[data-status=adaptation_ready]){background:#e8f3e8;color:#35623c}.cel-drafts .draft-story-card-stages :is([data-status=audio_production],[data-status=book_production],[data-status=writing]){background:#fff0dd;color:#9a501d}.cel-drafts .draft-story-card-stages :is([data-status=audio_review],[data-status=audio_scheduled]){background:#f4e9dc;color:#80552e}.cel-drafts .draft-story-card-progress{display:grid;gap:6px;padding:8px 0 0;border-top:1px solid #f0e8df}.cel-drafts .draft-story-progress-line{display:grid;grid-template-columns:16px minmax(56px,1fr) minmax(32px,1fr) 35px;align-items:center;gap:5px;font-size:11px;color:#75421f;line-height:1.3}.cel-drafts .draft-story-progress-line .dashicons{font-size:15px;width:15px;height:15px}.cel-drafts .draft-story-progress-label{font-weight:500;overflow-wrap:anywhere}.cel-drafts .draft-story-progress-track{height:5px;background:#efe8de;border-radius:5px;overflow:hidden}.cel-drafts .draft-story-progress-track>span{display:block;height:100%;background:#c88a50;border-radius:5px}.cel-drafts .draft-story-progress-line[data-complete=true] .draft-story-progress-track>span{background:#5b9169}.cel-drafts .draft-story-progress-line strong{text-align:right;font-size:11px}.cel-drafts .draft-story-progress-line[data-complete=true] strong{color:#35623c}.cel-drafts .draft-story-card .draft-card-more{margin-top:auto}.cel-drafts .draft-story-card .draft-date{margin-top:0}.cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card .draft-fold-main{display:grid;grid-template-columns:minmax(160px,1.3fr) minmax(150px,1fr);align-items:center;gap:16px}.cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card .draft-card-more{margin:0}.cel-drafts .draft-view-switch .dashicons{color:#75421f!important}@media(max-width:600px){.cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card .draft-fold-main{grid-template-columns:1fr}}
 </style>';
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
@@ -1324,9 +1349,9 @@ final class Celestin_Drafts {
    foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $row){
     $d=(array)get_post_meta($row->ID,self::META,true);
     foreach($filter_types as $param=>$config){$selected_ids=array_map('absint',(array)($d['terms'][$config[0]]??[]));if($filters[$param]&&!in_array($filters[$param],$selected_ids,true))continue 2;}
-    $d=self::shared_illustrations($d);$storyStatus=self::story_status($d);
-    if(isset(self::story_statuses()[$status_filter])&&$storyStatus!==$status_filter)continue;$visible_count++;
-    echo '<article class="draft-panel draft-fold-card"><a class="draft-card-link draft-fold-main" href="'.esc_url(self::url(['id'=>$row->ID])).'">'.self::card_top_terms($d['terms']??[],$terms_by_tax).'<h2>'.esc_html($row->post_title).'</h2>'.self::format_icons($d).'<span class="draft-status" data-status="'.esc_attr($storyStatus).'">'.esc_html(self::story_statuses()[$storyStatus]).'</span></a><details class="draft-card-more"><summary>Voir les détails</summary><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">'.self::card_extra_terms($d['terms']??[],$terms_by_tax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a></article>';
+    $d=self::shared_illustrations($d);$storyStages=self::story_stage_keys($d,$row->post_title,$row->post_content);
+    if(isset(self::story_statuses()[$status_filter])&&!in_array($status_filter,$storyStages,true))continue;$visible_count++;$stageHtml='<div class="draft-story-card-stages">';foreach($storyStages as $stage)$stageHtml.='<span class="draft-status" data-status="'.esc_attr($stage).'">'.esc_html(self::story_statuses()[$stage]).'</span>';$stageHtml.='</div>';
+    echo '<article class="draft-panel draft-fold-card draft-story-card"><a class="draft-card-link draft-fold-main" href="'.esc_url(self::url(['id'=>$row->ID])).'"><div class="draft-story-card-heading">'.self::card_top_terms($d['terms']??[],$terms_by_tax).'<div class="draft-story-card-title"><h2>'.esc_html($row->post_title).'</h2>'.self::story_card_thumbnail($d).'</div>'.$stageHtml.'</div>'.self::story_card_progress($d).'</a><details class="draft-card-more"><summary>Voir les détails</summary><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">'.self::card_extra_terms($d['terms']??[],$terms_by_tax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a></article>';
    }if(!$visible_count)echo '<div class="draft-empty"><strong>Aucune histoire ici pour le moment.</strong><p>Crée une histoire ou modifie les filtres pour retrouver tes textes.</p></div>';echo '</div>';
    echo '</div>';return;
   }
@@ -1586,7 +1611,7 @@ final class Celestin_Drafts {
 
  static function workspace_view_switch($kind){
   echo '<div class="draft-view-switch" role="group" aria-label="Mode d’affichage"><button type="button" class="button" data-workspace-view="cards" aria-pressed="true" title="Afficher en cartes"><span class="dashicons dashicons-grid-view" aria-hidden="true"></span> Cartes</button><button type="button" class="button" data-workspace-view="list" aria-pressed="false" title="Afficher en lignes"><span class="dashicons dashicons-list-view" aria-hidden="true"></span> Liste</button></div>';
-  echo '<script>document.addEventListener("DOMContentLoaded",()=>{const grid=document.querySelector(".draft-workspace-grid"),buttons=[...document.querySelectorAll(".draft-view-switch button")];if(!grid)return;const key="celestin-workspace-view-"+grid.dataset.workspace;let mode="cards";try{mode=localStorage.getItem(key)==="list"?"list":"cards";}catch(e){}const slots=[".draft-card-top-terms",".draft-activity-card-top",".draft-fold-main>h2",".draft-fold-main>.draft-format-icons",".draft-fold-main>.draft-status",".draft-activity-card-type",".draft-activity-card-origin"];let scheduled=false;function align(){scheduled=false;const cards=[...grid.querySelectorAll(".draft-fold-card")];slots.forEach(selector=>cards.forEach(card=>{const el=card.querySelector(selector);if(el)el.style.minHeight="";}));if(grid.classList.contains("is-list")||!cards.length)return;slots.forEach(selector=>{const els=cards.map(card=>card.querySelector(selector)).filter(Boolean);if(!els.length)return;const h=Math.max(...els.map(el=>el.getBoundingClientRect().height));els.forEach(el=>{el.style.minHeight=Math.ceil(h)+"px";});});}function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(align);}}function setView(value){mode=value;grid.classList.toggle("is-list",value==="list");buttons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.workspaceView===value)));try{localStorage.setItem(key,value);}catch(e){}schedule();}buttons.forEach(b=>b.addEventListener("click",()=>setView(b.dataset.workspaceView)));window.addEventListener("resize",schedule);if(window.ResizeObserver){let w=0;new ResizeObserver(entries=>{const next=entries[0].contentRect.width;if(Math.abs(next-w)>1){w=next;schedule();}}).observe(grid);}if(document.fonts?.ready)document.fonts.ready.then(schedule);setView(mode);});</script>';
+  echo '<script>document.addEventListener("DOMContentLoaded",()=>{const grid=document.querySelector(".draft-workspace-grid"),buttons=[...document.querySelectorAll(".draft-view-switch button")];if(!grid)return;const key="celestin-workspace-view-"+grid.dataset.workspace;let mode="cards";try{mode=localStorage.getItem(key)==="list"?"list":"cards";}catch(e){}const slots=[".draft-card-top-terms",".draft-activity-card-top",".draft-fold-main>h2",".draft-fold-main>.draft-format-icons",".draft-fold-main>.draft-status",".draft-activity-card-type",".draft-activity-card-origin"];let scheduled=false;function align(){scheduled=false;const cards=[...grid.querySelectorAll(".draft-fold-card")];slots.forEach(selector=>cards.forEach(card=>{const el=card.querySelector(selector);if(el)el.style.minHeight="";}));if(grid.classList.contains("is-list")||grid.dataset.workspace==="stories"||!cards.length)return;slots.forEach(selector=>{const els=cards.map(card=>card.querySelector(selector)).filter(Boolean);if(!els.length)return;const h=Math.max(...els.map(el=>el.getBoundingClientRect().height));els.forEach(el=>{el.style.minHeight=Math.ceil(h)+"px";});});}function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(align);}}function setView(value){mode=value;grid.classList.toggle("is-list",value==="list");buttons.forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.workspaceView===value)));try{localStorage.setItem(key,value);}catch(e){}schedule();}buttons.forEach(b=>b.addEventListener("click",()=>setView(b.dataset.workspaceView)));window.addEventListener("resize",schedule);if(window.ResizeObserver){let w=0;new ResizeObserver(entries=>{const next=entries[0].contentRect.width;if(Math.abs(next-w)>1){w=next;schedule();}}).observe(grid);}if(document.fonts?.ready)document.fonts.ready.then(schedule);setView(mode);});</script>';
  }
  static function card_top_terms($terms,$lookup){
   $html='';foreach(['season'=>'cel_book_season','event'=>'cel_book_event'] as $kind=>$tax){$names=array_intersect_key($lookup[$tax]??[],array_flip(array_map('intval',(array)($terms[$tax]??[]))));foreach($names as $name){if(in_array(mb_strtolower(trim($name)),['aucun','(aucun)'],true))continue;$html.='<span data-kind="'.esc_attr($kind).'">'.self::category_chip($name,$tax).'</span>';}}

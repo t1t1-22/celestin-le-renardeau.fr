@@ -15,11 +15,17 @@ final class Celestin_Organisation {
         // Keep the actual drafts page registered by Celestin_Drafts and remove only that duplicate.
         add_action('admin_menu',static function(){remove_submenu_page(self::SLUG,self::SLUG);},100);
         add_filter('parent_file',static function($parent){
-            if(in_array($_GET['page']??'',[Celestin_Drafts::SLUG,Celestin_Drafts::ACTIVITY_SLUG],true))return self::SLUG;
+            if(in_array($_GET['page']??'',[Celestin_Drafts::SLUG,Celestin_Drafts::ACTIVITY_SLUG,Celestin_Drafts::CHARACTER_SLUG],true))return self::SLUG;
             return $parent;
         });
         add_filter('submenu_file',static function($submenu,$parent){
-            if($parent===self::SLUG)return (($_GET['page']??'')===Celestin_Drafts::ACTIVITY_SLUG||!empty($_GET['focus_activity']))?Celestin_Drafts::ACTIVITY_SLUG:Celestin_Drafts::SLUG;
+            if($parent===self::SLUG){
+                $page=sanitize_key($_GET['page']??'');
+                if($page===Celestin_Drafts::CHARACTER_SLUG)return Celestin_Drafts::CHARACTER_SLUG;
+                if($page===Celestin_Drafts::ACTIVITY_SLUG||!empty($_GET['focus_activity']))return Celestin_Drafts::ACTIVITY_SLUG;
+                if(in_array($submenu,[Celestin_Drafts::CHARACTER_SLUG,Celestin_Drafts::ACTIVITY_SLUG],true)&&$page!==Celestin_Drafts::SLUG)return $submenu;
+                return Celestin_Drafts::SLUG;
+            }
             return $submenu;
         },10,2);
     }

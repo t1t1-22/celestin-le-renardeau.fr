@@ -19,7 +19,7 @@ final class Celestin_Organisation {
             return $parent;
         });
         add_filter('submenu_file',static function($submenu,$parent){
-            if($parent===self::SLUG)return ($_GET['page']??'')===Celestin_Drafts::ACTIVITY_SLUG?Celestin_Drafts::ACTIVITY_SLUG:Celestin_Drafts::SLUG;
+            if($parent===self::SLUG)return (($_GET['page']??'')===Celestin_Drafts::ACTIVITY_SLUG||!empty($_GET['focus_activity']))?Celestin_Drafts::ACTIVITY_SLUG:Celestin_Drafts::SLUG;
             return $submenu;
         },10,2);
     }

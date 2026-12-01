@@ -451,7 +451,57 @@ final class Celestin_Drafts {
   }
   $d['illustrations']=$items;return $d;
  }
+ static function audio_cover_versions($d){
+  if(!empty($d['audio_cover_versions']))return (array)$d['audio_cover_versions'];
+  $key=$d['covers']['audio_cover']??'';$item=$d['illustrations'][$key]??[];
+  return ['version-1'=>['reference'=>absint($item['reference']??0),'image'=>absint($item['image']??0),'coloring_image'=>absint($d['activities'][$key]['image']??0),'status'=>$item['status']??'idea']];
+ }
+ static function audio_cover_approved($d){
+  $versions=self::audio_cover_versions($d);
+  if(array_key_exists('audio_cover_approved',$d))return isset($versions[$d['audio_cover_approved']])?(string)$d['audio_cover_approved']:'';
+  $first=reset($versions);
+  return !empty($first['image'])&&!empty($first['coloring_image'])&&(($first['status']??'')==='done'||self::cover_parent_state($d)==='validated')?(string)array_key_first($versions):'';
+ }
+ static function audio_cover_version_row($key,$item,$number,$approved,$expanded){
+  $n='cover_versions['.$key.']';$status=$item['status']??'idea';
+  echo '<div class="page-row draft-cover-workspace draft-cover-version" data-cover-key="'.esc_attr($key).'" data-version-expanded="'.($expanded?'true':'false').'"><div class="draft-cover-version-head"><button type="button" class="draft-cover-version-toggle" aria-expanded="'.($expanded?'true':'false').'"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span><strong>Pochette audio · Version '.esc_html($number).'</strong></button><label class="draft-cover-version-approved"><input type="checkbox" class="draft-cover-version-check" '.checked($approved,true,false).'> Version validée</label></div><div class="draft-cover-version-body"'.($expanded?'':' hidden').'><div class="draft-cover-drawing"><div hidden><select class="draft-cover-drawing-status draft-illustration-status" name="'.esc_attr($n.'[status]').'">';
+  foreach(self::illustration_statuses() as $value=>$label)echo '<option value="'.esc_attr($value).'" '.selected($status,$value,false).'>'.esc_html($label).'</option>';
+  echo '</select><div class="draft-cover-milestones"></div></div><div class="draft-cover-assets">';
+  self::asset_picker($n.'[reference]',absint($item['reference']??0),'Référence');
+  self::asset_picker($n.'[image]',absint($item['image']??0),'Illustration finale');
+  self::asset_picker($n.'[coloring_image]',absint($item['coloring_image']??0),'Tracé noir pour les coloriages');
+  echo '<a class="button draft-reference-download" download href="'.esc_url(!empty($item['reference'])?wp_get_attachment_url($item['reference']):'#').'"'.(empty($item['reference'])?' hidden':'').'>Télécharger la référence</a></div></div></div></div>';
+ }
+ static function save_audio_cover_versions($v,$d){
+  $versions=self::audio_cover_versions($d);
+  foreach((array)($v['cover_versions']??[]) as $key=>$row){
+   $key=sanitize_key($key);if(!is_array($row)||!preg_match('/^version-[a-z0-9-]+$/D',$key))continue;
+   $status=sanitize_key($row['status']??'idea');
+   $versions[$key]=['reference'=>self::media($row['reference']??0,'image'),'image'=>self::media($row['image']??0,'image'),'coloring_image'=>self::media($row['coloring_image']??0,'image'),'status'=>isset(self::illustration_statuses()[$status])?$status:'idea'];
+  }
+  $approved=sanitize_key($v['audio_cover_approved']??'');
+  if(!isset($versions[$approved])||empty($versions[$approved]['image'])||empty($versions[$approved]['coloring_image']))$approved='';
+  if($approved!=='')$versions[$approved]['status']='done';
+  $active=$approved?:array_key_last($versions);$row=$versions[$active];
+  $d['audio_cover_versions']=$versions;$d['audio_cover_approved']=$approved;
+  $key=$d['covers']['audio_cover']??'';
+  if($key==='')$key='audio-cover-'.(sanitize_key($v['audio_cover_creation_token']??'')?:wp_generate_uuid4());
+  $item=$d['illustrations'][$key]??['title'=>'Pochette audio','description'=>''];
+  foreach(['reference','image','status'] as $field)$item[$field]=$row[$field];
+  $d['illustrations'][$key]=$item;$d['covers']['audio_cover']=$key;
+  $activity=self::activity_defaults($d,$key);$activity['image']=$row['coloring_image'];$activity['model']=$row['image'];$d['activities'][$key]=$activity;
+  $levels=['idea'=>0,'sketch'=>1,'line'=>1,'line_done'=>2,'color'=>2,'finish'=>3,'review'=>4,'done'=>5];$level=$levels[$item['status']]??0;
+  foreach(['ai','line','flat','shade','final'] as $i=>$step)$d['workflow']['ill-'.$key][$step]=$i<$level?'validated':($i===$level&&$level>0?'working':'todo');
+  return $d;
+ }
  static function illustration_library($d,$format=''){
+  if($format==='audio'){
+   $versions=self::audio_cover_versions($d);$approved=self::audio_cover_approved($d);$latest=array_key_last($versions);
+   echo '<input type="hidden" name="cover_versions_present" value="1"><input type="hidden" name="audio_cover_approved" value="'.esc_attr($approved).'"><div class="draft-cover-workspaces draft-cover-version-list">';
+   $i=0;foreach($versions as $key=>$item)self::audio_cover_version_row($key,$item,++$i,$approved===$key,$latest===$key);
+   echo '</div><button type="button" class="button draft-cover-add-version">+ Ajouter une version de la pochette audio</button><template class="draft-cover-version-template">';self::audio_cover_version_row('version-placeholder',[],0,false,true);echo '</template>';
+   return;
+  }
   if($format!=='audio'){
   echo '<div class="draft-shared-library"><h2>Illustrations de l’histoire</h2><p>Chaque illustration prépare automatiquement un coloriage dans Activités liées. Les images sont partagées entre les adaptations.</p><input type="hidden" name="illustration_library_present" value="1"><div id="cel-illustration-rows">';
   foreach((array)($d['illustrations']??[]) as $key=>$r){$r['coloring_image']=self::activity_defaults($d,$key)['image'];self::illustration_row($key,$r);}
@@ -681,6 +731,7 @@ final class Celestin_Drafts {
   }
   if(isset($v['illustration_library_present'])&&($tab==='illustrations'||(in_array($tab,['audio','book'],true)&&self::adaptation_enabled($d,$tab))))$d=self::save_illustrations($v,$d);
   $d=self::shared_illustrations($d);
+  if($tab==='audio'&&self::adaptation_enabled($d,'audio')&&isset($v['cover_versions_present']))$d=self::save_audio_cover_versions($v,$d);
   if(in_array($tab,['audio','book'],true)&&self::adaptation_enabled($d,$tab)&&isset($v['cover_choices_present'])){
    $slots=$tab==='audio'?['audio_cover']:['book_front','book_back'];
    foreach($slots as $slot){
@@ -1216,6 +1267,7 @@ final class Celestin_Drafts {
 @media(max-width:850px){.cel-drafts .draft-publish-layout{grid-template-columns:1fr}}
 .cel-drafts .draft-audio-activation #cel-adaptation-enabled{accent-color:#75421f;border-color:#ad937a}.cel-drafts .draft-audio-activation #cel-adaptation-enabled:checked{background:#75421f;border-color:#75421f}.cel-drafts .draft-audio-activation #cel-adaptation-enabled:checked:before{filter:brightness(0) invert(1)}.cel-drafts .draft-audio-activation #cel-adaptation-enabled:focus{box-shadow:0 0 0 1px #75421f;outline:0}.cel-drafts .draft-audio-activation strong{color:#75421f}.cel-drafts .draft-shared-activities-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;margin-top:16px;align-items:start}.cel-drafts .draft-shared-activities-main{margin:0}.cel-drafts .draft-shared-activities-layout .draft-pub-card,.cel-drafts .draft-shared-activities-layout .draft-activity-compact{box-shadow:0 2px 6px rgba(80,52,30,.09)}.cel-drafts .draft-activity-destinations{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;padding:8px 0;color:#75421f}.cel-drafts .draft-activity-destinations label{display:flex;align-items:center;gap:4px}.cel-drafts .draft-activity-destinations input{accent-color:#75421f}.cel-drafts .draft-activity-publish-actions{display:flex;align-items:center;gap:10px;margin:6px 0 12px}.cel-drafts .draft-shared-activities-workflow .draft-activity-drawing:first-child{border-top:0;margin-top:0}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e8dfd3;border-radius:7px;padding:5px 8px;background:#fff}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row[data-future=false]:has(select:not([data-status=validated])){background:#fbe9e7;border-color:#efd0cc;color:#b43c3c}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row[data-future=false]:has(select:not([data-status=validated]))>span:before{content:"➜ ";color:#b43c3c}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row select{max-width:110px}.cel-drafts .draft-writing-next-actions{justify-content:center}
 @media(max-width:850px){.cel-drafts .draft-shared-activities-layout{grid-template-columns:1fr}}
+.cel-drafts .draft-cover-version-list{display:grid;gap:10px}.cel-drafts .draft-cover-version-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.cel-drafts .draft-cover-version-toggle{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:#75421f;padding:4px 0;cursor:pointer;text-align:left}.cel-drafts .draft-cover-version[data-version-expanded=false] .draft-cover-version-toggle .dashicons{transform:rotate(-90deg)}.cel-drafts .draft-cover-version-body{margin-top:10px}.cel-drafts .draft-cover-version-body[hidden]{display:none!important}.cel-drafts .draft-cover-version-approved{display:flex;align-items:center;gap:6px;color:#75421f;font-size:12px;white-space:nowrap}.cel-drafts .draft-cover-version-approved input{margin:0;accent-color:#75421f;border-color:#ad937a}.cel-drafts .draft-cover-version-approved input:checked{background:#75421f;border-color:#75421f}.cel-drafts .draft-cover-version-approved input:checked:before{filter:brightness(0) invert(1)}.cel-drafts .draft-cover-version-approved input:focus{box-shadow:0 0 0 1px #75421f;outline:0}.cel-drafts .draft-cover-version[data-version-approved=true]{border-color:#b9a18b}.cel-drafts .draft-cover-add-version{margin-top:10px;color:#75421f;border-color:#d6c6b6}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1434,7 +1486,7 @@ final class Celestin_Drafts {
   $cover=$d['covers']['audio_cover']??'';
   echo '<input type="hidden" name="shared_activities_present" value="1"><section class="draft-pub-card"><h3>Activités de l’histoire</h3>';
   if(self::adaptation_enabled($d,'audio')){
-  echo '<div class="draft-pub-cover-activity"><strong>Coloriage de la pochette audio</strong><div class="draft-pub-cover-files"><div class="draft-pub-cover-file"><strong>Fichier à colorier</strong><div class="draft-pub-coloring-preview draft-pub-cover-file-preview">'.(!empty($d['activities'][$cover]['image'])?wp_get_attachment_image($d['activities'][$cover]['image'],'medium'):'Aucun fichier sélectionné').'</div><p class="draft-pub-coloring-state">'.(!empty($d['activities'][$cover]['image'])?'✓ Récupéré automatiquement':'Tracé noir à importer').'</p></div><div class="draft-pub-cover-file"><strong>Exemple colorié / solution</strong><div class="draft-pub-colored-preview draft-pub-cover-file-preview">'.(!empty($d['illustrations'][$cover]['image'])?wp_get_attachment_image($d['illustrations'][$cover]['image'],'medium'):'Aucun fichier sélectionné').'</div><p class="draft-pub-colored-state">'.(!empty($d['illustrations'][$cover]['image'])?'✓ Récupéré automatiquement':'Illustration finale à importer').'</p></div></div><div class="draft-cover-required"><span class="dashicons dashicons-lock" aria-hidden="true"></span> Inclus automatiquement à chaque publication audio</div><small>Les deux fichiers sont récupérés automatiquement depuis la pochette audio.</small> <a href="'.esc_url(self::url(['id'=>$id,'tab'=>'audio','section'=>'artwork'])).'">Voir la pochette</a></div>';
+  echo '<div class="draft-pub-cover-activity"><strong>Coloriage de la pochette audio</strong><div class="draft-pub-cover-files"><div class="draft-pub-cover-file"><strong>Fichier à colorier</strong><div class="draft-pub-coloring-preview draft-pub-cover-file-preview">'.(!empty($d['activities'][$cover]['image'])?wp_get_attachment_image($d['activities'][$cover]['image'],'medium'):'Aucun fichier sélectionné').'</div><p class="draft-pub-coloring-state">'.(!empty($d['activities'][$cover]['image'])?'✓ Récupéré automatiquement':'Tracé noir à importer').'</p></div><div class="draft-pub-cover-file"><strong>Exemple colorié / solution</strong><div class="draft-pub-colored-preview draft-pub-cover-file-preview">'.(!empty($d['illustrations'][$cover]['image'])?wp_get_attachment_image($d['illustrations'][$cover]['image'],'medium'):'Aucun fichier sélectionné').'</div><p class="draft-pub-colored-state">'.(!empty($d['illustrations'][$cover]['image'])?'✓ Récupéré automatiquement':'Illustration finale à importer').'</p></div></div><a href="'.esc_url(self::url(['id'=>$id,'tab'=>'audio','section'=>'artwork'])).'">Voir la pochette</a></div>';
   }
   echo '<div id="cel-activity-rows">';
   $keys=array_unique(array_merge(array_keys((array)($d['illustrations']??[])),array_keys((array)($d['activities']??[]))));
@@ -1572,6 +1624,7 @@ final class Celestin_Drafts {
   $text=sanitize_textarea_field(html_entity_decode(wp_strip_all_tags(str_replace(['</p>','</div>','<br>','<br/>','<br />'],["</p>\n","</div>\n","\n","\n","\n"],$body)),ENT_QUOTES,'UTF-8'));
   if(!$preview){
    $audioScope=self::workflow_scope($d,'audio');$stats=self::workflow_stats($d,array_intersect_key($audioScope,['audio'=>true]));
+   if(!self::audio_cover_approved($d))return self::publication_notice($d,'error','Sélectionne la version validée de la pochette audio avant publication.');
    if(!self::cover_activity_ready($d))return self::publication_notice($d,'error','Le coloriage de la pochette est obligatoire : importe le tracé noir et l’illustration finale dans l’onglet 3.');
    $activityType=get_post_type_object('cel_coloriage');if(!$activityType||!current_user_can($activityType->cap->publish_posts))return self::publication_notice($d,'error','Permission de publication du coloriage manquante.');
    if($stats['done']!==$stats['total']||!$audio||!$teaser||!$cover||!trim($d['summary']??'')||!trim($text)||$title==='Sans titre')return self::publication_notice($d,'error','Termine les étapes et sélectionne les fichiers validés, le résumé écrit, le texte original et l’illustration finale avant publication.');
@@ -2098,21 +2151,44 @@ final class Celestin_Drafts {
  }
  const coloringLibrary=root.querySelector('#cel-illustration-rows');
  if(coloringLibrary){new MutationObserver(()=>coloringLibrary.querySelectorAll('.draft-illustration-row').forEach(refreshColoringIndicator)).observe(coloringLibrary,{childList:true,subtree:true,attributes:true,attributeFilter:['value']});}
- const coverSelector=root.querySelector('[name="covers[audio_cover]"]');
- if(coverSelector){
-  const refreshCover=()=>{
-   root.querySelectorAll('.draft-cover-workspace').forEach(row=>{
-    row.hidden=row.dataset.coverKey!==coverSelector.value;
-    row.querySelectorAll('input,select,button').forEach(el=>el.disabled=row.hidden);
-    if(row.hidden)return;
-    const status=row.querySelector('.draft-cover-drawing-status'),levels={idea:0,sketch:1,line:1,line_done:2,color:2,finish:3,review:4,done:5},level=levels[status.value]??0;
-    const host=row.querySelector('.draft-cover-milestones');host.replaceChildren();
-    ['Création du croquis / Trouver la référence','Tracé noir','Couleurs en aplat','Ombres et lumières','Finalisation','Export coloriage'].forEach((label,i)=>{
-     if(i>level)return;const el=document.createElement('span');const done=i<level||(i===5&&Number(row.querySelector('input[name$="[coloring_image]"]')?.value)>0);el.textContent=(done?'✓ ':'○ ')+label;el.dataset.done=String(done);el.dataset.current=String(!done&&i===level);host.append(el);
-    });
-   });
-  };
-  coverSelector.addEventListener('change',refreshCover);root.addEventListener('change',e=>{if(e.target.matches('.draft-cover-drawing-status'))refreshCover();});refreshCover();
+ function activeCoverRow(){
+  const approved=root.querySelector('[name="audio_cover_approved"]')?.value;
+  const rows=[...root.querySelectorAll('.draft-cover-version-list .draft-cover-version')];
+  return rows.find(row=>row.dataset.coverKey===approved)||rows[rows.length-1]||null;
+ }
+ const coverVersionList=root.querySelector('.draft-cover-version-list'),coverApproval=root.querySelector('[name="audio_cover_approved"]');
+ function expandCoverVersion(row,expanded){
+  row.dataset.versionExpanded=String(expanded);row.querySelector('.draft-cover-version-body').hidden=!expanded;row.querySelector('.draft-cover-version-toggle').setAttribute('aria-expanded',String(expanded));
+ }
+ function refreshCoverVersions(){
+  if(!coverVersionList||!coverApproval)return;
+  const rows=[...coverVersionList.querySelectorAll('.draft-cover-version')];
+  const ready=row=>!!(Number(row.querySelector('input[name$="[image]"]')?.value)&&Number(row.querySelector('input[name$="[coloring_image]"]')?.value));
+  const approved=rows.find(row=>row.dataset.coverKey===coverApproval.value);
+  if(approved&&!ready(approved))coverApproval.value='';
+  rows.forEach(row=>{const check=row.querySelector('.draft-cover-version-check');check.checked=row.dataset.coverKey===coverApproval.value;check.disabled=!ready(row);row.dataset.versionApproved=String(check.checked);});
+ }
+ if(coverVersionList){
+  root.addEventListener('click',e=>{
+   const toggle=e.target.closest('.draft-cover-version-toggle');
+   if(toggle){const row=toggle.closest('.draft-cover-version');expandCoverVersion(row,row.dataset.versionExpanded!=='true');return;}
+   if(!e.target.closest('.draft-cover-add-version'))return;
+   const template=root.querySelector('.draft-cover-version-template'),row=template.content.firstElementChild.cloneNode(true),key='version-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);
+   row.dataset.coverKey=key;row.querySelectorAll('[name]').forEach(field=>field.name=field.name.replace('version-placeholder',key));
+   row.querySelector('.draft-cover-version-toggle strong').textContent='Pochette audio · Version '+(coverVersionList.children.length+1);
+   [...coverVersionList.children].forEach(old=>expandCoverVersion(old,false));coverVersionList.append(row);expandCoverVersion(row,true);refreshCoverVersions();coverApproval.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  root.addEventListener('change',e=>{
+   const row=e.target.closest('.draft-cover-version');if(!row)return;
+   if(e.target.matches('.draft-cover-version-check')){
+    const checked=e.target.checked;coverApproval.value=checked?row.dataset.coverKey:'';
+    if(checked)row.querySelector('.draft-cover-drawing-status').value='done';
+    else if(row.querySelector('.draft-cover-drawing-status').value==='done')row.querySelector('.draft-cover-drawing-status').value='review';
+    refreshCoverVersions();coverApproval.dispatchEvent(new Event('change',{bubbles:true}));
+   }else refreshCoverVersions();
+  });
+  new MutationObserver(records=>{if(records.some(r=>r.target.matches?.('.media-id'))){refreshCoverVersions();coverApproval.dispatchEvent(new Event('change',{bubbles:true}));}}).observe(coverVersionList,{subtree:true,attributes:true,attributeFilter:['value']});
+  refreshCoverVersions();
  }
  function refreshIllustrationMilestones(row){
   const host=row.querySelector('.draft-ill-milestones'),select=row.querySelector('.draft-illustration-status');if(!host||!select)return;
@@ -2131,7 +2207,7 @@ final class Celestin_Drafts {
    const complete=v=>['done','validated'].includes(v);
    const full=[...root.querySelectorAll('.draft-audio-compact')].some(row=>row.querySelector('select[name$="[role]"]')?.value==='full'&&Number(row.querySelector('.media-id')?.value)>0&&complete(row.querySelector('select[name$="[status]"]')?.value));
    const summary=[...root.querySelectorAll('.draft-audio-compact')].some(row=>row.querySelector('select[name$="[role]"]')?.value==='summary'&&Number(row.querySelector('.media-id')?.value)>0&&complete(row.querySelector('select[name$="[status]"]')?.value));
-   const coverRow=root.querySelector('.draft-cover-workspace:not([hidden])');const cover=!!Number(coverRow?.querySelector('input[name$="[image]"]')?.value)&&coverRow?.querySelector('.draft-cover-drawing-status')?.value==='done';
+   const coverRow=activeCoverRow();const cover=!!Number(coverRow?.querySelector('input[name$="[image]"]')?.value)&&coverRow?.querySelector('.draft-cover-drawing-status')?.value==='done';
    const rows=[...root.querySelectorAll('.draft-workflow-row')].filter(row=>row.dataset.key.startsWith(group+'/'));
    rows.forEach(row=>{const step=row.dataset.key.split('/')[1],select=row.querySelector('select');if(row.dataset.manual==='1')return;let value=null;
     if(step==='adapt'&&textSelect)value=complete(textSelect.value)?'validated':textSelect.value;
@@ -2305,8 +2381,8 @@ final class Celestin_Drafts {
    refresh();
   });root.querySelector('#draft-common-summary')?.addEventListener('input',refresh);
   function refreshCoverSubtasks(){
-   const selected=root.querySelector('.draft-cover-workspace:not([hidden])'),task=workflow.querySelector('.draft-cover-task');
-   if(!task||!root.querySelector('[name="covers[audio_cover]"]'))return;
+   const selected=activeCoverRow(),task=workflow.querySelector('.draft-cover-task');
+   if(!task||!root.querySelector('[name="audio_cover_approved"]'))return;
    const levels={idea:0,sketch:1,line:1,line_done:2,color:2,finish:3,review:4,done:5},level=levels[selected?.querySelector('.draft-cover-drawing-status')?.value]??0;
    task.querySelectorAll('.draft-cover-subtask[data-manual="0"]').forEach(sub=>{
     const i=['ai','line','flat','shade','final','coloring'].indexOf(sub.dataset.step);if(i<0)return;
@@ -2314,7 +2390,7 @@ final class Celestin_Drafts {
     field.value=value;field.dataset.status=value;decorateStatus(field);
    });refresh();
   }
-  root.addEventListener('change',e=>{if(e.target.matches('[name="covers[audio_cover]"],.draft-cover-drawing-status,.draft-cover-workspace input[name$="[coloring_image]"]'))refreshCoverSubtasks();});
+  root.addEventListener('change',e=>{if(e.target.matches('[name="audio_cover_approved"],.draft-cover-drawing-status,.draft-cover-workspace input[name$="[coloring_image]"]'))refreshCoverSubtasks();});
   const coverWorkspaces=root.querySelector('.draft-cover-workspaces');
   if(coverWorkspaces)new MutationObserver(records=>{if(records.some(r=>r.target.matches?.('input[name$="[coloring_image]"]')))refreshCoverSubtasks();}).observe(coverWorkspaces,{subtree:true,attributes:true,attributeFilter:['value']});
   refresh();
@@ -2811,7 +2887,7 @@ final class Celestin_Drafts {
  }
  function refreshPublication(){
   if(!root.querySelector('[name="audio_publication_present"]'))return;
-  const workspace=root.querySelector('.draft-cover-workspace:not([hidden])');
+  const workspace=activeCoverRow();
   const cover=Number(workspace?.querySelector('input[name$="[image]"]')?.value)||0,coloring=Number(workspace?.querySelector('input[name$="[coloring_image]"]')?.value)||0;
   function syncCoverActivityFile(field,previewSelector,stateSelector,available,alt,empty){
    const preview=root.querySelector(previewSelector),state=root.querySelector(stateSelector);
@@ -2842,7 +2918,7 @@ final class Celestin_Drafts {
   });
   const steps=[...root.querySelectorAll('#cel-audio-progress-fields select.draft-workflow-state,#cel-audio-progress-fields select.draft-cover-substate')].filter(field=>!field.closest('.draft-cover-task-heading,.draft-activity-drawing'));
   const completed=steps.every(field=>field.value==='validated');
-  const checks=[['Étapes de production et dessin validées',completed],['Résumé écrit renseigné',!!root.querySelector('#draft-common-summary')?.value.trim()],['Narration validée',results.full],['Teaser validé',results.summary],['Illustration finale disponible',!!cover],['Coloriage obligatoire prêt',!!cover&&!!coloring]];
+  const checks=[['Étapes de production et dessin validées',completed],['Résumé écrit renseigné',!!root.querySelector('#draft-common-summary')?.value.trim()],['Narration validée',results.full],['Teaser validé',results.summary],['Version de la pochette validée',!!root.querySelector('[name="audio_cover_approved"]')?.value&&!!cover],['Coloriage obligatoire prêt',!!cover&&!!coloring]];
   const checklist=root.querySelector('.draft-pub-checklist');
   if(checklist){const signature=JSON.stringify(checks);if(checklist.dataset.signature!==signature){checklist.dataset.signature=signature;checklist.replaceChildren();checks.forEach(([label,ok])=>{const line=document.createElement('div');line.className='draft-pub-check';line.dataset.ready=String(!!ok);line.textContent=(ok?'✓ ':'➜ ')+label;checklist.append(line);});}}
   const meter=root.querySelector('.draft-pub-progress span');if(meter)meter.style.width=Math.round(100*checks.filter(check=>!!check[1]).length/checks.length)+'%';

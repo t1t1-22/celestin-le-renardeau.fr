@@ -818,6 +818,7 @@ final class Celestin_Drafts {
    }
    $d['audio_publication']['activities']=self::resolve_activity_associations($v['audio_publish_activities']??[],$id);
    $d['shared_activity_associations_saved']=true;
+   self::save_associated_activity_workflows($id,$d,$v['associated_activity_workflow']??[]);
   }
   if($tab==='audio'&&self::adaptation_enabled($d,'audio')&&isset($v['audio_publication_present'])){
    $d['audio_cover_include']=true;
@@ -1354,7 +1355,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-story-card-progress{align-content:center}
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-card-more{margin-top:0}
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-date{margin-top:auto}
-.cel-drafts .draft-associated-workflow{margin:12px 0}.cel-drafts .draft-associated-workflow>strong{display:block;color:#75421f;margin:6px 0}.cel-drafts .draft-associated-step{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px}.cel-drafts .draft-associated-step strong{font-size:12px;color:#786354;white-space:nowrap}.cel-drafts .draft-associated-step[data-state=validated] strong{color:#35623c}.cel-drafts .draft-associated-step[data-state=validated]{background:#f1f8f2}.cel-drafts .draft-linked-activity .button{flex:none}
+.cel-drafts .draft-associated-workflow{margin:12px 0}.cel-drafts .draft-associated-workflow>strong{display:block;color:#75421f;margin:6px 0}.cel-drafts .draft-associated-workflow .draft-activity-drawing-heading{margin:6px 0}.cel-drafts .draft-associated-step[data-future=true]{background:#f4f3f1;border-color:#dedede}.cel-drafts .draft-associated-step[data-future=true]>span{color:#8b8178}.cel-drafts .draft-associated-step select{max-width:48%;min-width:110px}.cel-drafts .draft-associated-step{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px}.cel-drafts .draft-associated-step strong{font-size:12px;color:#786354;white-space:nowrap}.cel-drafts .draft-associated-step[data-state=validated] strong{color:#35623c}.cel-drafts .draft-associated-step[data-state=validated]{background:#f1f8f2}.cel-drafts .draft-linked-activity .button{flex:none}
 
 .cel-drafts .draft-title-field{min-width:0;container-type:inline-size}
 .cel-drafts .draft-heading .draft-title-with-play{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
@@ -1715,7 +1716,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   $value=$pid?(string)$pid:'legacy:'.$owner.':'.$key;
   $checked=$pid&&in_array($pid,$chosen,true);$image=absint($row['thumbnail']??0);
   $snapshot=$pid?self::associated_activity_snapshot($pid):null;$steps=$snapshot['steps']??[];
-  if(!$steps&&$owner){$d=(array)get_post_meta($owner,self::META,true);$group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;foreach(self::activity_drawing_steps($row['type']) as $step=>$label)$steps[]=['label'=>$label,'state'=>self::workflow_state($d,$group,$step)];}
+  if(!$steps&&$owner){$d=(array)get_post_meta($owner,self::META,true);$group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;foreach(self::activity_drawing_steps($row['type']) as $step=>$label)$steps[]=['key'=>$step,'label'=>$label,'state'=>self::workflow_state($d,$group,$step),'editable'=>false];}
   echo '<label class="draft-pub-pick draft-existing-activity" data-activity-steps="'.esc_attr(wp_json_encode($steps)).'" data-activity-url="'.esc_url($row['url']).'" data-linked="'.($checked?'true':'false').'"><span class="draft-existing-thumb">'.($image?wp_get_attachment_image($image,'thumbnail',false,['loading'=>'lazy']):'<span class="dashicons dashicons-format-image" aria-hidden="true"></span>').'</span><span class="draft-existing-copy"><strong>'.esc_html($row['title']).'</strong><small>'.esc_html($row['type'].' · '.$row['label'].' · '.$row['done'].' / '.$row['total'].' étapes · '.$row['pct'].'%').'</small></span><span class="draft-existing-select"><input type="checkbox" class="draft-existing-choice" value="'.esc_attr($value).'" '.checked($checked,true,false).'><span class="draft-existing-select-text">'.($checked?'Associée':'Associer').'</span></span></label>';
  }
  static function audio_activities_panel($d,$id){
@@ -1899,8 +1900,39 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   if($owner&&$key&&self::get($owner)){
    $d=(array)get_post_meta($owner,self::META,true);$a=self::activity_defaults($d,$key);$group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;
   }else{$d=self::independent_activity_data($post);$key='activity-independent';$a=$d['activities'][$key];$group='act-'.$key;}
-  $steps=[];foreach(self::activity_drawing_steps($a['type']) as $step=>$label)$steps[]=['label'=>$label,'state'=>in_array($post->post_status,['publish','future'],true)?'validated':self::workflow_state($d,$group,$step)];
+  $editable=current_user_can('edit_post',$pid)&&!in_array($post->post_status,['publish','future','trash'],true)&&(!$owner||current_user_can('edit_post',$owner));
+   $steps=[];foreach(self::activity_drawing_steps($a['type']) as $step=>$label)$steps[]=['key'=>$step,'label'=>$label,'state'=>in_array($post->post_status,['publish','future'],true)?'validated':self::workflow_state($d,$group,$step),'editable'=>$editable&&!(str_starts_with($group,'ill-')&&$step==='coloring')];
   return ['activity'=>$a,'state'=>self::publication_activity_state($d,$key),'steps'=>$steps,'url'=>self::activities_url(['activity'=>$pid])];
+ }
+ static function save_associated_activity_workflows($currentStory,$d,$changes){
+  $allowed=self::associated_activity_ids($d);
+  foreach((array)$changes as $rawId=>$requested){
+   $pid=absint($rawId);if(!in_array($pid,$allowed,true)||!is_array($requested)||!current_user_can('edit_post',$pid))continue;
+   $post=get_post($pid);if(!$post||$post->post_type!=='cel_coloriage'||in_array($post->post_status,['publish','future','trash'],true)||self::is_cover_activity_post($pid))continue;
+   $owner=absint(get_post_meta($pid,'_cel_draft_source',true));$key=sanitize_key(get_post_meta($pid,'_cel_draft_activity_key',true));
+   if($owner){
+    if($owner===$currentStory||!$key||!self::get($owner)||!current_user_can('edit_post',$owner))continue;
+    $source=(array)get_post_meta($owner,self::META,true);if(!isset($source['activities'][$key])&&!isset($source['illustrations'][$key]))continue;
+    $a=self::activity_defaults($source,$key);$group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;
+   }else{$source=self::independent_activity_data($post);$key='activity-independent';$group='act-'.$key;$a=$source['activities'][$key];}
+   $states=[];$changed=false;
+   foreach(self::activity_drawing_steps($a['type']) as $step=>$label){
+    $before=self::workflow_state($source,$group,$step);$state=$before;
+    if(isset($requested[$step])&&is_string($requested[$step])&&!(str_starts_with($group,'ill-')&&$step==='coloring')){
+     $candidate=sanitize_key($requested[$step]);if(isset(self::editorial_statuses()[$candidate]))$state=$candidate;
+    }
+    $states[$step]=$state;if($state!==$before)$changed=true;
+   }
+   if(!$changed)continue;
+   $complete=!in_array(false,array_map(static fn($state)=>$state==='validated',$states),true)&&trim($a['title'])!==''&&($a['image']||$a['pdf']);
+   $status=$complete?'ready':(count(array_filter($states,static fn($state)=>$state!=='todo'))?'production':'idea');
+   if($owner){
+    $source['workflow'][$group]=array_replace((array)($source['workflow'][$group]??[]),$states);
+    $a['status']=$status;$source['activities'][$key]=$a;update_post_meta($owner,self::META,wp_slash($source));
+   }else{
+    update_post_meta($pid,'_cel_independent_activity_workflow',$states);update_post_meta($pid,'_cel_independent_activity_status',$status);
+   }
+  }
  }
  static function activity_story_picker($pid,$preselect=0){
   echo '<details class="draft-activity-details" open><summary>Histoires associées</summary><input type="hidden" name="activity_story_links_present" value="1"><p class="description">Association dans l’atelier, même si l’histoire n’est pas encore publiée.</p><div class="draft-tax-choices">';
@@ -3687,7 +3719,30 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    const id=source.querySelector('.draft-existing-choice').value;if(!ids.has(id))return;
    const card=document.createElement('div');card.className='draft-existing-activity draft-linked-activity';card.dataset.linked='true';
    card.append(source.querySelector('.draft-existing-thumb').cloneNode(true),source.querySelector('.draft-existing-copy').cloneNode(true));const edit=document.createElement('a');edit.className='button draft-activity-editor-open';edit.href=source.dataset.activityUrl;edit.textContent='Ouvrir';card.append(edit);
-   if(workflow){const block=document.createElement('div');block.className='draft-associated-workflow draft-activity-drawing';const title=document.createElement('strong');title.textContent=source.querySelector('strong').textContent;block.append(title);const steps=JSON.parse(source.dataset.activitySteps||'[]');steps.forEach(step=>{const line=document.createElement('div');line.className='draft-workflow-row draft-associated-step';line.dataset.state=step.state;const label=document.createElement('span');label.textContent=step.label;const value=document.createElement('strong');value.textContent=({validated:'✓ Validé',todo:'À faire',working:'En cours',review:'À valider',correction:'À corriger',paused:'En pause'})[step.state]||'À faire';line.append(label,value);block.append(line);});workflow.append(block);}
+   if(workflow){
+    const block=document.createElement('div');block.className='draft-associated-workflow draft-activity-drawing';block.dataset.associatedId=id;
+    const heading=document.createElement('div');heading.className='draft-activity-drawing-heading';const title=document.createElement('strong');title.textContent=source.querySelector('strong').textContent;
+    const count=document.createElement('small');count.className='draft-activity-drawing-count';const percent=document.createElement('strong');percent.className='draft-activity-drawing-percent';heading.append(title,count,percent);block.append(heading);
+    const steps=JSON.parse(source.dataset.activitySteps||'[]');
+    const options={todo:'À faire',working:'En cours',review:'À valider',correction:'À corriger',validated:'Validé',paused:'En pause'};
+    function updateBlock(){
+     let unlocked=true;const rows=[...block.querySelectorAll('.draft-associated-step')];
+     rows.forEach(row=>{const select=row.querySelector('select');row.dataset.state=select.value;select.dataset.status=select.value;row.dataset.future=String(!unlocked&&select.value!=='validated');if(select.value!=='validated')unlocked=false;});
+     const done=rows.filter(row=>row.dataset.state==='validated').length,pct=rows.length?Math.round(done*100/rows.length):0;
+     count.textContent=done+' / '+rows.length+' étapes';percent.textContent=pct+'%';
+     for(const copy of [source.querySelector('.draft-existing-copy small'),card.querySelector('.draft-existing-copy small')])if(copy)copy.textContent=copy.textContent.replace(/\d+ \/ \d+ étapes · \d+%$/,done+' / '+rows.length+' étapes · '+pct+'%');
+     refreshActivityProgressIcon();
+    }
+    steps.forEach(step=>{
+     const row=document.createElement('label');row.className='draft-workflow-row draft-associated-step';row.dataset.key='associated-'+id+'/'+step.key;row.dataset.label=step.label;
+     const label=document.createElement('span');label.textContent=step.label;const select=document.createElement('select');select.className='draft-editorial-status draft-associated-status';select.setAttribute('aria-label',step.label);select.disabled=!step.editable||!/^\d+$/.test(id);
+     Object.entries(options).forEach(([value,text])=>{const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option);});
+     select.value=step.state;const fieldName='associated_activity_workflow['+id+']['+step.key+']';if(step.dirty&&!select.disabled)select.name=fieldName;
+     select.addEventListener('change',()=>{step.state=select.value;step.dirty=true;select.name=fieldName;source.dataset.activitySteps=JSON.stringify(steps);updateBlock();});
+     decorateStatus(select);row.append(label,select);block.append(row);
+    });
+    workflow.append(block);updateBlock();
+   }
    const remove=document.createElement('button');remove.type='button';remove.className='button draft-linked-remove';remove.title='Dissocier cette activité';remove.setAttribute('aria-label','Dissocier '+source.querySelector('strong').textContent);remove.dataset.removeActivity=id;remove.textContent='×';card.append(remove);linkedList.append(card);
   });
  }

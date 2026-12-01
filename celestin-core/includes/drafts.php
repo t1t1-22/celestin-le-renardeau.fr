@@ -25,6 +25,18 @@ final class Celestin_Drafts {
   if(isset($d['adaptation_enabled'][$format]))return (bool)$d['adaptation_enabled'][$format];
   return !empty($d[$format])||!empty($d[$format.'_notes'])||($format==='audio'?(!empty($d['audio_files'])||!empty($d['source_audio_urls'])):!empty($d['pages']));
  }
+ static function editorial_statuses(){return ['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','done'=>'Terminé','validated'=>'Validé'];}
+ static function editorial_select($name,$value,$label){
+  $options=self::editorial_statuses();if(!isset($options[$value]))$value='todo';
+  echo '<label class="draft-editorial-label">'.esc_html($label).' <select class="draft-editorial-status" name="'.esc_attr($name).'" data-status="'.esc_attr($value).'">';
+  foreach($options as $key=>$text)echo '<option value="'.esc_attr($key).'" '.selected($value,$key,false).'>'.esc_html($text).'</option>';
+  echo '</select></label>';
+ }
+ static function audio_role($a){
+  if(isset($a['role'])&&in_array($a['role'],['full','summary','other'],true))return $a['role'];
+  $note=remove_accents(mb_strtolower((string)($a['note']??'')));
+  return strpos($note,'resume')!==false||strpos($note,'extrait')!==false?'summary':(strpos($note,'narration')!==false?'full':'other');
+ }
  static function progress_steps($format){
   $steps=['original'=>['idea'=>'Idée et scénario définis','text'=>'Texte rédigé','review'=>'Relecture et corrections terminées','final'=>'Texte final validé'],'audio'=>['text'=>'Adaptation du texte terminée','voice'=>'Narration enregistrée','sound'=>'Musique et bruitages intégrés','review'=>'Écoute et corrections terminées','summary'=>'Résumé audio terminé','final'=>'Audio final validé'],'book'=>['text'=>'Adaptation du texte terminée','layout'=>'Chemin de fer défini','illustrations'=>'Illustrations terminées','design'=>'Mise en page terminée','review'=>'Relecture et corrections terminées','final'=>'Livre final validé']];
   return $steps[$format]??[];
@@ -213,6 +225,8 @@ final class Celestin_Drafts {
    if(!empty($v['adaptation_enabled'])&&isset(self::statuses()[sanitize_key($v['adaptation_status']??'')]))$d['adaptation_status'][$tab]=sanitize_key($v['adaptation_status']);
   }
   if(in_array($tab,['audio','book'],true)&&self::adaptation_enabled($d,$tab)){
+   $textStatus=sanitize_key($v['adaptation_text_status']??($d['adaptation_text_status'][$tab]??'todo'));
+   if(isset(self::editorial_statuses()[$textStatus]))$d['adaptation_text_status'][$tab]=$textStatus;
    $before=$d[$tab]??'';
    if($action==='copy'&&!empty($d[$tab]))wp_die('Une adaptation existe déjà. Elle ne sera pas écrasée.');
    $after=$action==='copy'?$body:self::clean($v[$tab]??'');
@@ -220,7 +234,7 @@ final class Celestin_Drafts {
    $d[$tab]=$after;
    $d[$tab.'_notes']=sanitize_textarea_field($v['notes']??'');
    if($tab==='audio'){
-    $files=[];foreach((array)($v['audio_files']??[]) as $i=>$a){$a=(array)$a;$mid=self::media($a['id']??0,'audio');if($mid){$annotations=[];foreach((array)($a['annotations']??[]) as $annotation){if(!is_array($annotation))continue;$comment=sanitize_textarea_field($annotation['comment']??'');if($comment==='')continue;$annotations[]=['time'=>max(0,min(86400,(float)($annotation['time']??0))),'comment'=>$comment,'done'=>!empty($annotation['done'])];}usort($annotations,static fn($x,$y)=>$x['time']<=>$y['time']);$files[]=['id'=>$mid,'note'=>sanitize_textarea_field($a['note']??''),'annotations'=>$annotations];}}
+    $files=[];foreach((array)($v['audio_files']??[]) as $i=>$a){$a=(array)$a;$mid=self::media($a['id']??0,'audio');if($mid){$annotations=[];foreach((array)($a['annotations']??[]) as $annotation){if(!is_array($annotation))continue;$comment=sanitize_textarea_field($annotation['comment']??'');if($comment==='')continue;$annotations[]=['time'=>max(0,min(86400,(float)($annotation['time']??0))),'comment'=>$comment,'done'=>!empty($annotation['done'])];}usort($annotations,static fn($x,$y)=>$x['time']<=>$y['time']);$fileStatus=sanitize_key($a['status']??'todo');$role=sanitize_key($a['role']??'other');$files[]=['id'=>$mid,'note'=>sanitize_textarea_field($a['note']??''),'annotations'=>$annotations,'status'=>isset(self::editorial_statuses()[$fileStatus])?$fileStatus:'todo','role'=>in_array($role,['full','summary','other'],true)?$role:'other'];}}
     $d['audio_files']=$files;
    }else{
     $pages=[];foreach((array)($v['pages']??[]) as $row){$row=(array)$row;$txt=self::clean($row['text']??'');$img=self::media($row['image']??0,'image');$note=sanitize_textarea_field($row['note']??'');if($txt!==''||$img||$note!=='')$pages[]=['text'=>$txt,'image'=>$img,'note'=>$note,'layout'=>($row['layout']??'')==='double'?'double':'single'];}
@@ -464,6 +478,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
 .cel-drafts .draft-progress-field p{margin:0}
+.cel-drafts .draft-editorial-toolbar,.cel-drafts .draft-audio-meta{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:8px 0 12px}.cel-drafts .draft-editorial-label{display:inline-flex;align-items:center;gap:8px;font-weight:600}.cel-drafts select.draft-editorial-status{background:#efefef;color:#666;font-weight:600}.cel-drafts select.draft-editorial-status[data-status=working]{background:#fff0df;color:#a85722}.cel-drafts select.draft-editorial-status[data-status=review]{background:#f1eafa;color:#704d8c}.cel-drafts select.draft-editorial-status[data-status=correction]{background:#fce5e2;color:#a33d30}.cel-drafts select.draft-editorial-status[data-status=done],.cel-drafts select.draft-editorial-status[data-status=validated]{background:#e5f5e8;color:#2f6a3b}
 .cel-drafts .draft-adaptation-nav{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#eee7dd;border-radius:10px;margin-bottom:16px}.cel-drafts .draft-subtab{border:0;background:transparent;color:#705b48;padding:10px 18px;font-weight:600;border-radius:7px;cursor:pointer}.cel-drafts .draft-subtab[aria-selected=true]{background:white;color:#a85722;box-shadow:0 1px 5px #6b432015}.cel-drafts .draft-subpanel[hidden]{display:none!important}.cel-drafts #cel-adaptation-fields .draft-step-list{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.cel-drafts #cel-adaptation-fields .draft-step-list label{border:1px solid #e8dfd3;background:white;border-radius:8px;padding:12px}.cel-drafts #cel-adaptation-fields .draft-step-list label:has(input:checked){background:#e5f5e8;border-color:#c5e5cc}.cel-drafts #cel-adaptation-fields .draft-adaptation-progress{padding:10px 0}.cel-drafts .draft-adaptation-toggle{max-width:none}
 .cel-drafts .draft-progress-checklist{border:1px solid #e8dfd3;border-radius:10px;background:#fcf8f3;margin:0 0 16px;padding:12px 15px}.cel-drafts .draft-progress-checklist summary{display:flex;align-items:center;gap:12px;cursor:pointer;color:#75421f}.cel-drafts .draft-step-meter{margin-left:auto;width:min(180px,30%);height:7px;border-radius:8px;background:#e8dfd3;overflow:hidden}.cel-drafts .draft-step-meter>span{display:block;height:100%;background:#e98932}.cel-drafts .draft-progress-checklist[data-complete=true] .draft-step-meter>span{background:#42965b}.cel-drafts .draft-step-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:14px}.cel-drafts .draft-step-list label{padding:7px 0}.cel-drafts .draft-format-icon:has(small){width:auto;min-width:34px;padding:4px 7px;gap:3px;height:auto;display:inline-flex}.cel-drafts .draft-format-icon small{font-size:11px;font-weight:600}
 .cel-drafts .draft-format-icons{display:inline-flex;gap:6px;align-items:center;flex:none}.cel-drafts .draft-format-icon{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#eee;color:#777}.cel-drafts .draft-format-icon[data-tone=green]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-format-icon[data-tone=orange]{background:#fff0df;color:#a85722}.cel-drafts .draft-format-icon[data-tone=gray]{background:#efefef;color:#777}.cel-drafts .draft-adaptation-toggle{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;background:#faf5ee;border:1px solid #e8dfd3;border-radius:10px;margin-bottom:12px}.cel-drafts .draft-adaptation-hint{font-size:12px;color:#786354}.cel-drafts #cel-adaptation-fields{border:0;margin:0;padding:0;min-width:0}.cel-drafts #cel-adaptation-fields:disabled{opacity:.42;pointer-events:none}.cel-drafts .draft-adaptation-progress{margin:0 0 14px}.cel-drafts .draft-adaptation-progress label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -603,7 +618,8 @@ final class Celestin_Drafts {
   }
   if($tab==='original'){self::progress_panel($d,'original');self::editor($p?$p->post_content:'','original');}
   if($tab==='audio'||$tab==='book'){
-   echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel">';
+   echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel"><div class="draft-editorial-toolbar">';
+   self::editorial_select('adaptation_text_status',$d['adaptation_text_status'][$tab]??'todo','Statut du texte adapté');echo '</div>';
    if(empty($d[$tab]))echo '<button name="operation" value="copy" class="button">Dupliquer le texte original</button>';
    self::editor($d[$tab]??'',$tab);
    echo '<label>Annotations et commentaires<textarea name="notes">'.esc_textarea($d[$tab.'_notes']??'').'</textarea></label>';
@@ -658,6 +674,9 @@ final class Celestin_Drafts {
  static function audio_row($i,$a){
   $n='audio_files['.$i.']';$url=!empty($a['id'])?wp_get_attachment_url($a['id']):'';
   echo '<div class="page-row draft-audio-compact"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
+  echo '<div class="draft-audio-meta"><label>Type <select name="'.esc_attr($n.'[role]').'">';
+  foreach(['full'=>'Audio monté complet','summary'=>'Résumé audio','other'=>'Autre version'] as $role=>$label)echo '<option value="'.esc_attr($role).'" '.selected(self::audio_role($a),$role,false).'>'.esc_html($label).'</option>';
+  echo '</select></label>';self::editorial_select($n.'[status]',$a['status']??'todo','Statut du fichier');echo '</div>';
   self::audio_annotations($i,$a);
   echo '<div class="draft-audio-edit" hidden><button type="button" class="button cel-media" data-kind="audio">Choisir ou remplacer le fichier audio</button><label>Nom / notes du fichier<textarea class="draft-audio-note" name="'.esc_attr($n.'[note]').'" placeholder="Commentaires, corrections, version…">'.esc_textarea($a['note']??'').'</textarea></label><button type="button" class="button draft-audio-close">Fermer</button> <button type="button" class="button cel-remove">Retirer</button></div></div>';
  }
@@ -823,6 +842,7 @@ final class Celestin_Drafts {
   edit.hidden=b.matches('.draft-audio-close')||!edit.hidden;gear.setAttribute('aria-expanded',String(!edit.hidden));
  });
  root.addEventListener('input',e=>{if(e.target.matches('.draft-audio-note'))e.target.closest('.draft-audio-compact').querySelector('.draft-audio-label').textContent=e.target.value.trim()||'Fichier audio';});
+ root.addEventListener('change',e=>{if(e.target.matches('.draft-editorial-status'))e.target.dataset.status=e.target.value;});
  function ed(){return window.tinymce&&tinymce.activeEditor}
  function count(){root.querySelectorAll('.cel-wordcount').forEach(el=>{const e=window.tinymce&&tinymce.get(el.dataset.editor);const raw=e&&!e.isHidden()?e.getContent({format:'text'}):document.getElementById(el.dataset.editor).value;const doc=new DOMParser().parseFromString(raw,'text/html');const s=(doc.body.textContent||'').trim();el.textContent=(s?s.split(/\s+/).length:0)+' mots';});}
  function refreshClassification(){

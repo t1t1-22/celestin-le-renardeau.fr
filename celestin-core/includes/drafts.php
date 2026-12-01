@@ -1475,6 +1475,13 @@ final class Celestin_Drafts {
    if($published)echo '<a href="'.esc_url(get_permalink($pid)).'" target="_blank" rel="noopener">Voir la fiche publique</a>';
    echo '</div><button type="submit" class="button" name="operation" value="'.esc_attr('publish_activity_'.$key).'" '.disabled(!$ready,true,false).'>'.($published?'Mettre à jour l’activité':'Publier l’activité').'</button></div>';
   }
+  foreach(self::publication_relation_ids((array)($settings['activities']??[]),'cel_coloriage') as $linkedId){
+   $owned=false;foreach((array)($d['activities']??[]) as $item)if((int)($item['post_id']??0)===$linkedId){$owned=true;break;}
+   if($owned)continue;$hasActivities=true;
+   echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-admin-links"></span><div class="draft-pub-content-copy"><strong>'.esc_html(get_the_title($linkedId)).'</strong><small>'.(get_post_status($linkedId)==='publish'?'Activité existante · publiée':'Activité existante · en préparation').'</small></div>';
+   if(get_post_status($linkedId)==='publish')echo '<a class="button" href="'.esc_url(get_permalink($linkedId)).'" target="_blank" rel="noopener">Voir</a>';
+   echo '</div>';
+  }
   if(!$hasActivities)echo '<small>Aucune activité supplémentaire pour le moment.</small>';
   echo '</section></div><div class="draft-publish-side">';
   echo '<section class="draft-pub-card"><h3>Mise en ligne</h3><div class="draft-pub-status" data-status="'.esc_attr($status).'">'.esc_html($status==='publish'?'Publié sur le site':($status==='future'?'Publication programmée':($id?'Brouillon WordPress':'Non publié'))).'</div><div class="draft-pub-changes" aria-live="polite"></div><div class="draft-pub-checklist" aria-live="polite"></div><div class="draft-pub-progress"><span></span></div></section>';
@@ -1584,6 +1591,14 @@ final class Celestin_Drafts {
    if(!in_array($a['status'],['ready','published'],true)||(!$a['image']&&empty($a['pdf']))||!$a['title'])continue;
    $pid=absint($a['post_id']??0);
    if($preview){if($pid&&get_post_type($pid)==='cel_coloriage')$activities[]=$pid;continue;}
+   // Keep previously published optional activities independent of audio updates.
+   if($pid&&get_post_type($pid)==='cel_coloriage'&&(int)get_post_meta($pid,'_cel_draft_source',true)===$draftId&&get_post_meta($pid,'_cel_draft_activity_key',true)===$key){
+    $existing=(array)get_post_meta($pid,'_cel_relations',true);
+    foreach(['cel_livre','cel_histoire','cel_personnage'] as $kind)$a['relations'][$kind]=array_values(array_unique(array_merge((array)($a['relations'][$kind]??[]),(array)($existing[$kind]??[]))));
+    if(!$isCover&&get_post_status($pid)==='publish'){
+     $activities[]=$pid;continue;
+    }
+   }
    // Reuse the normal activity publisher and its per-draft identity checks.
    $a['relations']['cel_histoire']=array_values(array_unique(array_merge((array)($a['relations']['cel_histoire']??[]),[$target])));
    $d=self::save_activities($draftId,['activities'=>[$key=>$a]],$d,false);

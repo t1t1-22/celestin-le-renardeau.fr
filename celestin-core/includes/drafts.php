@@ -494,7 +494,11 @@ final class Celestin_Drafts {
   }
   $d['history']=array_slice($d['history']??[],-100);
   update_post_meta($id,self::META,wp_slash($d));
-  wp_safe_redirect(self::url(['id'=>$id,'tab'=>$tab,'saved'=>1]));exit;
+  $redirect=['id'=>$id,'tab'=>$tab,'saved'=>1];
+  $section=sanitize_key($v['draft_subsection']??'');
+  $allowed=$tab==='original'?['classification','text','progress']:(in_array($tab,['audio','book'],true)?['text','files','artwork','progress']:[]);
+  if(in_array($section,$allowed,true))$redirect['section']=$section;
+  wp_safe_redirect(self::url($redirect));exit;
  }
  static function export(){
   if(!current_user_can('manage_options'))wp_die('Accès refusé.');
@@ -836,7 +840,7 @@ final class Celestin_Drafts {
    echo '</nav>';
   }
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
-  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'">';
+  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><input type="hidden" name="draft_subsection" value="'.esc_attr(sanitize_key($_GET['section']??'')).'">';
   if($tab==='original'){
    echo '<div class="draft-stable-header"><div class="draft-adaptation-nav" role="tablist" aria-label="Sections du texte original">';
    foreach(['classification'=>'1- Identité et classement','text'=>'2- Rédaction','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='classification'?'true':'false').'">'.esc_html($label).'</button>';
@@ -1135,7 +1139,10 @@ final class Celestin_Drafts {
  });
  const subTabs=[...root.querySelectorAll('.draft-subtab')];
  if(subTabs.length){
+  const subsectionField=root.querySelector('input[name="draft_subsection"]');
   function showSubtab(section){
+   if(!subTabs.some(b=>b.dataset.section===section))return;
+   if(subsectionField)subsectionField.value=section;
    const writing=root.querySelector('#draft-writing-inline'),writingHost=root.querySelector('#draft-writing-progress-host');
    if(writing&&writingHost){if(section==='progress')writingHost.append(writing);else root.querySelector('#draft-section-text').prepend(writing);}
    subTabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.section===section)));
@@ -1145,6 +1152,9 @@ final class Celestin_Drafts {
    if(section==='text')requestAnimationFrame(()=>scheduleDraftResize());
   }
   subTabs.forEach(b=>b.addEventListener('click',()=>showSubtab(b.dataset.section)));
+  const initialSection=subsectionField?.value;
+  const initialTab=subTabs.find(b=>b.dataset.section===initialSection)||subTabs.find(b=>b.getAttribute('aria-selected')==='true')||subTabs[0];
+  if(initialTab)showSubtab(initialTab.dataset.section);
  }
  root.addEventListener('click',e=>{
   const b=e.target.closest('.draft-audio-gear,.draft-audio-close');if(!b)return;

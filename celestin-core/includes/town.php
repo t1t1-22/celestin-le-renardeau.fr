@@ -95,7 +95,7 @@ final class Celestin_Town {
    }else $public=array_values(array_filter($public,static fn($row)=>$row['key']!==$key));
    update_post_meta($id,'_cel_character_album_draft',wp_slash($album));update_post_meta($id,'_cel_character_album',wp_slash($public));clean_post_cache($id);
   }
-  wp_send_json_success(['draft_count'=>count($album),'public_count'=>count($public),'public_rows'=>$public,'changed'=>$album!==$public]);
+  wp_send_json_success(['draft_count'=>count($album),'public_count'=>count($public)+count(self::shared_album($id)),'public_rows'=>$public,'changed'=>$album!==$public]);
  }
  static function album_box($p,$workshop=false){
   wp_enqueue_media();wp_nonce_field('cel_album_save','cel_album_nonce');
@@ -176,6 +176,7 @@ final class Celestin_Town {
   .cel-album-workflow-row[data-state=working],.cel-album-workflow-row[data-next=true]{background:#fff1e2;border-color:#e7c4a4}
   .cel-album-workflow-row select{flex:0 0 95px;max-width:48%;min-width:0;font-size:11px;margin:0;color:#75421f}
   .cel-album-photo-actions{position:sticky;bottom:-18px;background:#fffdfa;padding:12px 0;border-top:1px solid #e8dfd3;z-index:2}
+  .cel-album-dialog-error{flex-basis:100%;color:#a5483e}.cel-album-dialog-error:empty{display:none}
   .cel-album-shared{margin-top:16px;display:grid;gap:8px}
   .cel-album-shared-dialog{width:min(700px,94vw)}.cel-album-shared-dialog img{display:block;max-width:100%;max-height:62vh;object-fit:contain;margin:auto}
   @media(max-width:900px){.cel-album-editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.cel-album-editor-workflow{grid-column:1/-1}}
@@ -269,18 +270,21 @@ final class Celestin_Town {
     addButton.onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)));openRow(rows.lastElementChild);};
     async function saveAlbum(mode,key='',close=null){
      if(busy)return false;
-     const id=ownId();if(!id){status.textContent='Enregistre d’abord la fiche personnage.';return false;}
      if(mode==='publish_photo'&&!confirm('Mettre en ligne uniquement cette illustration ?'))return false;
      if(mode==='unpublish_photo'&&!confirm('Retirer uniquement cette illustration du site ? Elle reste dans l’atelier.'))return false;
-     const album=collect(),snapshot=new URLSearchParams(new FormData(editor));busy=true;syncRows();status.textContent='Enregistrement…';
+     busy=true;editor.dataset.albumBusy='true';syncRows();status.textContent='Enregistrement…';const errorBox=rows.querySelector('dialog[open] .cel-album-dialog-error');if(errorBox)errorBox.textContent='';
      try{
+      if(editor.celWaitCharacter)await editor.celWaitCharacter();
+      if(!ownId()&&editor.celFlushCharacter)await editor.celFlushCharacter();
+      const id=ownId();if(!id)throw Error('Enregistre d’abord la fiche personnage.');
+      const album=collect(),snapshot=new URLSearchParams(new FormData(editor));
       const body=new URLSearchParams({action:'cel_character_album_save',character_id:String(id),cel_album_nonce:editor.querySelector('[name=cel_album_nonce]').value,album_mode:mode,photo_key:key,album_json:JSON.stringify(album)});
       const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body}),result=await response.json();if(!response.ok||!result.success)throw Error(typeof result.data==='string'?result.data:'Enregistrement impossible.');
       publicRows=result.data.public_rows;
       status.textContent=mode==='publish_photo'?'Illustration publiée':mode==='unpublish_photo'?'Illustration retirée du site':'Modifications enregistrées en privé';
       editor.dispatchEvent(new CustomEvent('cel:album-saved',{detail:{snapshot:[...snapshot].filter(([key])=>key.startsWith('cel_album[')),...result.data}}));
       if(close?.open)close.close();return true;
-     }catch(error){status.textContent=error.message;const dialog=rows.querySelector('dialog[open]');if(dialog)setText(dialog.querySelector('.cel-album-photo-status'),error.message);return false;}finally{busy=false;syncRows();}
+     }catch(error){status.textContent=error.message;if(errorBox)errorBox.textContent=error.message;return false;}finally{busy=false;delete editor.dataset.albumBusy;syncRows();}
     }
     bar.querySelector('.cel-album-save')?.addEventListener('click',()=>saveAlbum('save'));
     rows.addEventListener('click',async e=>{
@@ -345,7 +349,7 @@ final class Celestin_Town {
      echo '<div class="cel-album-term-create" data-taxonomy="'.esc_attr($taxonomy).'"><input type="text" class="cel-album-term-name" maxlength="150" placeholder="'.esc_attr('Ajouter : '.$singular).'" aria-label="'.esc_attr('Nom du nouveau terme : '.$singular).'"><button type="button" class="button cel-album-term-add">+ Ajouter</button><small class="cel-album-term-message" role="status" aria-live="polite"></small></div>';
     }
     echo '</'.$tag.'>';
-  endforeach; if($workshop): ?><details class="cel-album-tax-group cel-album-characters"><summary><strong>Personnages associés</strong></summary><div class="cel-album-term-choices"><?php foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>['publish','draft','private','pending','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $person){if(!current_user_can('edit_post',$person->ID))continue;echo '<label class="cel-album-character-option" data-character-id="'.esc_attr($person->ID).'"><input type="checkbox" name="'.esc_attr($n.'[characters][]').'" value="'.esc_attr($person->ID).'"'.checked(in_array((int)$person->ID,array_map('intval',(array)($a['characters']??[])),true),true,false).'> '.esc_html($person->post_title?:'Sans titre').'</label>';} ?></div><small>L’illustration publiée apparaîtra aussi dans les albums des personnages sélectionnés.</small></details><?php endif; ?></div><?php if($workshop): ?><aside class="cel-album-editor-workflow"><h3>Étapes de création</h3><strong class="cel-album-editor-pct">0 %</strong><div class="cel-album-meter"><i></i></div><p class="cel-album-editor-count">0 / 6 étapes validées</p><?php foreach(self::album_steps() as $step=>$label): ?><label class="cel-album-workflow-row"><span><?php echo esc_html($label); ?></span><select name="<?php echo esc_attr($n.'[workflow]['.$step.']'); ?>" data-album-step="<?php echo esc_attr($step); ?>"><?php foreach(self::album_statuses() as $value=>$text)echo '<option value="'.esc_attr($value).'"'.selected(self::album_workflow($a)[$step],$value,false).'>'.esc_html($text).'</option>'; ?></select></label><?php endforeach; ?><small>Validation manuelle uniquement.</small></aside><?php endif; ?></div><?php if($workshop): ?><div class="cel-album-photo-actions"><small class="cel-album-photo-status"><?php echo $public?($public===$a?'Publiée':'Modifications privées'):'Brouillon'; ?></small><?php if($canPublish): ?><button type="button" class="button button-primary cel-album-photo-publish"><?php echo $public?'Mettre à jour cette photo':'Publier cette photo'; ?></button><button type="button" class="button cel-album-photo-unpublish" <?php if(!$public)echo 'hidden'; ?>>Retirer du site</button><?php endif; ?><button type="button" class="button button-primary cel-album-dialog-save">Enregistrer les modifications</button></div></dialog><?php else: ?><button type="button" class="button cel-album-remove">Retirer</button><?php endif; ?></div><?php
+  endforeach; if($workshop): ?><details class="cel-album-tax-group cel-album-characters"><summary><strong>Personnages associés</strong></summary><div class="cel-album-term-choices"><?php foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>['publish','draft','private','pending','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $person){if(!current_user_can('edit_post',$person->ID))continue;echo '<label class="cel-album-character-option" data-character-id="'.esc_attr($person->ID).'"><input type="checkbox" name="'.esc_attr($n.'[characters][]').'" value="'.esc_attr($person->ID).'"'.checked(in_array((int)$person->ID,array_map('intval',(array)($a['characters']??[])),true),true,false).'> '.esc_html($person->post_title?:'Sans titre').'</label>';} ?></div><small>L’illustration publiée apparaîtra aussi dans les albums des personnages sélectionnés.</small></details><?php endif; ?></div><?php if($workshop): ?><aside class="cel-album-editor-workflow"><h3>Étapes de création</h3><strong class="cel-album-editor-pct">0 %</strong><div class="cel-album-meter"><i></i></div><p class="cel-album-editor-count">0 / 6 étapes validées</p><?php foreach(self::album_steps() as $step=>$label): ?><label class="cel-album-workflow-row"><span><?php echo esc_html($label); ?></span><select name="<?php echo esc_attr($n.'[workflow]['.$step.']'); ?>" data-album-step="<?php echo esc_attr($step); ?>"><?php foreach(self::album_statuses() as $value=>$text)echo '<option value="'.esc_attr($value).'"'.selected(self::album_workflow($a)[$step],$value,false).'>'.esc_html($text).'</option>'; ?></select></label><?php endforeach; ?><small>Validation manuelle uniquement.</small></aside><?php endif; ?></div><?php if($workshop): ?><div class="cel-album-photo-actions"><small class="cel-album-photo-status"><?php echo $public?($public===$a?'Publiée':'Modifications privées'):'Brouillon'; ?></small><?php if($canPublish): ?><button type="button" class="button button-primary cel-album-photo-publish"><?php echo $public?'Mettre à jour cette photo':'Publier cette photo'; ?></button><button type="button" class="button cel-album-photo-unpublish" <?php if(!$public)echo 'hidden'; ?>>Retirer du site</button><?php endif; ?><button type="button" class="button button-primary cel-album-dialog-save">Enregistrer les modifications</button><small class="cel-album-dialog-error" role="alert"></small></div></dialog><?php else: ?><button type="button" class="button cel-album-remove">Retirer</button><?php endif; ?></div><?php
  }
  static function position_box($p){
   wp_nonce_field('cel_position_save','cel_position_nonce');

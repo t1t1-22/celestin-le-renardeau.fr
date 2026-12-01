@@ -1659,13 +1659,24 @@ final class Celestin_Drafts {
  root.querySelectorAll('.draft-audio-compact').forEach(refreshAudioChecks);
  root.addEventListener('change',e=>{const row=e.target.closest('.draft-audio-compact');if(row)refreshAudioChecks(row);});
  const workflow=root.querySelector('.draft-workflow');
+ function audioStepChains(ids){
+  const narration=new Set(['adapt','record','listen','listener','edit']);
+  const summary=new Set(['summary_record','summary_listen','summary_listener','summary']);
+  let chain='narration';
+  return ids.map(id=>{
+   if(id==='cover')return 'drawing';
+   if(narration.has(id))chain='narration';
+   else if(summary.has(id))chain='summary';
+   return chain;
+  });
+ }
  function audioWorkflowPriority(steps){
   const adapted=steps.some(step=>step.id==='adapt'&&step.state==='validated');
-  let unlocked=true;
-  return steps.map(step=>{
-   const done=step.state==='validated';
-   const future=!done&&!(step.id==='cover'?adapted:unlocked);
-   if(step.id!=='cover'&&!done)unlocked=false;
+  const chains=audioStepChains(steps.map(step=>step.id)),unlocked={narration:true,summary:true};
+  return steps.map((step,i)=>{
+   const done=step.state==='validated',chain=chains[i];
+   const future=!done&&!(chain==='drawing'?adapted:unlocked[chain]);
+   if(chain!=='drawing'&&!done)unlocked[chain]=false;
    return future;
   });
  }
@@ -1758,7 +1769,9 @@ final class Celestin_Drafts {
    if(flag&&e.target.matches('select.draft-workflow-state')){
     row.dataset.manual='1';flag.value='1';
     if(workflow.closest('#cel-audio-progress-fields')&&e.isTrusted){
-     const sequence=[...workflow.querySelectorAll('.draft-workflow-row[data-key^="audio/"]')].filter(item=>item.dataset.key!=='audio/cover');
+     const all=[...workflow.querySelectorAll('.draft-workflow-row[data-key^="audio/"]')];
+     const chains=audioStepChains(all.map(item=>item.dataset.key.split('/')[1])),chain=chains[all.indexOf(row)];
+     const sequence=all.filter((item,i)=>chains[i]===chain&&chain!=='drawing');
      precedingSteps(sequence,row,e.target.value).forEach(item=>markStepValidated(item,'.draft-audio-manual-flag'));
     }
    }

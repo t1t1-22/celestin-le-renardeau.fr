@@ -42,7 +42,7 @@ final class Celestin_Drafts {
    elseif(in_array($key,['adaptation_ready','ready','published'],true))$key='review';
   }return isset(self::statuses()[$key])?$key:'idea';}
  static function story_statuses(){
-  return ['idea'=>'Brouillon','writing'=>'En rédaction','adaptation_ready'=>'Histoire terminée','audio_production'=>'En production audio','audio_review'=>'Audio à vérifier','audio_ready'=>'Audio prêt à publier','audio_scheduled'=>'Audio programmé','audio_published'=>'Audio publié','book_production'=>'En production livre','book_ready'=>'Livre prêt à publier','book_finished'=>'Livre terminé · mise en ligne validée','paused'=>'En pause'];
+  return ['idea'=>'Brouillon','writing'=>'En rédaction','adaptation_ready'=>'Histoire terminée','audio_production'=>'En production audio','audio_review'=>'Audio · Infos à vérifier','audio_ready'=>'Audio prêt à publier','audio_scheduled'=>'Audio programmé','audio_published'=>'Audio publié','book_production'=>'En production livre','book_ready'=>'Livre prêt à publier','book_finished'=>'Livre terminé · mise en ligne validée','paused'=>'En pause'];
  }
  static function story_stage_keys($d,$title='',$body=''){
   if(($d['progress_status']??'')==='paused')return ['paused'];

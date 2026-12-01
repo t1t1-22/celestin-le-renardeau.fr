@@ -1155,6 +1155,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-header .draft-activity-action-bar .dashicons{color:#75421f}
 .cel-drafts .draft-audio-header .draft-activity-action-bar .button:disabled{opacity:.5;cursor:not-allowed}
 .cel-drafts .draft-audio-header.is-activities-section .draft-title-with-play{align-items:center;flex-wrap:wrap}
+.cel-drafts dialog.draft-activity-quick-create{width:min(720px,92vw)}.cel-drafts .draft-quick-media-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}.cel-drafts .draft-quick-media{border:1px solid #e8dfd3;border-radius:8px;padding:10px;background:#fff;min-width:0}.cel-drafts .draft-quick-media strong{font-size:13px;color:#75421f}.cel-drafts .draft-quick-media-preview{background:#f5eee4;min-height:105px;border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;margin:8px 0;color:#897a6d;font-size:12px;overflow-wrap:anywhere}.cel-drafts .draft-quick-media-preview img{max-width:100%;max-height:150px;object-fit:contain;display:block}.cel-drafts .draft-quick-media-buttons{display:flex;gap:6px;flex-wrap:wrap}.cel-drafts .draft-quick-media-remove[hidden]{display:none!important}.cel-drafts .draft-quick-pdf{margin-bottom:12px}.cel-drafts .draft-quick-pdf .draft-quick-media-preview{min-height:30px;justify-content:flex-start}.cel-drafts dialog.draft-activity-quick-create :is(input,textarea,select):focus{outline:none;border-color:#b86c32!important;box-shadow:0 0 0 1px #b86c32!important}@media(max-width:480px){.cel-drafts .draft-quick-media-grid{grid-template-columns:1fr}}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1375,7 +1376,7 @@ final class Celestin_Drafts {
   echo '<section class="draft-pub-card"><h3>Activités de l’histoire</h3><div class="draft-pub-cover-activity"><strong>Coloriage de la pochette audio</strong><div class="draft-pub-coloring-preview"></div><p class="draft-pub-coloring-state" aria-live="polite"></p><label><input type="checkbox" name="audio_cover_include" value="1" '.checked($d['audio_cover_include']??true,true,false).'> Inclure le coloriage dans la mini-histoire</label><small>Récupéré automatiquement depuis le tracé noir de l’onglet 3.</small></div><div id="cel-activity-rows">';
   $keys=array_unique(array_merge(array_keys((array)($d['illustrations']??[])),array_keys((array)($d['activities']??[]))));
   foreach($keys as $key)if($key!==$cover)self::activity_row($d,$key,true);
-  echo '</div><div class="draft-linked-activity-list"></div><div class="draft-activity-action-bar"><button type="button" class="button button-primary" id="cel-add-activity">+ Créer une activité</button><button type="button" class="button draft-existing-open"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Associer une activité</button></div><dialog class="draft-file-dialog draft-activity-quick-create" aria-label="Nouvelle activité"><div class="draft-file-dialog-head"><h3>Nouvelle activité</h3><button type="button" class="button draft-quick-activity-cancel" aria-label="Fermer">×</button></div><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><label>Consigne / idée (facultatif)<textarea class="draft-quick-activity-note" rows="3" placeholder="Ce que l’enfant devra faire…"></textarea></label><small>Classement et lien avec l’histoire automatiques. Tu pourras ajouter les images et les fichiers ensuite.</small><div class="draft-dialog-actions"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></dialog><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
+  echo '</div><div class="draft-linked-activity-list"></div><div class="draft-activity-action-bar"><button type="button" class="button button-primary" id="cel-add-activity">+ Créer une activité</button><button type="button" class="button draft-existing-open"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Associer une activité</button></div><dialog class="draft-file-dialog draft-activity-quick-create" aria-label="Nouvelle activité"><div class="draft-file-dialog-head"><h3>Nouvelle activité</h3><button type="button" class="button draft-quick-activity-cancel" aria-label="Fermer">×</button></div><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><label>Consigne / idée (facultatif)<textarea class="draft-quick-activity-note" rows="3" placeholder="Ce que l’enfant devra faire…"></textarea></label><div class="draft-quick-media-grid"><div class="draft-quick-media" data-quick-media="image"><strong class="draft-quick-media-label">Image de l’activité</strong><div class="draft-quick-media-preview">Aucune image sélectionnée</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir une image</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div><div class="draft-quick-media" data-quick-media="model"><strong class="draft-quick-media-label">Réponse / solution</strong><div class="draft-quick-media-preview">Aucune image sélectionnée</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir une image</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div></div><div class="draft-quick-media draft-quick-pdf" data-quick-media="pdf"><strong>PDF à imprimer (facultatif)</strong><div class="draft-quick-media-preview">Aucun PDF sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un PDF</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div><small>Classement et lien avec l’histoire automatiques. Les fichiers restent facultatifs.</small><div class="draft-dialog-actions"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></dialog><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
   $chosen=self::publication_relation_ids(array_merge((array)($d['audio_publication']['activities']??[]),self::publication_linked_ids($d,'cel_coloriage')),'cel_coloriage');
   echo '<div class="draft-linked-activity-values" hidden>';
   foreach($chosen as $linkedId)echo '<input type="hidden" name="audio_publish_activities[]" value="'.esc_attr($linkedId).'">';
@@ -1608,7 +1609,7 @@ final class Celestin_Drafts {
   const pdf=e.target.closest('.cel-pdf-media');if(pdf&&window.wp?.media){const picker=wp.media({title:'Choisir un PDF',library:{type:'application/pdf'},multiple:false});picker.on('select',()=>{pdf.closest('.draft-pdf-slot').querySelector('.draft-pdf-url').value=picker.state().get('selection').first().toJSON().url;});picker.open();}
  });
  root.addEventListener('change',e=>{if(e.target.matches('.draft-illustration-status'))e.target.dataset.status=e.target.value;});
- function createDraftActivity(title='',type='',quick=false,note=''){
+ function createDraftActivity(title='',type='',quick=false,note='',media={}){
   const template=document.getElementById('cel-activity-template');const target=document.getElementById('cel-activity-rows');
   if(!template||!target)return;
   const key='activity-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
@@ -1618,6 +1619,13 @@ final class Celestin_Drafts {
    row.querySelector('.draft-act-title-input').value=title;
    row.querySelector('.draft-activity-type').value=type;
    row.querySelector('.draft-act-description-input').value=note;
+   for(const kind of ['image','model']){
+    const file=media[kind];if(!file)continue;
+    const field=row.querySelector('input[name$="['+kind+']"]');if(!field)continue;
+    field.value=String(file.id);const preview=field.closest('.draft-media-slot')?.querySelector('.media-preview');
+    if(preview){const img=document.createElement('img');img.src=file.preview||file.url;img.alt=file.name||'';preview.replaceChildren(img);}
+   }
+   if(media.pdf)row.querySelector('.draft-pdf-url').value=media.pdf.url;
    const include=row.querySelector('.draft-pub-activity-choice input');if(include)include.checked=true;
    activityLabels(row);updateActivitySummary(row);
    row.querySelector('.draft-act-title-input').dispatchEvent(new Event('change',{bubbles:true}));
@@ -1627,19 +1635,51 @@ final class Celestin_Drafts {
   return row;
  }
  const quickActivity=root.querySelector('.draft-activity-quick-create'),addActivity=document.getElementById('cel-add-activity');
+ let quickMedia={};
  function closeQuickActivity(){if(quickActivity?.open)quickActivity.close();}
- quickActivity?.addEventListener('close',()=>{quickActivity.querySelector('.draft-quick-activity-title').value='';quickActivity.querySelector('.draft-quick-activity-note').value='';});
+ function renderQuickMedia(){
+  if(!quickActivity)return;
+  const coloring=quickActivity.querySelector('.draft-quick-activity-type').value.toLowerCase()==='coloriage';
+  quickActivity.querySelector('[data-quick-media="image"] .draft-quick-media-label').textContent=coloring?'Image à colorier':'Image de l’activité';
+  quickActivity.querySelector('[data-quick-media="model"] .draft-quick-media-label').textContent=coloring?'Exemple colorié':'Réponse / solution';
+  quickActivity.querySelectorAll('[data-quick-media]').forEach(slot=>{
+   const kind=slot.dataset.quickMedia,file=quickMedia[kind],preview=slot.querySelector('.draft-quick-media-preview');
+   preview.replaceChildren();
+   if(file&&kind!=='pdf'){const img=document.createElement('img');img.src=file.preview||file.url;img.alt=file.name;preview.append(img);}
+   else preview.textContent=file?file.name:(kind==='pdf'?'Aucun PDF sélectionné':'Aucune image sélectionnée');
+   slot.querySelector('.draft-quick-media-remove').hidden=!file;
+   slot.querySelector('.draft-quick-media-pick').textContent=file?'Remplacer':kind==='pdf'?'Choisir un PDF':'Choisir une image';
+  });
+ }
+ quickActivity?.querySelector('.draft-quick-activity-type').addEventListener('change',renderQuickMedia);
+ quickActivity?.addEventListener('click',e=>{
+  const button=e.target.closest('.draft-quick-media-pick,.draft-quick-media-remove');if(!button)return;
+  const kind=button.closest('[data-quick-media]').dataset.quickMedia;
+  if(button.matches('.draft-quick-media-remove')){delete quickMedia[kind];renderQuickMedia();return;}
+  if(!window.wp?.media){alert('La médiathèque est indisponible.');return;}
+  const frame=wp.media({title:kind==='pdf'?'Choisir ou importer un PDF':'Choisir ou importer une image',library:{type:kind==='pdf'?'application/pdf':'image'},multiple:false,button:{text:'Utiliser ce fichier'}});
+  frame.on('select',()=>{
+   const file=frame.state().get('selection').first()?.toJSON();if(!file||!file.url)return;
+   if(kind==='pdf'&&file.mime!=='application/pdf'){alert('Choisis un fichier PDF.');return;}
+   if(kind!=='pdf'&&file.type!=='image'){alert('Choisis une image.');return;}
+   quickMedia[kind]={id:file.id,url:file.url,preview:file.sizes?.medium?.url||file.sizes?.thumbnail?.url||file.url,name:file.filename||file.title||'Fichier'};
+   renderQuickMedia();
+  });
+  frame.on('close',()=>{if(!quickActivity.open)quickActivity.showModal();button.focus();});
+  quickActivity.close();frame.open();
+ });
  addActivity?.addEventListener('click',()=>{
   if(!quickActivity){createDraftActivity();return;}
   const select=quickActivity.querySelector('.draft-quick-activity-type'),source=document.getElementById('cel-activity-template').content.querySelector('.draft-activity-type');
   select.replaceChildren(new Option('Choisir un type…',''),...Array.from(source.options).map(option=>new Option(option.textContent,option.value)));
+  quickActivity.querySelector('.draft-quick-activity-title').value='';quickActivity.querySelector('.draft-quick-activity-note').value='';quickMedia={};renderQuickMedia();
   if(!quickActivity.open)quickActivity.showModal();quickActivity.querySelector('.draft-quick-activity-title').focus();
  });
  quickActivity?.querySelectorAll('.draft-quick-activity-cancel').forEach(button=>button.addEventListener('click',closeQuickActivity));
  function confirmQuickActivity(){
   const title=quickActivity.querySelector('.draft-quick-activity-title'),type=quickActivity.querySelector('.draft-quick-activity-type');
   if(!title.value.trim()){title.focus();return;}if(!type.value){type.focus();return;}
-  createDraftActivity(title.value.trim(),type.value,true,quickActivity.querySelector('.draft-quick-activity-note').value.trim());closeQuickActivity();addActivity.focus();
+  createDraftActivity(title.value.trim(),type.value,true,quickActivity.querySelector('.draft-quick-activity-note').value.trim(),quickMedia);closeQuickActivity();addActivity.focus();
  }
  quickActivity?.querySelector('.draft-quick-activity-confirm').addEventListener('click',confirmQuickActivity);
  quickActivity?.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input,select')){e.preventDefault();confirmQuickActivity();}if(e.key==='Escape'){e.preventDefault();closeQuickActivity();addActivity.focus();}});

@@ -83,3 +83,40 @@ jQuery(function($){
 });
 
 jQuery(function($){$('.cel-activity-type-picker').each(function(){const root=$(this),select=root.find('select'),open=root.find('.cel-activity-type-open'),panel=root.find('.cel-activity-type-create'),input=root.find('.cel-activity-type-name'),add=root.find('.cel-activity-type-add'),status=root.find('.cel-activity-type-status');open.on('click',()=>{const show=panel.prop('hidden');panel.prop('hidden',!show);open.attr('aria-expanded',String(show));if(show)input.trigger('focus')});function create(){const name=input.val().trim();if(!name||add.prop('disabled'))return;add.prop('disabled',true);status.text('Création…');$.post(ajaxurl,{action:'cel_activity_type_add',nonce:root.data('nonce'),name}).done(r=>{if(!r.success){status.text(r.data||'Création impossible.');return;}const v=r.data.name;if(!select.find('option').filter(function(){return this.value===v}).length)select.append($('<option>',{value:v,text:v}));select.val(v).trigger('change');input.val('');panel.prop('hidden',true);open.attr('aria-expanded','false');status.text('Type ajouté et sélectionné.');}).fail(xhr=>status.text(xhr.responseJSON?.data||'Création impossible.')).always(()=>add.prop('disabled',false))}add.on('click',create);input.on('keydown',e=>{if(e.key==='Enter'){e.preventDefault();create()}})})});
+
+/* Character choice banks: preserve text storage and explicit validation. */
+document.addEventListener('DOMContentLoaded',()=>{
+  const parse=value=>value.split(/\r\n|\n|\r/).map(line=>line.replace(/^\s*[-–—•]\s+/u,'').trim()).filter(Boolean);
+  for(const picker of document.querySelectorAll('.cel-character-choice')){
+    const field=picker.querySelector('.cel-character-choice-value'), selected=picker.querySelector('.cel-character-selected'), list=picker.querySelector('.cel-character-choice-options'), search=picker.querySelector('.cel-character-choice-search'), input=picker.querySelector('.cel-character-choice-name'), add=picker.querySelector('.cel-character-choice-add'), message=picker.querySelector('.cel-character-choice-message');
+    let values=parse(field.value);
+    function render(){
+      selected.replaceChildren();
+      for(const value of [...new Set(values)]){
+        const chip=document.createElement('span');chip.className='cel-character-chip';const label=document.createElement('span');label.textContent=value;
+        const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','Retirer '+value);
+        remove.addEventListener('click',()=>{values=values.filter(v=>v!==value);save();});chip.append(label,remove);selected.append(chip);
+      }
+      if(!values.length){const empty=document.createElement('small');empty.textContent='Aucun élément sélectionné';selected.append(empty);}
+      list.querySelectorAll('input[type=checkbox]').forEach(box=>box.checked=values.includes(box.value));
+    }
+    function save(){field.value=values.map(value=>'- '+value).join('\n');render();field.dispatchEvent(new Event('input',{bubbles:true}));}
+    list.addEventListener('change',e=>{const box=e.target;if(!box.matches('input[type=checkbox]'))return;if(box.checked&&!values.includes(box.value))values.push(box.value);if(!box.checked)values=values.filter(v=>v!==box.value);save();});
+    function filter(){const q=search.value.trim().toLocaleLowerCase('fr');for(const label of list.querySelectorAll('label'))label.hidden=!label.textContent.toLocaleLowerCase('fr').includes(q);}
+    search.addEventListener('input',filter);
+    async function create(){const name=input.value.trim();if(!name||add.disabled)return;add.disabled=true;message.textContent='Création…';try{
+      const body=new URLSearchParams({action:'cel_character_choice_add',nonce:picker.dataset.nonce,field:picker.dataset.field,name});
+      const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body});const result=await response.json();if(!response.ok||!result.success)throw Error(typeof result.data==='string'?result.data:'Création impossible.');
+      const value=result.data.name;if(typeof value!=='string'||!value)throw Error('Création impossible.');
+      if(![...list.querySelectorAll('input')].some(el=>el.value===value)){const label=document.createElement('label'),box=document.createElement('input'),span=document.createElement('span');box.type='checkbox';box.value=value;span.textContent=value;label.append(box,span);list.append(label);}
+      if(!values.includes(value))values.push(value);input.value='';search.value='';filter();save();message.textContent='Ajouté et sélectionné';
+    }catch(error){message.textContent=error.message;}finally{add.disabled=false;}}
+    add.addEventListener('click',create);input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();create();}});search.addEventListener('keydown',e=>{if(e.key==='Enter')e.preventDefault();});render();
+  }
+  const descriptions=[...document.querySelectorAll('.draft-character-form textarea#cel_f_description,.draft-character-form textarea#cel_f_anecdote,.draft-character-form .cel-album-row textarea')];
+  function resize(el){if(!el.getClientRects().length)return;el.style.height='auto';el.style.height=Math.max(100,el.scrollHeight+3)+'px';}
+  function resizeVisible(){for(const el of document.querySelectorAll('.draft-character-form textarea#cel_f_description,.draft-character-form textarea#cel_f_anecdote,.draft-character-form .cel-album-row textarea'))resize(el);}
+  document.addEventListener('input',e=>{if(e.target.matches('.draft-character-form textarea#cel_f_description,.draft-character-form textarea#cel_f_anecdote,.draft-character-form .cel-album-row textarea'))resize(e.target);});
+  document.addEventListener('click',e=>{if(e.target.closest('.draft-character-form .cel-form-tab,#cel-album-add'))requestAnimationFrame(resizeVisible);});
+  window.addEventListener('resize',resizeVisible);resizeVisible();
+});

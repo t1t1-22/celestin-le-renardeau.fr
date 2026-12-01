@@ -1050,7 +1050,7 @@ final class Celestin_Drafts {
   $offset=strlen($zip);$zip.=$central.pack('VvvvvVVv',0x06054b50,0,0,$count,$count,strlen($central),$offset,0);
   self::download_document($zip,$filename.'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
  }
- static function editor($value,$key){echo '<div class="draft-writing-workspace"><div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'" data-export-url="'.esc_url(admin_url('admin-ajax.php','relative')).'"><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> Exporter en PDF</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><span class="draft-editor-stats"><span class="draft-page-count">1 page</span><span class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'">0 mot</span><span class="draft-line-count">0 ligne</span></span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['browser_spellcheck'=>true,'contextmenu'=>false,'wordpress_adv_hidden'=>false,'toolbar1'=>'formatselect,bold,italic,bullist,numlist,blockquote,alignleft,aligncenter,alignright,link,wp_more,fullscreen','toolbar2'=>'strikethrough,hr,forecolor,pastetext,removeformat,charmap,outdent,indent,undo,redo,wp_help','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '</div>';}
+ static function editor($value,$key){echo '<div class="draft-writing-workspace"><div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><div class="draft-editor-zoom" role="group" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-out" title="Dézoomer" aria-label="Dézoomer">−</button><input type="range" class="draft-zoom-range" min="25" max="150" step="5" value="100" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-in" title="Zoomer" aria-label="Zoomer">+</button><button type="button" class="button draft-zoom-reset" title="Revenir à 100 %">100 %</button><button type="button" class="button draft-zoom-fit" title="Adapter à la largeur de la page" aria-label="Adapter à la largeur"><span class="dashicons dashicons-editor-expand" aria-hidden="true"></span></button></div><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'" data-export-url="'.esc_url(admin_url('admin-ajax.php','relative')).'"><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> Exporter en PDF</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><span class="draft-editor-stats"><span class="draft-page-count">1 page</span><span class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'">0 mot</span><span class="draft-line-count">0 ligne</span></span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['browser_spellcheck'=>true,'contextmenu'=>false,'wordpress_adv_hidden'=>false,'toolbar1'=>'formatselect,bold,italic,bullist,numlist,blockquote,alignleft,aligncenter,alignright,link,wp_more,fullscreen','toolbar2'=>'strikethrough,hr,forecolor,pastetext,removeformat,charmap,outdent,indent,undo,redo,wp_help','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '</div>';}
  static function classification_panel($d,$expanded=false){
   $groups=[];$filled=0;
   $taxonomyOrder=self::taxonomies();if($expanded)$taxonomyOrder=['cel_book_event'=>'Événement','cel_collection'=>'Thèmes','cel_book_season'=>'Saison','cel_book_collection'=>'Collection','cel_book_age'=>'Tranche d’âge','cel_book_month'=>'Mois'];
@@ -1362,6 +1362,30 @@ final class Celestin_Drafts {
 .cel-drafts .draft-heading .draft-title-with-play .draft-activity-icon-count,.cel-drafts .draft-stable-header .draft-title-with-play .draft-activity-icon-count{font-size:9px;white-space:normal}
 @container(max-width:680px){.cel-drafts .draft-heading:not(.draft-activities-icons-only) .draft-title-with-play:has(#cel-draft-title:not([hidden]))>.draft-format-icons{flex:0 0 100%;justify-content:flex-end;margin-left:0}.cel-drafts .draft-heading .draft-title-with-play #cel-draft-title{flex-basis:0;font-size:21px}}
 @media(max-width:480px){.cel-drafts .draft-heading .draft-title-with-play #cel-draft-title{flex-basis:0;font-size:19px}.cel-drafts .draft-heading .draft-title-with-play .draft-format-icons{justify-content:flex-start}}
+
+.cel-drafts .draft-story-topline{display:flex;align-items:center;justify-content:space-between;gap:8px 16px;flex-wrap:wrap;margin:0 0 8px;min-width:0}
+.cel-drafts .draft-story-topline .draft-current-story{flex:1 1 200px;min-width:0;margin:0;overflow-wrap:anywhere}
+.cel-drafts .draft-story-top-progress{margin-left:auto;max-width:100%;min-width:0}
+.cel-drafts .draft-story-top-progress .draft-format-icons{justify-content:flex-end;gap:5px;max-width:100%}
+.cel-drafts .draft-story-top-progress .draft-format-icon:has(small){padding:4px 7px;min-height:28px;gap:4px;border-radius:6px;box-sizing:border-box}
+.cel-drafts .draft-story-top-progress .draft-format-icon small{font-size:13px;font-weight:600;line-height:1.2}
+.cel-drafts .draft-story-top-progress .draft-format-icon .dashicons,.cel-drafts .draft-story-top-progress .draft-format-icon svg{width:17px;height:17px;font-size:17px}
+.cel-drafts .draft-heading.draft-activities-icons-only{display:none}
+.cel-drafts .draft-title-with-play #cel-draft-title{flex:1 1 0;width:0;min-width:0}
+.cel-drafts .draft-editor-zoom{display:inline-flex;align-items:center;gap:4px;flex-wrap:nowrap;white-space:nowrap;margin-left:4px;padding-left:7px;border-left:1px solid #e5d8c8;vertical-align:middle}
+.cel-drafts .draft-editor-zoom .button{display:inline-flex;align-items:center;justify-content:center;min-height:26px;height:26px;line-height:24px;padding:0 6px;background:#fffdfa;border-color:#e3d6c6;border-radius:5px;color:#75421f;font-size:12px;box-shadow:none}
+.cel-drafts .draft-editor-zoom .draft-zoom-out,.cel-drafts .draft-editor-zoom .draft-zoom-in{font-size:16px;width:25px;padding:0}
+.cel-drafts .draft-editor-zoom .draft-zoom-reset{min-width:49px;font-variant-numeric:tabular-nums}
+.cel-drafts .draft-editor-zoom .dashicons{font-size:15px;width:15px;height:15px}
+.cel-drafts .draft-editor-zoom .draft-zoom-range{width:72px;min-width:45px;height:20px;margin:0;accent-color:#a85722;cursor:pointer}
+.cel-drafts .draft-editor-zoom .draft-zoom-fit[aria-pressed=true]{background:#f0dfca;border-color:#d4b89b}
+.cel-drafts .draft-writing-workspace .draft-zoom-viewport{width:100%;box-sizing:border-box;overflow-x:auto!important;overflow-y:hidden!important;background:#ebe5de}
+.cel-drafts .draft-writing-workspace .draft-zoom-viewport iframe{display:block}
+.cel-drafts .draft-inline-editor-options{flex-wrap:wrap;max-width:100%}
+.cel-drafts .draft-spell-control input{accent-color:#a85722}
+.cel-drafts .draft-spell-control input:checked{background:#a85722;border-color:#a85722}
+.cel-drafts .draft-spell-control input:checked:before{filter:brightness(0) invert(1)}
+@media(max-width:600px){.cel-drafts .draft-editor-zoom{margin-left:0;padding-left:0;border-left:0}}
 </style>';
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
@@ -1395,7 +1419,7 @@ final class Celestin_Drafts {
   }
   $d=self::shared_illustrations($p?(array)get_post_meta($id,self::META,true):[]);if(!$p)$tab='original';
   echo '<p class="draft-story-back"><a class="draft-back" href="'.esc_url(!empty($_GET['focus_activity'])?self::activities_url():self::url()).'">'.(!empty($_GET['focus_activity'])?'← Toutes mes activités':'← Toutes mes histoires').'</a></p>';
-  if($p)echo '<h2 class="draft-current-story">'.esc_html($p->post_title?:'Sans titre').'</h2>';
+  echo '<div class="draft-story-topline">'.($p?'<h2 class="draft-current-story">'.esc_html($p->post_title?:'Sans titre').'</h2>':'<h2 class="draft-current-story">Nouvelle histoire</h2>').'<div class="draft-story-top-progress">'.self::format_icons($d).'</div></div>';
 
   if($p){
    $tabIcons=['original'=>'edit-page','audio'=>'headphones','book'=>'book-alt','illustrations'=>'format-image','activities'=>'art','info'=>'info-outline','history'=>'backup','progress'=>'chart-bar'];
@@ -1412,7 +1436,7 @@ final class Celestin_Drafts {
    foreach(['text'=>'1- Adaptation du texte','files'=>'2- Fichiers audio','artwork'=>'3- Pochette audio','publish'=>'4- Mise en ligne'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
    echo '</div>';
   }
-  echo '<div class="draft-heading'.($tab==='activities'?' draft-activities-icons-only':'').'"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<textarea id="cel-draft-title" name="title" rows="1" placeholder="Donne un titre à ton histoire…">'.esc_textarea($p?$p->post_title:'').'</textarea>'.self::format_icons($d).'</div>';
+  echo '<div class="draft-heading'.($tab==='activities'?' draft-activities-icons-only':'').'"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<textarea id="cel-draft-title" name="title" rows="1" placeholder="Donne un titre à ton histoire…">'.esc_textarea($p?$p->post_title:'').'</textarea></div>';
   if(in_array($tab,['original','audio'],true)){
    echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></div><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div></div>';
   }
@@ -2717,12 +2741,12 @@ final class Celestin_Drafts {
    const audioHeader=workflow.closest('#cel-audio-progress-fields');
    if(audioHeader){
     const {done,total,pct}=workflowProgress(countableWorkflowRows(rows.filter(row=>row.dataset.key.startsWith('audio/'))));
-    const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="audio"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Audio : '+done.length+' / '+total+' étapes validées · '+pct+' %';icon.setAttribute('aria-label',icon.title);}
+    const icon=root.querySelector('.draft-story-top-progress .draft-format-icon[data-format="audio"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Audio : '+done.length+' / '+total+' étapes validées · '+pct+' %';icon.setAttribute('aria-label',icon.title);}
     refreshActivityProgressIcon();
 
    }
    const writingHeader=workflow.closest('#draft-writing-inline');
-   if(writingHeader){const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length));writingHeader.querySelector('.draft-writing-next-actions').hidden=pct!==100;const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="original"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Texte original : '+(pct===100?'Prêt pour adaptation · ':'')+pct+' %';icon.setAttribute('aria-label',icon.title);}}
+   if(writingHeader){const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length));writingHeader.querySelector('.draft-writing-next-actions').hidden=pct!==100;const icon=root.querySelector('.draft-story-top-progress .draft-format-icon[data-format="original"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Texte original : '+(pct===100?'Prêt pour adaptation · ':'')+pct+' %';icon.setAttribute('aria-label',icon.title);}}
    const pending=workflowProgress(countableWorkflowRows(rows)).pending,phase=workflow.querySelector('.draft-phase-label');if(phase){const group=pending?.key.split('/')[0];phase.textContent=!pending?'Validé':group==='writing'?'En écriture / relecture':group==='audio'?(pending.key.startsWith('audio/cover/')?'En dessin · pochette':'En production audio'):group==='book'?'En préparation du livre':group==='book_finish'?'En finalisation du livre':'En dessin / illustrations';phase.dataset.done=String(!pending);}
    updateStats(audioHeader?rows.filter(row=>row.dataset.key.startsWith('audio/')):rows,workflow.querySelector('.draft-workflow-percent'),workflow.querySelector('.draft-workflow-meter span'),workflow.querySelector('.draft-workflow-count'),workflow.querySelector('.draft-workflow-next-label'));
    workflow.querySelectorAll('.draft-workflow-group').forEach(g=>updateStats([...g.querySelectorAll('.draft-workflow-row')],null,g.querySelector('.draft-group-meter span'),g.querySelector('.draft-group-count')));
@@ -3020,6 +3044,48 @@ final class Celestin_Drafts {
   applyDraftSpell();
  });
  applyDraftSpell();
+ const zoomControl=root.querySelector('.draft-editor-zoom');
+ let zoomMode='fit',zoomPercent=100;
+ try{const saved=localStorage.getItem('celestin-editor-zoom');if(saved==='fit')zoomMode='fit';else if(saved&&Number(saved)>=25&&Number(saved)<=150){zoomMode='manual';zoomPercent=Number(saved);}}catch(e){}
+ function renderZoomControls(){
+  if(!zoomControl)return;
+  zoomControl.querySelector('.draft-zoom-range').value=zoomPercent;
+  zoomControl.querySelector('.draft-zoom-reset').textContent=zoomPercent+' %';
+  zoomControl.querySelector('.draft-zoom-fit').setAttribute('aria-pressed',String(zoomMode==='fit'));
+  zoomControl.querySelector('.draft-zoom-out').disabled=zoomPercent<=25;
+  zoomControl.querySelector('.draft-zoom-in').disabled=zoomPercent>=150;
+ }
+ function zoomFrame(frame){
+  const area=frame.closest('.mce-edit-area')||frame.parentElement;
+  const available=area.clientWidth;if(!available)return;
+  if(zoomMode==='fit')zoomPercent=Math.min(100,Math.max(25,Math.floor(available/818*20)*5));
+  const scale=zoomPercent/100;
+  const width=Math.max(818,Math.floor(available/scale));
+  area.classList.add('draft-zoom-viewport');
+  frame.style.setProperty('zoom',String(scale));
+  frame.style.setProperty('width',width+'px','important');
+  frame.style.setProperty('max-width','none','important');
+  renderZoomControls();
+ }
+ function actualFrameScale(frame){return frame.offsetWidth?frame.getBoundingClientRect().width/frame.offsetWidth:1;}
+ function setDraftZoom(value){
+  const marker=root.querySelector('.cel-wordcount'),editor=marker&&window.tinymce&&tinymce.get(marker.dataset.editor),frame=editor&&!editor.isHidden()&&(editor.iframeElement||editor.getContainer()?.querySelector('iframe'));
+  const anchor=145;let logical=null;
+  if(frame){const rect=frame.getBoundingClientRect();if(rect.top<anchor&&rect.bottom>anchor)logical=(anchor-rect.top)/actualFrameScale(frame);}
+  zoomMode=value==='fit'?'fit':'manual';if(zoomMode==='manual')zoomPercent=Math.max(25,Math.min(150,Math.round(Number(value)/5)*5));
+  try{localStorage.setItem('celestin-editor-zoom',zoomMode==='fit'?'fit':String(zoomPercent));}catch(e){}
+  resizeDraftEditors();renderZoomControls();
+  if(frame&&logical!==null)window.scrollBy(0,frame.getBoundingClientRect().top+logical*actualFrameScale(frame)-anchor);
+ }
+ if(zoomControl){
+  zoomControl.querySelector('.draft-zoom-range').addEventListener('input',e=>setDraftZoom(e.target.value));
+  zoomControl.querySelector('.draft-zoom-out').addEventListener('click',()=>setDraftZoom(zoomPercent-5));
+  zoomControl.querySelector('.draft-zoom-in').addEventListener('click',()=>setDraftZoom(zoomPercent+5));
+  zoomControl.querySelector('.draft-zoom-reset').addEventListener('click',()=>setDraftZoom(100));
+  zoomControl.querySelector('.draft-zoom-fit').addEventListener('click',()=>setDraftZoom('fit'));
+  renderZoomControls();
+ }
+ window.addEventListener('resize',()=>scheduleDraftResize());
  const resizeBoundEditors=new WeakSet();
  const pageTools=root.querySelector('.draft-page-tools');
  let pageLayout=null;
@@ -3063,14 +3129,14 @@ final class Celestin_Drafts {
   if(pageTools){pageTools.querySelector('.draft-page-count').textContent=pages+' page'+(pages>1?'s':'');pageTools.querySelector('.draft-page-number').max=pages;}
   return Math.max(pageEnd,body.getBoundingClientRect().height);
  }
- function goPage(n){if(!pageLayout)return;const {frame,step,pages}=pageLayout;n=Math.max(1,Math.min(pages,Number(n)||1));pageTools.querySelector('.draft-page-number').value=n;window.scrollTo({top:window.scrollY+frame.getBoundingClientRect().top+(pageLayout.starts?.[n-1]??(n-1)*step)-130,behavior:'smooth'});}
+ function goPage(n){if(!pageLayout)return;const {frame,step,pages}=pageLayout;n=Math.max(1,Math.min(pages,Number(n)||1));pageTools.querySelector('.draft-page-number').value=n;window.scrollTo({top:window.scrollY+frame.getBoundingClientRect().top+(pageLayout.starts?.[n-1]??(n-1)*step)*actualFrameScale(frame)-130,behavior:'smooth'});}
  if(pageTools){
   const number=pageTools.querySelector('.draft-page-number');
   pageTools.querySelector('.draft-page-go').addEventListener('click',()=>goPage(number.value));
   pageTools.querySelector('.draft-page-prev').addEventListener('click',()=>goPage(Number(number.value)-1));
   pageTools.querySelector('.draft-page-next').addEventListener('click',()=>goPage(Number(number.value)+1));
   number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goPage(number.value);}});
-  window.addEventListener('scroll',()=>{if(!pageLayout||document.activeElement===number)return;const {frame,step,pages}=pageLayout;number.value=Math.max(1,Math.min(pages,(pageLayout.starts||[]).filter(start=>start<=130-frame.getBoundingClientRect().top).length||1));},{passive:true});
+  window.addEventListener('scroll',()=>{if(!pageLayout||document.activeElement===number)return;const {frame,step,pages}=pageLayout;number.value=Math.max(1,Math.min(pages,(pageLayout.starts||[]).filter(start=>start*actualFrameScale(frame)<=130-frame.getBoundingClientRect().top).length||1));},{passive:true});
   const findButton=pageTools.querySelector('.draft-find');
   const search=document.createElement('input');search.type='search';search.placeholder='Mot ou expression…';search.setAttribute('aria-label','Rechercher dans le texte');search.hidden=true;search.style.cssText='width:180px;max-width:100%';
   const feedback=document.createElement('span');feedback.style.fontSize='12px';pageTools.append(search,feedback);
@@ -3086,7 +3152,7 @@ final class Celestin_Drafts {
     if(!matches.length){feedback.textContent='Aucun résultat';matchIndex=-1;return;}
     matchIndex=(matchIndex+1)%matches.length;const hit=matches[matchIndex];const range=doc.createRange();range.setStart(hit.node,hit.pos);range.setEnd(hit.node,hit.pos+q.length);
     editor.focus();editor.selection.setRng(range);const frame=editor.iframeElement||editor.getContainer().querySelector('iframe');
-    if(frame){const top=frame.getBoundingClientRect().top+range.getBoundingClientRect().top;window.scrollTo({top:window.scrollY+top-200,behavior:'smooth'});}
+    if(frame){const top=frame.getBoundingClientRect().top+range.getBoundingClientRect().top*actualFrameScale(frame);window.scrollTo({top:window.scrollY+top-200,behavior:'smooth'});}
     feedback.textContent=(matchIndex+1)+' / '+matches.length;
    }else{
     const area=marker&&document.getElementById(marker.dataset.editor);if(!area)return;
@@ -3115,6 +3181,7 @@ final class Celestin_Drafts {
    const frame=editor.iframeElement||editor.getContainer()?.querySelector('iframe');
    const body=editor.getBody(), doc=editor.getDoc();
    if(!frame||!body||!doc)return;
+   zoomFrame(frame);
    // Ne pas se baser sur documentElement.scrollHeight : il peut suivre
    // la hauteur de l'iframe et l'agrandir indéfiniment.
    body.style.height='auto';
@@ -3135,7 +3202,7 @@ final class Celestin_Drafts {
   const controls=root.querySelector('.cel-draft-font-control'),workspace=controls?.closest('.draft-writing-workspace');
   if(!workspace)return;
   const font=workspace.querySelector('#cel-draft-font'),label=workspace.querySelector('label[for="cel-draft-font"]'),spell=workspace.querySelector('.draft-spell-control'),exports=workspace.querySelector('.draft-export-actions'),page=workspace.querySelector('.draft-page-tools');
-  const toolbar=workspace.querySelector('.mce-toolbar-grp');
+  const toolbar=workspace.querySelector('.mce-toolbar-grp'),zoom=workspace.querySelector('.draft-editor-zoom');
   if(exports&&page&&exports.parentElement!==page)page.append(exports);
   if(toolbar&&font&&spell&&!toolbar.contains(font)&&!workspace.querySelector('.wp-editor-wrap')?.classList.contains('html-active')){
    let dock=toolbar.querySelector('.draft-inline-editor-options');
@@ -3144,10 +3211,10 @@ final class Celestin_Drafts {
    if(dock.parentElement!==lastRow)lastRow.append(dock);
    font.setAttribute('aria-label','Police de rédaction');font.title='Police de rédaction';
    if(label)label.classList.add('screen-reader-text');
-   if(label)dock.append(label);dock.append(font,spell);controls.hidden=true;
+   if(label)dock.append(label);dock.append(font,spell);if(zoom)dock.append(zoom);controls.hidden=true;
   }
   if(font&&spell&&workspace.querySelector('.wp-editor-wrap')?.classList.contains('html-active')){
-   if(font.parentElement!==controls){if(label)controls.append(label);controls.append(font,spell);}controls.hidden=false;
+   if(font.parentElement!==controls){if(label)controls.append(label);controls.append(font,spell);}if(zoom&&zoom.parentElement!==controls)controls.append(zoom);controls.hidden=false;
   }
  }
  function bindDraftEditors(){
@@ -3261,7 +3328,7 @@ final class Celestin_Drafts {
   return {pct:total?(done===total?100:Math.min(99,Math.round(100*done/total))):0,created:(coverPlanned&&coverReady?1:0)+chains.filter(chain=>chain.length&&chain.every(state=>state==='validated')).length,count:chains.length+(coverPlanned?1:0)};
  }
  function refreshActivityProgressIcon(){
-  const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="activities"]'),progress=root.querySelector('#cel-activity-progress-fields');
+  const icon=root.querySelector('.draft-story-top-progress .draft-format-icon[data-format="activities"]'),progress=root.querySelector('#cel-activity-progress-fields');
   if(!icon||!progress)return;
   const chains=[...progress.querySelectorAll('.draft-activity-drawing')].map(group=>[...group.querySelectorAll('.draft-workflow-state,.draft-associated-step')].map(field=>field.dataset.state||field.value));
   const {pct,created,count}=activityProgressFromChains(chains,progress.dataset.coverReady==='1',progress.dataset.coverPlanned==='1');
@@ -3443,7 +3510,7 @@ final class Celestin_Drafts {
      saved=data.key;lastError=0;
      const latest=snapshot();
      if(latest.key===saved){
-      const icons=root.querySelector('.draft-heading .draft-format-icons');
+      const icons=root.querySelector('.draft-story-top-progress .draft-format-icons');
       if(icons&&result.data.icons){const template=document.createElement('template');template.innerHTML=result.data.icons.trim();if(template.content.firstElementChild)icons.replaceWith(template.content.firstElementChild);}
       if(Array.isArray(result.data.publication_changes))renderPublicationChanges(result.data.publication_changes);
       show('saved','✓ Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));

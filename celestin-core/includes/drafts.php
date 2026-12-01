@@ -830,12 +830,7 @@ final class Celestin_Drafts {
   if($p){echo '<nav class="nav-tab-wrapper">';foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'">'.esc_html($label).'</a>';echo '</nav>';}
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div></div>';
-  if(false){
-   echo '<div class="draft-progress-field"><label for="cel-draft-progress">Statut d’avancement</label><select id="cel-draft-progress" class="draft-progress-select" data-status="'.esc_attr(self::status($d)).'" name="progress_status" onchange="this.dataset.status=this.value">';
-   foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
-   echo '</select></div>';
-  }
-  $nextStats=self::workflow_stats($d,self::workflow_scope($d,'all'));
+  $nextStats=self::workflow_stats($d,(self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book')||!empty($d['illustrations']))?self::workflow_scope($d,'all'):self::workflow_scope($d,'original'));
   $nextLabel=$nextStats['next']?:((self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book'))?'Toutes les étapes sont validées':'Choisir une adaptation, si souhaité');
   $nextGroup=$nextStats['phase']??'';
   echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div></div>';

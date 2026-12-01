@@ -951,6 +951,8 @@ final class Celestin_Drafts {
 .cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=false]:has(>select[data-status]:not([data-status=validated])),.cel-drafts .draft-cover-subtask[data-future=false]:has(>select[data-status]:not([data-status=validated])){border-left-width:1px!important}
 .cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true],.cel-drafts .draft-cover-subtask[data-future=true]{border:1px solid #dedede!important;border-left-color:#dedede!important;border-left-width:1px!important}
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-row[data-future=true],.cel-drafts .draft-cover-task .draft-cover-subtask[data-future=true]{border:1px solid #dedede!important;box-shadow:none!important;outline:none}
+.cel-drafts .draft-audio-library-fields{border:0;padding:0;margin:16px 0 0;min-width:0}.cel-drafts .draft-audio-library-fields:disabled{opacity:.55}
+.cel-drafts .draft-audio-library h3{margin:0 0 9px;color:#75421f;font-size:14px}.cel-drafts .draft-audio-library #cel-audio-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.cel-drafts .draft-audio-role-group{border:1px solid #e6ddd3;border-radius:9px;padding:9px;background:#faf7f1;min-width:0}.cel-drafts .draft-audio-role-group[hidden],.cel-drafts .draft-audio-role-empty[hidden]{display:none!important}.cel-drafts .draft-audio-role-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#75421f;font-size:13px;margin:0 0 7px}.cel-drafts .draft-audio-role-head .button,.cel-drafts .draft-audio-library #cel-add-audio{font-size:12px;min-height:28px;line-height:24px;padding:0 8px}.cel-drafts .draft-audio-library #cel-add-audio{margin-top:8px}.cel-drafts .draft-audio-role-rows{display:grid;gap:6px;min-width:0}.cel-drafts .draft-audio-role-empty{font-size:12px;color:#82766b;margin:4px 0}.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact{background:#fff;border:1px solid #e8dfd3;border-radius:7px;padding:8px!important}.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-summary{gap:6px;grid-template-columns:24px minmax(0,1fr) 28px 28px}.cel-drafts .draft-audio-library .draft-audio-summary .button{width:28px;height:28px;min-height:28px;padding:0}.cel-drafts .draft-audio-library .draft-audio-summary audio{width:100%;height:34px}.cel-drafts .draft-audio-library .draft-audio-title strong{font-size:13px}.cel-drafts .draft-audio-library .draft-audio-meta{gap:6px;margin:6px 0}.cel-drafts .draft-audio-library .draft-audio-meta label{font-size:12px}.cel-drafts .draft-audio-library .draft-audio-meta select,.cel-drafts .draft-audio-library .draft-audio-checks select{min-height:28px;height:28px;font-size:12px;padding:0 20px 0 6px}.cel-drafts .draft-audio-library .draft-audio-annotations{min-width:0}.cel-drafts .draft-audio-library .draft-annotation{display:flex;flex-wrap:wrap;gap:4px}.cel-drafts .draft-audio-library .draft-annotation textarea{flex:1 1 100%;min-width:0}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1006,8 +1008,12 @@ final class Celestin_Drafts {
    echo '</div>';
   }
   echo '<div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div>';
-  if(in_array($tab,['original','audio'],true)){
+  if($tab==='original'){
    echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></div><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div>';
+  }
+  if($tab==='audio'){
+   echo '<fieldset id="draft-section-files" class="draft-audio-library-fields" role="tabpanel" aria-label="Fichiers audio et notes" '.disabled(!$enabled,true,false).'>';
+   self::audio_panel($d);echo '</fieldset>';
   }
   echo '</div>';
   $nextStats=self::workflow_stats($d,(self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book')||!empty($d['illustrations']))?self::workflow_scope($d,'all'):self::workflow_scope($d,'original'));
@@ -1037,7 +1043,7 @@ final class Celestin_Drafts {
    echo '</fieldset></div></div>';
   }else echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div></div>';
   if($tab==='info')self::classification_panel($d);
-  if(in_array($tab,['original','audio'],true)){
+  if($tab==='original'){
    echo '<dialog class="draft-identity-dialog draft-identity-panel" aria-labelledby="draft-identity-title"><div class="draft-identity-dialog-head"><h2 id="draft-identity-title">Identité et classement</h2><button type="button" class="button draft-identity-close" aria-label="Fermer">×</button></div>';
    self::classification_panel($d,true);
    echo '<div class="draft-format-choice"><h3>Formats envisagés</h3>'.($tab==='original'?'<input type="hidden" name="draft_destinations_present" value="1">':'').'';
@@ -1045,7 +1051,7 @@ final class Celestin_Drafts {
    echo '</div><div class="draft-dialog-actions"><small>Les modifications seront conservées lors de l’enregistrement de la fiche.</small><button type="button" class="button button-primary draft-identity-close">Appliquer</button></div></dialog>';
   }
   if($tab==='audio'){
-   echo '<fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'><section id="draft-section-files" class="draft-subpanel" role="tabpanel" hidden>';self::audio_panel($d);echo '</section><section id="draft-section-artwork" class="draft-subpanel" role="tabpanel" hidden>';self::illustration_library($d,'audio');echo '</section>';
+   echo '<fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'><section id="draft-section-artwork" class="draft-subpanel" role="tabpanel" hidden>';self::illustration_library($d,'audio');echo '</section>';
   }
   if($tab==='book'){
    $enabled=self::adaptation_enabled($d,$tab);
@@ -1119,9 +1125,14 @@ final class Celestin_Drafts {
  }
  static function audio_panel($d){
   $files=(array)($d['audio_files']??[]);
-  echo '<details class="draft-classification draft-audio-panel"><summary><span class="dashicons dashicons-format-audio" aria-hidden="true"></span><strong>Fichiers audio et notes</strong><span class="draft-classification-count">'.count($files).' fichier(s)</span><span class="dashicons dashicons-arrow-down-alt2 draft-classification-arrow" aria-hidden="true"></span></summary><div class="draft-audio-inner"><div id="cel-audio-rows">';
-  foreach($files as $i=>$a)self::audio_row($i,$a);
-  echo '</div><button type="button" class="button" id="cel-add-audio">+ Fichier audio</button><template id="cel-audio-template">';self::audio_row('audio-placeholder',['id'=>0,'note'=>'']);echo '</template></div></details>';
+  echo '<div class="draft-audio-library"><h3>Fichiers audio et notes</h3><div id="cel-audio-rows">';
+  foreach(['full'=>'Narration','summary'=>'Résumé audio','other'=>'Autres fichiers'] as $role=>$label){
+   $group=array_filter($files,static function($file)use($role){return self::audio_role($file)===$role;});
+   echo '<section class="draft-audio-role-group" data-audio-role="'.esc_attr($role).'"'.($role==='other'&&!$group?' hidden':'').'><div class="draft-audio-role-head"><strong>'.esc_html($label).'</strong><button type="button" class="button draft-audio-add-role" data-role="'.esc_attr($role).'">+ Ajouter</button></div><div class="draft-audio-role-rows">';
+   foreach($group as $i=>$a)self::audio_row($i,$a);
+   echo '</div><p class="draft-audio-role-empty"'.($group?' hidden':'').'>Aucun fichier audio pour le moment.</p></section>';
+  }
+  echo '</div><button type="button" class="button" id="cel-add-audio">+ Ajouter un autre fichier audio</button><template id="cel-audio-template">';self::audio_row('audio-placeholder',['id'=>0,'note'=>'']);echo '</template></div>';
  }
  static function audio_annotations($i,$a){
   $n='audio_files['.$i.'][annotations]';
@@ -1311,7 +1322,7 @@ final class Celestin_Drafts {
  const adaptationToggle=root.querySelector('#cel-adaptation-enabled'),adaptationFields=root.querySelector('#cel-adaptation-fields'),adaptationStatus=root.querySelector('#cel-adaptation-status');
  if(adaptationToggle&&adaptationFields){
   const refreshAdaptation=()=>{
-   const enabled=adaptationToggle.checked;adaptationFields.disabled=!enabled;const audioProgress=root.querySelector('#cel-audio-progress-fields');if(audioProgress)audioProgress.disabled=!enabled;
+   const enabled=adaptationToggle.checked;adaptationFields.disabled=!enabled;const audioProgress=root.querySelector('#cel-audio-progress-fields');if(audioProgress)audioProgress.disabled=!enabled;const audioLibrary=root.querySelector('.draft-audio-library-fields');if(audioLibrary)audioLibrary.disabled=!enabled;
    const editor=window.tinymce&&tinymce.get(root.querySelector('.cel-wordcount')?.dataset.editor);
    if(editor&&editor.getBody()){if(editor.setMode)editor.setMode(enabled?'design':'readonly');else if(editor.mode?.set)editor.mode.set(enabled?'design':'readonly');}
    root.querySelector('.draft-adaptation-hint').textContent=enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées';
@@ -1341,6 +1352,7 @@ final class Celestin_Drafts {
    subTabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.section===section)));
    root.querySelectorAll('.draft-subpanel').forEach(p=>p.hidden=p.id!=='draft-section-'+section);
    const panel=root.querySelector('#draft-section-'+section);
+   const library=root.querySelector('.draft-audio-library-fields');if(library)library.classList.toggle('is-files-section',section==='files');
    if(section==='progress'||section==='files'||section==='classification')panel?.querySelectorAll('details').forEach(d=>d.open=true);
    if(section==='text')requestAnimationFrame(()=>scheduleDraftResize());
   }
@@ -1907,9 +1919,27 @@ final class Celestin_Drafts {
   fragment.querySelectorAll('[name]').forEach(el=>el.name=el.name.replace('[audio-placeholder]','['+key+']'));
   fragment.querySelectorAll('[data-prefix]').forEach(el=>el.dataset.prefix=el.dataset.prefix.replace('[audio-placeholder]','['+key+']'));
   const row=fragment.querySelector('.draft-audio-compact');row.querySelector('select[name$="[role]"]').value=role;row.querySelector('.draft-audio-note').value=note;row.querySelector('.draft-audio-label').textContent=note||'Fichier audio';
-  audio.append(fragment);row.querySelector('.draft-audio-gear').click();return row;
+  const group=audio.querySelector('[data-audio-role="'+role+'"] .draft-audio-role-rows');(group||audio).append(fragment);refreshAudioRoleGroups();refreshAudioChecks(row);row.querySelector('.draft-audio-gear').click();return row;
  }
- document.getElementById('cel-add-audio')?.addEventListener('click',()=>appendAudioVersion());
+ function refreshAudioRoleGroups(){
+  if(!audio)return;
+  audio.querySelectorAll('.draft-audio-role-group').forEach(group=>{
+   const empty=!group.querySelector('.draft-audio-compact');group.hidden=group.dataset.audioRole==='other'&&empty;
+   group.querySelector('.draft-audio-role-empty').hidden=!empty;
+  });
+ }
+ if(audio){
+  audio.querySelectorAll('.draft-audio-add-role').forEach(button=>button.addEventListener('click',()=>{
+   const row=appendAudioVersion(button.dataset.role);row.querySelector('.cel-media')?.click();
+  }));
+  audio.addEventListener('change',e=>{
+   if(!e.target.matches('select[name$="[role]"]'))return;
+   const row=e.target.closest('.draft-audio-compact'),group=audio.querySelector('[data-audio-role="'+e.target.value+'"] .draft-audio-role-rows');
+   if(row&&group&&row.parentNode!==group)group.append(row);refreshAudioRoleGroups();
+  });
+  new MutationObserver(refreshAudioRoleGroups).observe(audio,{childList:true,subtree:true});refreshAudioRoleGroups();
+ }
+ document.getElementById('cel-add-audio')?.addEventListener('click',()=>{const row=appendAudioVersion();row.querySelector('.cel-media')?.click();});
  root.addEventListener('click',e=>{
   const button=e.target.closest('.draft-audio-new-version');if(!button)return;
   const source=button.closest('.draft-audio-compact'),role=source.querySelector('select[name$="[role]"]').value;
@@ -1924,7 +1954,7 @@ final class Celestin_Drafts {
  if(b.classList.contains('cel-remove')){row.remove();return}
  if(b.classList.contains('cel-up')&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
  if(b.classList.contains('cel-down')&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
- if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(row.matches('.draft-activity-compact'))updateActivitySummary(row);if(kind==='image'&&slot.querySelector('input[name$="[reference]"]')){const link=slot.parentElement.querySelector('.draft-reference-download');if(link){link.href=a.url;link.hidden=false;}}if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}b.classList.remove('cel-media');b.classList.add('draft-audio-new-version');b.textContent='+ Ajouter une nouvelle version audio';}});f.open();}
+ if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(row.matches('.draft-activity-compact'))updateActivitySummary(row);if(kind==='image'&&slot.querySelector('input[name$="[reference]"]')){const link=slot.parentElement.querySelector('.draft-reference-download');if(link){link.href=a.url;link.hidden=false;}}if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}b.classList.remove('cel-media');b.classList.add('draft-audio-new-version');b.textContent='+ Ajouter une nouvelle version audio';slot.querySelector('.media-id').dispatchEvent(new Event('change',{bubbles:true}));}});f.open();}
  });
  root.addEventListener('input',e=>{let row=e.target.closest('.page-row');if(!row)return;if(e.target.matches('.page-text'))row.querySelector('.page-preview').textContent=e.target.value;if(e.target.matches('.page-layout'))row.querySelector('.spread').classList.toggle('single',e.target.value==='single');});
  const autoForm=root.querySelector('.draft-panel>form'),autoIndicator=root.querySelector('.draft-autosave-indicator');

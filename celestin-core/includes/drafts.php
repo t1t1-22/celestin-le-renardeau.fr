@@ -229,9 +229,10 @@ final class Celestin_Drafts {
     $editableAudio=$compact&&$group==='audio';
     if($group==='audio'&&$step==='cover'){
      $coverDone=0;foreach(self::cover_steps() as $sub=>$name)if(self::cover_step_state($d,$sub)==='validated')$coverDone++;
-     echo '<details class="draft-cover-task"'.($compact?' open':'').'><summary class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="audio/cover"><span>'.esc_html($label).'</span><small class="draft-cover-task-count">'.esc_html($coverDone.' / '.count(self::cover_steps())).'</small><select class="draft-editorial-status draft-workflow-state" data-status="'.esc_attr($state).'" disabled aria-label="Statut automatique de la pochette">';
+     $coverStatic=$section==='drawing';
+     echo ($coverStatic?'<div class="draft-cover-task draft-cover-task-static"><div class="draft-workflow-row draft-cover-task-heading"':'<details class="draft-cover-task"'.($compact?' open':'').'><summary class="draft-workflow-row"').' data-label="'.esc_attr($label).'" data-key="audio/cover"><span>'.esc_html($label).'</span><small class="draft-cover-task-count">'.esc_html($coverDone.' / '.count(self::cover_steps())).'</small><select class="draft-editorial-status draft-workflow-state" data-status="'.esc_attr($state).'" disabled aria-label="Statut automatique de la pochette">';
      foreach(self::editorial_statuses() as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
-     echo '</select></summary><div class="draft-cover-task-children">';
+     echo '</select>'.($coverStatic?'</div>':'</summary>').'<div class="draft-cover-task-children">';
      foreach(self::cover_steps() as $sub=>$name){
       $subState=self::cover_step_state($d,$sub);$manual=isset($d['audio_cover_steps'][$sub]);
       echo '<label class="draft-cover-subtask" data-step="'.esc_attr($sub).'" data-manual="'.($manual?'1':'0').'"><span>'.esc_html($name).'</span><select class="draft-editorial-status draft-cover-substate" data-status="'.esc_attr($subState).'"'.($editableAudio?' name="audio_cover_steps['.esc_attr($sub).']"':' disabled').' aria-label="'.esc_attr($name).'">';
@@ -240,7 +241,7 @@ final class Celestin_Drafts {
       if($editableAudio)echo '<input type="hidden" name="audio_cover_changed['.esc_attr($sub).']" value="'.($manual?'1':'0').'">';
       echo '</label>';
      }
-     echo '</div></details>';continue;
+     echo '</div>'.($coverStatic?'</div>':'</details>');continue;
     }
     $fieldName=$editableAudio&&$step==='adapt'?'adaptation_text_status':'workflow['.$group.']['.$step.']';
     $manual=$editableAudio&&$step!=='adapt'&&isset($d['audio_workflow_manual'][$step]);
@@ -955,7 +956,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-cover-task .draft-cover-task-children>label.draft-cover-subtask{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;width:100%!important;min-width:0;box-sizing:border-box;margin:0!important;padding:4px 8px!important;font-size:12px;line-height:1.45}
 .cel-drafts .draft-cover-task .draft-cover-subtask>span:first-child{display:block;flex:1 1 0%!important;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
 .cel-drafts .draft-cover-task .draft-cover-subtask>select.draft-editorial-status{display:block!important;flex:0 0 110px!important;width:110px!important;min-width:110px!important;max-width:110px!important;box-sizing:border-box;min-height:28px!important;height:28px!important;line-height:26px!important;padding:0 20px 0 8px!important;margin:0 0 0 auto!important;border-radius:6px!important;font-size:12px!important;font-weight:600}
-.cel-drafts .draft-cover-task:not([open])>.draft-cover-task-children{display:none!important}
+.cel-drafts details.draft-cover-task:not([open])>.draft-cover-task-children{display:none!important}
 .cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=false]:has(>select[data-status]:not([data-status=validated])),.cel-drafts .draft-cover-subtask[data-future=false]:has(>select[data-status]:not([data-status=validated])){border-left-width:1px!important}
 .cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true],.cel-drafts .draft-cover-subtask[data-future=true]{border:1px solid #dedede!important;border-left-color:#dedede!important;border-left-width:1px!important}
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-row[data-future=true],.cel-drafts .draft-cover-task .draft-cover-subtask[data-future=true]{border:1px solid #dedede!important;box-shadow:none!important;outline:none}
@@ -967,6 +968,12 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-progress .draft-workflow-group[data-audio-workflow-section]>summary>strong:before{content:"▸";font-size:12px;line-height:1;color:#75421f}
 .cel-drafts .draft-audio-progress .draft-workflow-group[data-audio-workflow-section][open]>summary>strong:before{content:"▾"}
 .cel-drafts .draft-audio-progress .draft-workflow-group[data-audio-workflow-section]:not([open])>:not(summary){display:none!important}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-cover-task-static .draft-cover-task-heading{display:flex!important;align-items:center;gap:8px;margin:2px 0!important;padding:3px 4px!important;border:0!important;background:transparent!important;box-shadow:none!important;font-size:12px;font-weight:600;cursor:default}
+.cel-drafts .draft-audio-progress .draft-cover-task-static .draft-cover-task-heading>span:first-child{color:#75421f!important}
+.cel-drafts .draft-audio-progress .draft-cover-task-static .draft-cover-task-heading>span:first-child:before{display:none!important;content:none!important}
+.cel-drafts .draft-cover-task-static .draft-cover-task-heading>select{display:none!important}
+.cel-drafts .draft-cover-task-static .draft-cover-task-count{color:#786354;white-space:nowrap;font-size:11px}
+.cel-drafts .draft-cover-task-static .draft-cover-task-children{padding:2px 0 0}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1501,7 +1508,7 @@ final class Celestin_Drafts {
    if(coverTask){
     const children=[...coverTask.querySelectorAll('.draft-cover-substate')],states=children.map(el=>el.value),done=states.filter(v=>v==='validated').length;
     const value=done===states.length?'validated':(['correction','review','working','paused'].find(v=>states.includes(v))||(done?'working':'todo'));
-    const parent=coverTask.querySelector('summary select');parent.value=value;parent.dataset.status=value;decorateStatus(parent);
+    const parent=coverTask.querySelector('.draft-workflow-row select');parent.value=value;parent.dataset.status=value;decorateStatus(parent);
     coverTask.querySelector('.draft-cover-task-count').textContent=done+' / '+states.length;
    }
    const rows=[...workflow.querySelectorAll('.draft-workflow-row')];

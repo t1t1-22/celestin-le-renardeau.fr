@@ -27,6 +27,12 @@ compose config --quiet
 # Recrée uniquement le conteneur WordPress afin de supprimer le bind-mount
 # du MU-plugin obsolète. Ne supprime PAS les volumes persistants.
 compose up -d --no-deps --force-recreate wordpress
+# Recover the plugin before checking WordPress health: broken PHP otherwise prevents recovery.
+compose exec -T wordpress mkdir -p /var/www/html/wp-content/plugins/celestin-core
+tar -C celestin-core -cf - . | compose exec -T wordpress tar -C /var/www/html/wp-content/plugins/celestin-core -xf -
+compose exec -T wordpress sh -c 'chown -R www-data:www-data /var/www/html/wp-content/plugins/celestin-core'
+compose exec -T wordpress php -l /var/www/html/wp-content/plugins/celestin-core/includes/drafts.php
+compose restart wordpress
 if ! compose up -d --wait --wait-timeout 240; then
   compose ps >&2 || true
   compose logs --tail=60 web wordpress db >&2 || true
@@ -49,9 +55,7 @@ test ! -e "$legacy"
 compose exec -T wordpress php -r 'require "/var/www/html/wp-load.php"; if (function_exists("cel_initialize_site")) { fwrite(STDERR,"Ancien module toujours actif\n"); exit(1); } echo "Ancien module Célestin désactivé ; installation WP Pusher possible.\n";'
 # Déploiement de la seule extension Célestin Core depuis le dépôt versionné.
 # Aucun autre plugin, thème, donnée ou volume n'est modifié.
-compose exec -T wordpress mkdir -p /var/www/html/wp-content/plugins/celestin-core
-tar -C celestin-core -cf - . | compose exec -T wordpress tar -C /var/www/html/wp-content/plugins/celestin-core -xf -
-compose exec -T wordpress sh -c 'chown -R www-data:www-data /var/www/html/wp-content/plugins/celestin-core'
+
 compose exec -T wordpress php -r '
 require "/var/www/html/wp-load.php";
 require_once ABSPATH . "wp-admin/includes/plugin.php";

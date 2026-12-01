@@ -40,15 +40,21 @@ final class Celestin_Drafts {
  static function workflow_groups($d){
   $groups=['writing'=>['Rédaction de l’histoire',['write'=>'Écrire l’histoire','proof'=>'Vérifier et corriger le texte','reader'=>'Faire lire à un proche et intégrer ses retours']]];
   if(self::adaptation_enabled($d,'audio'))$groups['audio']=['Production audio',['adapt'=>'Adapter le texte pour la narration','record'=>'Générer ou enregistrer la narration','listen'=>'Écouter, modifier et corriger','listener'=>'Faire écouter à un proche et intégrer ses retours','edit'=>'Monter l’intro, l’outro et les bruitages si nécessaire','summary'=>'Réaliser le résumé audio']];
-  if(self::adaptation_enabled($d,'book'))$groups['book']=['Adaptation livre',['adapt'=>'Adapter le texte','layout'=>'Préparer le chemin de fer','design'=>'Mettre en page','review'=>'Relire et valider le livre']];
+  if(self::adaptation_enabled($d,'book')){
+   $groups['book']=['Livre · Préparation des scènes',['adapt'=>'Reprendre le texte existant et l’adapter au livre','scenes'=>'Découper le texte en scènes à illustrer','references'=>'Imaginer et générer les références de chaque scène','layout'=>'Construire le chemin de fer : pages, doubles pages et placement du texte','inventory'=>'Établir la liste complète des illustrations à dessiner']];
+  }
   $groups['artwork']=['Illustrations et coloriages',['plan'=>'Prévoir les illustrations nécessaires']];
   foreach((array)($d['illustrations']??[]) as $key=>$item){
    $groups['ill-'.$key]=[$item['title']?:'Illustration sans titre',['ai'=>'Génération IA / référence','line'=>'Tracé noir','flat'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Finaliser l’illustration','coloring'=>'Exporter le tracé noir pour le coloriage']];
   }
+  if(self::adaptation_enabled($d,'book')){
+   $groups['book_finish']=['Livre · Finalisation et publication',['design'=>'Mettre en page l’intégralité du livre','back_summary'=>'Rédiger le résumé de quatrième de couverture','audio_summary'=>'Enregistrer et monter le résumé audio du livre','print_test'=>'Réaliser un test d’impression','review'=>'Faire relire le livre complet par plusieurs personnes','corrections'=>'Intégrer les retours et valider le bon à tirer','print_final'=>'Lancer l’impression définitive','website'=>'Mettre le livre en ligne sur le site']];
+  }
   return $groups;
  }
  static function workflow_state($d,$group,$step){
-  $value=$d['workflow'][$group][$step]??'todo';
+  $legacy=['design'=>'design','review'=>'review'];
+  $value=$d['workflow'][$group][$step]??(($group==='book_finish'&&isset($legacy[$step]))?($d['workflow']['book'][$legacy[$step]]??'todo'):'todo');
   return in_array($value,['todo','working','review','correction','validated'],true)?$value:'todo';
  }
  static function workflow_percent($d){
@@ -60,6 +66,8 @@ final class Celestin_Drafts {
   echo '<div class="draft-workflow"><input type="hidden" name="workflow_present" value="1"><div class="draft-workflow-top"><div><h2>Avancement global de l’histoire</h2><p>Le pourcentage compte uniquement les étapes validées. Une étape peut revenir en correction à tout moment.</p></div><strong class="draft-workflow-percent">'.esc_html($pct).'%</strong></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($pct).'%"></span></div><div class="draft-workflow-grid">';
   foreach(self::workflow_groups($d) as $group=>$info){
    echo '<section class="draft-workflow-group"><h3>'.esc_html($info[0]).'</h3>';
+   if($group==='book')echo '<p>La rédaction et les relectures initiales sont communes aux formats audio et livre. Les scènes et le chemin de fer peuvent évoluer ensemble.</p>';
+   if($group==='artwork'&&self::adaptation_enabled($d,'book')){ $count=count((array)($d['illustrations']??[]));$finished=0;foreach((array)($d['illustrations']??[]) as $key=>$item)if(self::workflow_state($d,'ill-'.$key,'final')==='validated')$finished++;echo '<p><strong>'.esc_html($finished.' / '.$count).'</strong> illustrations finalisées dans la bibliothèque de l’histoire.</p>'; }
    foreach($info[1] as $step=>$label){
     $state=self::workflow_state($d,$group,$step);
     echo '<label class="draft-workflow-row"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'">';
@@ -71,7 +79,7 @@ final class Celestin_Drafts {
   echo '</div></div>';
  }
  static function progress_steps($format){
-  $steps=['original'=>['idea'=>'Idée et scénario définis','text'=>'Texte rédigé','review'=>'Relecture et corrections terminées','final'=>'Texte final validé'],'audio'=>['text'=>'Adaptation du texte terminée','voice'=>'Narration enregistrée','sound'=>'Musique et bruitages intégrés','review'=>'Écoute et corrections terminées','summary'=>'Résumé audio terminé','final'=>'Audio final validé'],'book'=>['text'=>'Adaptation du texte terminée','layout'=>'Chemin de fer défini','illustrations'=>'Illustrations terminées','design'=>'Mise en page terminée','review'=>'Relecture et corrections terminées','final'=>'Livre final validé']];
+  $steps=['original'=>['idea'=>'Idée et scénario définis','text'=>'Texte rédigé','review'=>'Relecture et corrections terminées','final'=>'Texte final validé'],'audio'=>['text'=>'Adaptation du texte terminée','voice'=>'Narration enregistrée','sound'=>'Musique et bruitages intégrés','review'=>'Écoute et corrections terminées','summary'=>'Résumé audio terminé','final'=>'Audio final validé'],'book'=>['text'=>'Texte adapté et relu','scenes'=>'Découpage des scènes terminé','references'=>'Références visuelles des scènes prêtes','layout'=>'Chemin de fer défini','inventory'=>'Liste des illustrations complète','illustrations'=>'Illustrations terminées','design'=>'Mise en page terminée','back_summary'=>'Résumé arrière rédigé','audio_summary'=>'Résumé audio terminé','print_test'=>'Test d’impression effectué','review'=>'Relectures externes et corrections terminées','final'=>'Livre final validé','print_final'=>'Impression définitive réalisée','website'=>'Livre mis en ligne']];
   return $steps[$format]??[];
  }
  static function progress_percent($d,$format){

@@ -1025,6 +1025,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-download .dashicons,.cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-gear .dashicons{color:#75421f}
 @media(min-width:1200px){.cel-drafts .draft-audio-header.is-writing .draft-heading{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;align-items:start}}
 .cel-drafts .draft-audio-header .draft-audio-progress .draft-workflow-row>span:first-child{min-width:0;white-space:normal;overflow-wrap:break-word}
+.cel-drafts .draft-quick-play[hidden],.cel-drafts .draft-quick-player[hidden]{display:none!important}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1196,8 +1197,7 @@ final class Celestin_Drafts {
    if(!$fallback)$fallback=$src;if(self::audio_role($file)==='full'){ $url=$src;break; }
   }
   $url=$url?:$fallback;
-  if(!$url)return;
-  echo '<button type="button" class="draft-quick-play" aria-label="Écouter l’histoire" title="Écouter l’histoire" aria-pressed="false"><span class="dashicons dashicons-controls-play" aria-hidden="true"></span></button><audio class="draft-quick-player" preload="none" src="'.esc_url($url).'"></audio>';
+  echo '<button type="button" class="draft-quick-play" aria-label="Écouter l’histoire" title="Écouter l’histoire" aria-pressed="false"'.($url?'':' hidden').'><span class="dashicons dashicons-controls-play" aria-hidden="true"></span></button><audio class="draft-quick-player" preload="none"'.($url?' src="'.esc_url($url).'"':'').' hidden></audio>';
  }
  static function audio_panel($d){
   $files=(array)($d['audio_files']??[]);
@@ -1340,9 +1340,28 @@ final class Celestin_Drafts {
  const quickPlay=root.querySelector('.draft-quick-play'),quickPlayer=root.querySelector('.draft-quick-player');
  if(quickPlay&&quickPlayer){
   function reflectAudio(){const playing=!quickPlayer.paused&&!quickPlayer.ended;quickPlay.setAttribute('aria-pressed',String(playing));quickPlay.setAttribute('aria-label',playing?'Mettre en pause':'Écouter l’histoire');quickPlay.title=playing?'Mettre en pause':'Écouter l’histoire';quickPlay.querySelector('.dashicons').className='dashicons dashicons-controls-'+(playing?'pause':'play');}
-  quickPlay.addEventListener('click',()=>{if(quickPlayer.paused){root.querySelectorAll('audio').forEach(a=>{if(a!==quickPlayer)a.pause();});quickPlayer.play().catch(()=>alert('Impossible de lire ce fichier audio.'));}else quickPlayer.pause();});
+  quickPlay.addEventListener('click',()=>{if(!quickPlayer.getAttribute('src'))return;if(quickPlayer.paused){root.querySelectorAll('audio').forEach(a=>{if(a!==quickPlayer)a.pause();});quickPlayer.play().catch(()=>alert('Impossible de lire ce fichier audio.'));}else quickPlayer.pause();});
   ['play','pause','ended'].forEach(event=>quickPlayer.addEventListener(event,reflectAudio));
   root.addEventListener('play',e=>{if(e.target instanceof HTMLAudioElement&&e.target!==quickPlayer)quickPlayer.pause();},true);
+  const library=root.querySelector('#cel-audio-rows');
+  if(library){
+   const refreshQuickAudio=()=>{
+    const choices=[...library.querySelectorAll('.draft-audio-compact')].reverse().map(row=>({
+     role:row.querySelector('select[name$="[role]"]')?.value,
+     note:(row.querySelector('.draft-audio-note')?.value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(),
+     status:row.querySelector('select[name$="[status]"]')?.value,
+     url:Number(row.querySelector('.media-id')?.value)>0?row.querySelector('.draft-file-player')?.getAttribute('src'):''
+    })).filter(f=>f.url&&f.role!=='summary'&&!/resume|extrait/.test(f.note));
+    choices.sort((a,b)=>Number(b.status==='validated'||b.status==='done')-Number(a.status==='validated'||a.status==='done'));
+    const url=(choices.find(f=>f.role==='full')||choices[0])?.url||'';
+    if((quickPlayer.getAttribute('src')||'')!==url){quickPlayer.pause();if(url)quickPlayer.setAttribute('src',url);else quickPlayer.removeAttribute('src');quickPlayer.load();reflectAudio();}
+    quickPlay.hidden=!url;
+   };
+   library.addEventListener('change',refreshQuickAudio);library.addEventListener('input',refreshQuickAudio);
+   new MutationObserver(refreshQuickAudio).observe(library,{subtree:true,childList:true,attributes:true,attributeFilter:['src','value']});
+   refreshQuickAudio();
+  }
+  quickPlayer.addEventListener('error',()=>{quickPlay.hidden=true;});
  }
  function formatAudioTime(t){t=Math.max(0,Math.floor(t||0));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
  root.addEventListener('timeupdate',e=>{

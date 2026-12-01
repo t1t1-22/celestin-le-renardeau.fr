@@ -1004,6 +1004,13 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-cover-task-static .draft-cover-task-heading[data-key="audio/cover"][data-future]{background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;color:#75421f!important;font-weight:700!important}
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-cover-task-static .draft-cover-task-heading[data-key="audio/cover"][data-future]>span:first-child{color:#75421f!important;font-weight:700!important}
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-cover-task-static .draft-cover-task-heading[data-key="audio/cover"][data-future]>span:first-child:before{content:none!important;display:none!important}
+.cel-drafts .draft-writing-identity .draft-identity-classification-box{background:#faf7f1;border:1px solid #e8dfd3;border-radius:10px;padding:12px 14px;min-width:0;margin-top:5px;box-sizing:border-box}
+.cel-drafts .draft-identity-classification-box .draft-identity-summary-head{margin:0 0 10px;color:#75421f}
+.cel-drafts .draft-identity-classification-box .draft-identity-open.button{display:inline-flex;align-items:center;gap:6px;min-height:28px;padding:0 9px;font-size:12px;line-height:26px;color:#75421f!important;border:1px solid #e1d5c7;background:#fff;box-shadow:none}
+.cel-drafts .draft-identity-classification-box .draft-identity-open.button .dashicons,.cel-drafts .draft-audio-steps-open.button .dashicons{color:#75421f!important}
+.cel-drafts .draft-identity-classification-box .draft-identity-open.button:hover{background:#f0e5d7;border-color:#cdbba6;color:#75421f!important}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-grid{row-gap:16px!important}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-group[data-audio-workflow-section]{margin:0!important}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1060,7 +1067,7 @@ final class Celestin_Drafts {
   }
   echo '<div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div>';
   if(in_array($tab,['original','audio'],true)){
-   echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></div><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div>';
+   echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></div><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div></div>';
   }
   if($tab==='audio'){
    echo '<fieldset id="draft-section-files" class="draft-audio-library-fields" role="tabpanel" aria-label="Fichiers audio et notes" hidden '.disabled(!$enabled,true,false).'>';

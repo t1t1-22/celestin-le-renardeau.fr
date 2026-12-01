@@ -1001,6 +1001,9 @@ final class Celestin_Drafts {
 .cel-drafts .draft-cover-task-static .draft-cover-task-count{color:#786354;white-space:nowrap;font-size:11px}
 .cel-drafts .draft-cover-task-static .draft-cover-task-children{padding:2px 0 0}
 .cel-drafts .draft-workflow-edit-section{border:1px solid #e8dfd3;border-radius:9px;padding:12px;margin:12px 0;background:#fff}.cel-drafts .draft-workflow-edit-section h3{margin:0 0 6px;color:#75421f}.cel-drafts .draft-workflow-edit-section small{color:#786354}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-cover-task-static .draft-cover-task-heading[data-key="audio/cover"][data-future]{background:transparent!important;border:0!important;outline:0!important;box-shadow:none!important;color:#75421f!important;font-weight:700!important}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-cover-task-static .draft-cover-task-heading[data-key="audio/cover"][data-future]>span:first-child{color:#75421f!important;font-weight:700!important}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-cover-task-static .draft-cover-task-heading[data-key="audio/cover"][data-future]>span:first-child:before{content:none!important;display:none!important}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';

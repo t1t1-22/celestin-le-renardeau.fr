@@ -1600,7 +1600,21 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 .cel-drafts .draft-character-form .cel-form-tab.active{background:#fffaf0;color:#75421f}
 .cel-drafts .draft-character-form .cel-form-panel{padding:12px!important;background:#faf7f1;border:1px solid #e8dfd3;border-radius:10px;box-shadow:0 2px 6px #50382012}
 .cel-drafts .draft-character-form .cel-form-panel[hidden]{display:none!important}
-.cel-drafts .draft-character-editor .draft-shared-activities-layout{grid-template-columns:minmax(0,3fr) minmax(0,1.4fr);margin:0;gap:14px}
+.cel-drafts .draft-character-editor .draft-shared-activities-layout{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);margin:0;gap:16px;align-items:start}
+.cel-drafts .draft-character-main,.cel-drafts .draft-character-side{min-width:0}
+.cel-drafts .draft-character-portrait .cel-section-image{margin:0;padding:0;border:0;background:transparent}
+.cel-drafts .draft-character-portrait .cel-section-image h4,.cel-drafts .draft-character-portrait .cel-section-image .description{display:none}
+.cel-drafts .draft-character-portrait .cel-section-image-preview{max-height:230px;max-width:100%;object-fit:contain}
+.cel-drafts .draft-character-workflow{padding:12px!important}
+.cel-drafts .draft-character-workflow .draft-character-count{font-size:12px;color:#786354;margin:6px 0 12px}
+.cel-drafts .draft-character-workflow-group{margin:0 0 13px}
+.cel-drafts .draft-character-group-head{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#75421f;background:#efe5d8;border-radius:6px;padding:8px;margin-bottom:6px}
+.cel-drafts .draft-character-group-head small{white-space:nowrap;font-weight:600}
+.cel-drafts .draft-character-workflow .draft-character-step{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px;margin:4px 0;min-width:0}
+.cel-drafts .draft-character-workflow .draft-character-step>span{min-width:0;overflow-wrap:anywhere;font-size:12px}
+.cel-drafts .draft-character-workflow .draft-character-step select{flex:0 0 105px;width:105px;max-width:46%;min-width:0;font-size:12px}
+.cel-drafts .draft-character-workflow .draft-character-step[data-future=true]{background:#f2f1ef;border-color:#dedbd7;color:#888079}
+.cel-drafts .draft-character-workflow .draft-character-step[data-future=false]:has(select:not([data-status=validated])){background:#fff1e2;border-color:#e7c4a4}
 .cel-drafts .draft-character-side .cel-section-image{margin:0;padding:0;border:0;background:transparent}
 .cel-drafts .draft-character-side .cel-section-image h4,.cel-drafts .draft-character-side .cel-section-image .description{display:none}
 .cel-drafts .draft-character-side .cel-section-image-preview{max-height:230px;max-width:100%;object-fit:contain}
@@ -1908,11 +1922,56 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   }
   echo '</div><a class="button" href="'.esc_url(self::characters_url(['new'=>1])).'" target="_blank" rel="noopener">+ Créer un personnage</a></section>';
  }
- static function character_steps(){return ['identity'=>'Renseigner l’identité','personality'=>'Définir le physique et la personnalité','sketch'=>'Création du croquis / Trouver la référence','line'=>'Tracé noir','color'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Finaliser le portrait','check'=>'Vérifier la fiche avant publication'];}
+ static function character_step_groups(){
+  $groups=[];
+  foreach(Celestin_Fields::DEFINITIONS['cel_personnage'] as $slug=>$sections){
+   $title=array_key_first($sections);$steps=[];
+   foreach($sections as $fields)foreach($fields as $key=>$label)$steps['field_'.$key]=$label;
+   $groups[$slug]=[$title,$steps];
+  }
+  $groups['identite'][1]+=['sketch'=>'Création du croquis / Trouver la référence','line'=>'Tracé noir','color'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Finaliser le portrait de référence'];
+  $groups['extras']=['Attributs',['extras_review'=>'Renseigner les attributs utiles']];
+  $groups['album']=['Album photo',['album_review'=>'Préparer et classer les photos']];
+  $groups['family']=['Famille et relations',['family_review'=>'Vérifier les liens familiaux et amicaux']];
+  $groups['relations']=['Associations',['relation_places'=>'Vérifier les lieux associés','relation_books'=>'Vérifier les livres associés','relation_stories'=>'Vérifier les mini-histoires associées']];
+  $groups['publication']=['Mise en ligne',['check'=>'Vérifier la fiche avant publication']];
+  return $groups;
+ }
+ static function character_steps(){
+  $steps=[];foreach(self::character_step_groups() as $group)$steps+=$group[1];return $steps;
+ }
  static function character_states($p){
   $raw=$p?(array)get_post_meta($p->ID,'_cel_character_workflow',true):[];$states=[];
-  foreach(self::character_steps() as $key=>$label)$states[$key]=isset(self::editorial_statuses()[$raw[$key]??''])?$raw[$key]:($p&&$p->post_status==='publish'&&!$raw?'validated':'todo');
+  foreach(self::character_steps() as $key=>$label){
+   if(isset(self::editorial_statuses()[$raw[$key]??''])){$states[$key]=$raw[$key];continue;}
+   if($p&&$p->post_status==='publish'){$states[$key]='validated';continue;}
+   $state='todo';
+   if($p&&str_starts_with($key,'field_')){
+    $field=substr($key,6);
+    $value=trim((string)get_post_meta($p->ID,'_cel_f_'.$field,true));
+    if($value!==''){
+     $legacy=in_array($field,array_keys(Celestin_Fields::DEFINITIONS['cel_personnage']['identite']['Identité']),true)?'identity':'personality';
+     $state=($raw[$legacy]??'')==='validated'?'validated':'review';
+    }
+   }
+   $states[$key]=$state;
+  }
   return $states;
+ }
+ static function character_workflow_panel($states,$stats){
+  echo '<section class="draft-pub-card draft-character-workflow"><div class="draft-activity-workflow-heading"><h3>Étapes de création</h3><strong class="draft-character-percent">'.esc_html($stats['pct']).'%</strong></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div><p class="draft-character-count">'.esc_html($stats['done'].' / '.$stats['total'].' étapes validées').'</p>';
+  foreach(self::character_step_groups() as $slug=>$info){
+   $done=count(array_filter(array_intersect_key($states,$info[1]),static fn($state)=>$state==='validated'));
+   echo '<section class="draft-character-workflow-group" data-character-group="'.esc_attr($slug).'"><div class="draft-character-group-head"><strong>'.esc_html($info[0]).'</strong><small>'.esc_html($done.' / '.count($info[1])).'</small></div>';
+   foreach($info[1] as $step=>$label){
+    $state=$states[$step]??'todo';
+    echo '<label class="draft-workflow-row draft-character-step"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow[act-character]['.$step.']').'" data-status="'.esc_attr($state).'" aria-label="'.esc_attr($label).'">';
+    foreach(self::editorial_statuses() as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
+    echo '</select></label>';
+   }
+   echo '</section>';
+  }
+  echo '</section>';
  }
  static function character_stats($p){$states=self::character_states($p);$done=count(array_filter($states,static fn($v)=>$v==='validated'));return ['done'=>$done,'total'=>count($states),'pct'=>(int)round(100*$done/count($states))];}
  static function character_workspace(){
@@ -1940,13 +1999,13 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   echo '<form method="post" class="draft-character-form inside" action="'.esc_url(admin_url('admin-post.php')).'" data-live="'.($published?'true':'false').'">';
   wp_nonce_field('cel_workshop_character_save');wp_nonce_field('cel_fields_save','cel_fields_nonce');
   echo '<input type="hidden" name="action" value="cel_workshop_character_save"><input type="hidden" name="character_id" value="'.esc_attr($id).'"><div class="cel-form-tabs draft-main-nav" role="tablist">';
-  $groups=Celestin_Fields::DEFINITIONS['cel_personnage'];$tabs=[];foreach($groups as $slug=>$group)$tabs[$slug]=array_key_first($group);$tabs+=['extras'=>'Attributs','album'=>'Album photo','family'=>'Famille et relations','relations'=>'Associations','progress'=>'Avancement'];
+  $groups=Celestin_Fields::DEFINITIONS['cel_personnage'];$tabs=[];foreach($groups as $slug=>$group)$tabs[$slug]=array_key_first($group);$tabs+=['extras'=>'Attributs','album'=>'Album photo','family'=>'Famille et relations','relations'=>'Associations'];
   foreach($tabs as $slug=>$label)echo '<button type="button" role="tab" data-tab="'.esc_attr($slug).'" class="cel-form-tab'.($slug==='identite'?' active':'').'" aria-selected="'.($slug==='identite'?'true':'false').'">'.esc_html($label).'</button>';
-  echo '</div><div class="draft-panel draft-character-editor"><div class="draft-shared-activities-layout"><div class="draft-character-main">';
+  echo '</div><div class="draft-panel draft-character-editor"><div class="draft-shared-activities-layout"><div class="draft-character-main"><section class="draft-pub-card draft-character-portrait"><h3>Portrait de référence</h3>';Celestin_Fields::section_image($p,'identite','Identité');echo '</section>';
   foreach($groups as $slug=>$group){echo '<section class="cel-form-panel draft-pub-card" data-panel="'.esc_attr($slug).'"'.($slug==='identite'?'':' hidden').'>';foreach($group as $title=>$fields){echo '<h3>'.esc_html($title).'</h3><div class="cel-field-grid">';foreach($fields as $key=>$label)Celestin_Fields::field($p,$key,$label);echo '</div>';if($slug!=='identite')Celestin_Fields::section_image($p,$slug,$title);}echo '</section>';}
   Celestin_Fields::extras($p);echo '<section class="cel-form-panel draft-pub-card" data-panel="album" hidden><h3>Album photo</h3>';Celestin_Town::album_box($p);echo '</section>';Celestin_Fields::family_panel($p);Celestin_Fields::relations($p);
-  echo '<section class="cel-form-panel draft-pub-card" data-panel="progress" hidden><h3>Étapes de création</h3>';self::activity_drawing_block(['workflow'=>['act-character'=>$states]],'act-character',['Création du personnage',self::character_steps()]);echo '</section></div><aside class="draft-character-side"><section class="draft-pub-card"><h3>Portrait de référence</h3>';Celestin_Fields::section_image($p,'identite','Identité');echo '</section><section class="draft-pub-card"><div class="draft-activity-workflow-heading"><h3>Avancement</h3><strong class="draft-character-percent">'.esc_html($stats['pct']).'%</strong></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div><button type="button" class="button draft-character-steps-open">Voir les étapes</button></section><section class="draft-pub-card"><h3>Mise en ligne</h3><p class="draft-pub-status" data-status="'.esc_attr($p->post_status).'">'.($published?'Publié sur le site':'Non publié').'</p>'.($published?'<a class="button" target="_blank" rel="noopener" href="'.esc_url(get_permalink($id)).'">Voir sur le site</a>':'<button type="submit" class="button button-primary draft-character-publish" name="operation" value="publish">Publier le personnage</button>').'</section></aside></div><div class="draft-savebar"><div class="draft-save-actions"><span class="draft-character-save-state" role="status">'.($published?'Modifications appliquées uniquement après validation':($id?'Enregistrement automatique':'Nouveau brouillon')).'</span><button type="submit" class="button button-primary" name="operation" value="'.($published?'publish':'save').'">'.($published?'Mettre à jour le site':'Enregistrer le brouillon').'</button></div></div></div></form>';
-  echo '<script>document.addEventListener("DOMContentLoaded",()=>{const f=document.querySelector(".draft-character-form");if(!f)return;const state=f.querySelector(".draft-character-save-state"),fields=[...f.querySelectorAll(".draft-workflow-state")],id=f.elements.character_id,live=f.dataset.live==="true";const snap=()=>new URLSearchParams(new FormData(f));let saved=snap().toString(),busy=null,leaving=false;function refresh(){const name=[f.querySelector("#cel_f_prenom").value,f.querySelector("#cel_f_nom").value].map(v=>v.trim()).filter(Boolean).join(" ");document.querySelector(".cel-person-live-name").textContent=name||"Nouveau personnage";fields.forEach(el=>el.dataset.status=el.value);const done=fields.filter(el=>el.value==="validated").length,pct=Math.round(100*done/fields.length);document.querySelectorAll(".draft-character-percent").forEach(el=>el.textContent=pct+"%");f.querySelector(".draft-workflow-meter span").style.width=pct+"%";f.querySelector(".draft-activity-drawing-count").textContent=done+" / "+fields.length;const button=f.querySelector(".draft-character-publish");if(button)button.disabled=pct!==100||!name||!Number(f.elements.namedItem("cel_section_images[identite]").value);}f.addEventListener("input",refresh);f.addEventListener("change",refresh);f.querySelector(".draft-character-steps-open").onclick=()=>f.querySelector("[data-tab=progress]").click();async function flush(){if(busy)return busy;const data=snap(),key=data.toString();if(key===saved||!Number(id.value)||live)return true;state.textContent="Enregistrement…";busy=(async()=>{try{const res=await fetch(ajaxurl,{method:"POST",credentials:"same-origin",body:data}),j=await res.json();if(!j.success)throw Error();saved=key;state.textContent="Enregistré automatiquement";return true;}catch(e){state.textContent="Enregistrement impossible";return false;}})();try{return await busy;}finally{busy=null;}}setInterval(()=>{refresh();if(!leaving&&!busy)void flush();},1800);f.addEventListener("submit",async e=>{if(leaving)return;e.preventDefault();const button=e.submitter;if(button?.value==="publish"&&!confirm("Confirmer la mise en ligne ou la mise à jour de la fiche ?"))return;leaving=true;if(busy)await busy;f.requestSubmit(button||undefined);});window.addEventListener("beforeunload",e=>{if(!leaving&&snap().toString()!==saved){e.preventDefault();e.returnValue="";}});refresh();});</script>';
+  echo '</div><aside class="draft-character-side">';self::character_workflow_panel($states,$stats);echo '<section class="draft-pub-card"><h3>Mise en ligne</h3><p class="draft-pub-status" data-status="'.esc_attr($p->post_status).'">'.($published?'Publié sur le site':'Non publié').'</p>'.($published?'<a class="button" target="_blank" rel="noopener" href="'.esc_url(get_permalink($id)).'">Voir sur le site</a>':'<button type="submit" class="button button-primary draft-character-publish" name="operation" value="publish">Publier le personnage</button>').'</section></aside></div><div class="draft-savebar"><div class="draft-save-actions"><span class="draft-character-save-state" role="status">'.($published?'Modifications appliquées uniquement après validation':($id?'Enregistrement automatique':'Nouveau brouillon')).'</span><button type="submit" class="button button-primary" name="operation" value="'.($published?'publish':'save').'">'.($published?'Mettre à jour le site':'Enregistrer le brouillon').'</button></div></div></div></form>';
+  echo '<script>document.addEventListener("DOMContentLoaded",()=>{const f=document.querySelector(".draft-character-form");if(!f)return;const state=f.querySelector(".draft-character-save-state"),fields=[...f.querySelectorAll(".draft-workflow-state")],id=f.elements.character_id,live=f.dataset.live==="true";const snap=()=>new URLSearchParams(new FormData(f));let saved=snap().toString(),busy=null,leaving=false;function refresh(){const name=[f.querySelector("#cel_f_prenom").value,f.querySelector("#cel_f_nom").value].map(v=>v.trim()).filter(Boolean).join(" ");document.querySelector(".cel-person-live-name").textContent=name||"Nouveau personnage";fields.forEach(el=>el.dataset.status=el.value);const done=fields.filter(el=>el.value==="validated").length,pct=Math.round(100*done/fields.length);document.querySelectorAll(".draft-character-percent").forEach(el=>el.textContent=pct+"%");f.querySelector(".draft-workflow-meter span").style.width=pct+"%";f.querySelector(".draft-character-count").textContent=done+" / "+fields.length+" étapes validées";f.querySelectorAll(".draft-character-workflow-group").forEach(group=>{const steps=[...group.querySelectorAll(".draft-workflow-state")];group.querySelector(".draft-character-group-head small").textContent=steps.filter(el=>el.value==="validated").length+" / "+steps.length;let unlocked=true;steps.forEach(el=>{el.closest(".draft-workflow-row").dataset.future=String(!unlocked&&el.value!=="validated");if(el.value!=="validated")unlocked=false;});});const button=f.querySelector(".draft-character-publish");if(button)button.disabled=pct!==100||!name||!Number(f.elements.namedItem("cel_section_images[identite]").value);}f.addEventListener("input",refresh);f.addEventListener("change",refresh);async function flush(){if(busy)return busy;const data=snap(),key=data.toString();if(key===saved||!Number(id.value)||live)return true;state.textContent="Enregistrement…";busy=(async()=>{try{const res=await fetch(ajaxurl,{method:"POST",credentials:"same-origin",body:data}),j=await res.json();if(!j.success)throw Error();saved=key;state.textContent="Enregistré automatiquement";return true;}catch(e){state.textContent="Enregistrement impossible";return false;}})();try{return await busy;}finally{busy=null;}}setInterval(()=>{refresh();if(!leaving&&!busy)void flush();},1800);f.addEventListener("submit",async e=>{if(leaving)return;e.preventDefault();const button=e.submitter;if(button?.value==="publish"&&!confirm("Confirmer la mise en ligne ou la mise à jour de la fiche ?"))return;leaving=true;if(busy)await busy;f.requestSubmit(button||undefined);});window.addEventListener("beforeunload",e=>{if(!leaving&&snap().toString()!==saved){e.preventDefault();e.returnValue="";}});refresh();});</script>';
  }
  static function save_character(){
   $auto=wp_doing_ajax();if(!current_user_can('manage_options'))wp_die('Accès refusé.');check_admin_referer('cel_workshop_character_save');$v=wp_unslash($_POST);$id=absint($v['character_id']??0);$p=$id?get_post($id):null;$type=get_post_type_object('cel_personnage');

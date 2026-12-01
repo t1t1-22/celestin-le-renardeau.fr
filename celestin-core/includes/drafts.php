@@ -1939,7 +1939,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    foreach($sections as $fields)foreach($fields as $key=>$label)$steps['field_'.$key]=$label;
    $groups[$slug]=[$title,$steps];
   }
-  $groups['identite'][1]+=['sketch'=>'Création du croquis / Trouver la référence','line'=>'Tracé noir','color'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Finaliser le portrait de référence'];
+
   $groups['extras']=['Attributs',['extras_review'=>'Renseigner les attributs utiles']];
   $groups['album']=['Album photo',['album_review'=>'Préparer et classer les photos']];
   $groups['family']=['Famille et relations',['family_review'=>'Vérifier les liens familiaux et amicaux']];

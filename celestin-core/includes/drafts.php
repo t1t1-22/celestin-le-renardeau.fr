@@ -19,8 +19,8 @@ final class Celestin_Drafts {
  static function menu(){add_submenu_page('cel-organisation','Mes ébauches','Mes ébauches','manage_options',self::SLUG,[self::class,'render']);}
  static function url($args=[]){return add_query_arg(array_merge(['page'=>self::SLUG],$args),admin_url('admin.php'));}
  static function get($id){$p=get_post($id);return $p&&$p->post_type===self::TYPE?$p:null;}
- static function statuses(){return ['idea'=>'Idée / à développer','writing'=>'En rédaction','production'=>'En production','review'=>'À relire / à valider','ready'=>'Prêt à publier','published'=>'Publié','paused'=>'En pause'];}
- static function status($d,$format='original'){$key=$format==='original'?($d['progress_status']??'idea'):($d['adaptation_status'][$format]??(self::adaptation_enabled($d,$format)?'production':'idea'));return isset(self::statuses()[$key])?$key:'idea';}
+ static function statuses(){return ['idea'=>'Idée / à développer','writing'=>'En rédaction','production'=>'En production','review'=>'À relire / à valider','adaptation_ready'=>'Prêt pour adaptation','ready'=>'Prêt à publier','published'=>'Publié','paused'=>'En pause'];}
+ static function status($d,$format='original'){$key=$format==='original'?($d['progress_status']??'idea'):($d['adaptation_status'][$format]??(self::adaptation_enabled($d,$format)?'production':'idea'));if($format==='original'&&in_array($key,['ready','published'],true))$key='adaptation_ready';return isset(self::statuses()[$key])?$key:'idea';}
  static function adaptation_enabled($d,$format){
   if(isset($d['adaptation_enabled'][$format]))return (bool)$d['adaptation_enabled'][$format];
   return !empty($d[$format])||!empty($d[$format.'_notes'])||($format==='audio'?(!empty($d['audio_files'])||!empty($d['source_audio_urls'])):!empty($d['pages']));
@@ -91,8 +91,8 @@ final class Celestin_Drafts {
   $legacy=['design'=>'design','review'=>'review'];
   $value=$d['workflow'][$group][$step]??(($group==='book_finish'&&isset($legacy[$step]))?($d['workflow']['book'][$legacy[$step]]??'todo'):'todo');
   if(!isset($d['workflow'][$group][$step])){
-   if($group==='writing'&&$step==='write'&&in_array(self::status($d),['review','ready','published'],true))$value='validated';
-   if($group==='writing'&&$step==='proof'&&in_array(self::status($d),['ready','published'],true))$value='validated';
+   if($group==='writing'&&$step==='write'&&in_array(self::status($d),['review','adaptation_ready','ready','published'],true))$value='validated';
+   if($group==='writing'&&$step==='proof'&&in_array(self::status($d),['adaptation_ready','ready','published'],true))$value='validated';
    if(in_array($group,['audio','book'],true)&&$step==='adapt'&&in_array($d['adaptation_text_status'][$group]??'todo',['done','validated'],true))$value='validated';
    if(strpos($group,'ill-')===0){
     $status=$d['illustrations'][substr($group,4)]['status']??'idea';
@@ -139,7 +139,7 @@ final class Celestin_Drafts {
   if(strpos($phase,'Livre · Finalisation')===0)return 'En finalisation du livre';
   return 'En dessin / illustrations';
  }
- static function workflow_panel($d,$format='all'){
+ static function workflow_panel($d,$format='all',$compact=false){
   $groups=self::workflow_scope($d,$format);$stats=self::workflow_stats($d,$groups);
   $titles=['all'=>'Avancement global de l’histoire','original'=>'Avancement du texte original','audio'=>'Avancement de l’adaptation audio','book'=>'Avancement de l’adaptation livre'];
   echo '<div class="draft-workflow"><input type="hidden" name="workflow_present" value="1"><div class="draft-workflow-top"><div class="draft-workflow-heading"><h2>'.esc_html($titles[$format]).'</h2><span class="draft-phase-label">'.esc_html(self::phase_label($stats)).'</span></div><div class="draft-workflow-next"><strong>Prochaine étape :</strong><span class="draft-workflow-next-label">'.esc_html($stats['next']?:'Toutes les étapes sont validées').'</span></div><div class="draft-workflow-totals"><strong class="draft-workflow-percent">'.esc_html($stats['pct']).'%</strong><small class="draft-workflow-count">'.esc_html($stats['done'].' / '.$stats['total'].' étapes validées').'</small></div></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
@@ -159,10 +159,11 @@ final class Celestin_Drafts {
   echo '<div class="draft-workflow-grid">';
   foreach($groups as $group=>$info){
    $stats=self::workflow_stats($d,[$group=>$info]);$isIll=strpos($group,'ill-')===0;
-   echo '<details class="draft-workflow-group" '.(!$isIll||($stats['done']>0&&$stats['done']<$stats['total'])?'open':'').'><summary><strong>'.esc_html($info[0]).'</strong><span class="draft-group-count">'.esc_html($stats['done'].' / '.$stats['total']).'</span></summary><div class="draft-group-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
+   $open=$compact?($group==='audio'||($isIll&&$stats['done']>0&&$stats['done']<$stats['total'])):(!$isIll||($stats['done']>0&&$stats['done']<$stats['total']));
+   echo '<details class="draft-workflow-group" '.($open?'open':'').'><summary><strong>'.esc_html($info[0]).'</strong><span class="draft-group-count">'.esc_html($stats['done'].' / '.$stats['total']).'</span></summary><div class="draft-group-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
    foreach($info[1] as $step=>$label){
     $state=self::workflow_state($d,$group,$step);
-    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'"'.($group==='audio'&&(in_array($step,['record','listen','listener','edit','summary_record','summary_listen','summary_listener','summary','cover'],true))?' disabled title="Statut synchronisé depuis les fichiers audio ou la pochette"':'').'>';
+    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'"'.(($compact&&$group==='writing')?' disabled title="Statut du texte original"':($group==='audio'&&(in_array($step,['adapt','record','listen','listener','edit','summary_record','summary_listen','summary_listener','summary','cover'],true))?' disabled title="Statut synchronisé depuis le texte, les fichiers audio ou la pochette"':'')).'>';
     foreach(['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé','paused'=>'En pause'] as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
     echo '</select></label>';
    }
@@ -185,13 +186,26 @@ final class Celestin_Drafts {
  }
  static function format_icons($d){
   $html='<span class="draft-format-icons">';
-  foreach(['audio'=>['format-audio','Audio'],'book'=>['book','Livre']] as $format=>$info){
-   $enabled=self::adaptation_enabled($d,$format);if(!$enabled)continue;
+  foreach(['original'=>['edit-page','Texte original'],'audio'=>['format-audio','Audio'],'book'=>['book','Livre']] as $format=>$info){
+   $enabled=$format==='original'||self::adaptation_enabled($d,$format);if(!$enabled)continue;
    $status=self::status($d,$format);$tone=in_array($status,['ready','published'],true)?'green':(in_array($status,['idea','paused'],true)?'gray':'orange');
-   $pct=self::progress_percent($d,$format);$tone=$pct===100?'green':($pct>0?'orange':$tone);$label=$info[1].' : '.self::statuses()[$status].' · '.$pct.' %';
-   $html.='<span class="draft-format-icon" data-format="'.esc_attr($format).'" data-tone="'.esc_attr($tone).'" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'">'.($format==='audio'?'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/></svg>':'<span class="dashicons dashicons-book" aria-hidden="true"></span>').'<small>'.esc_html($pct).'%</small></span>';
+   $pct=self::progress_percent($d,$format);$tone=$pct===100?($format==='original'?'gold':'green'):($pct>0?'orange':$tone);$label=$info[1].' : '.self::statuses()[$status].' · '.$pct.' %';
+   $html.='<span class="draft-format-icon" data-format="'.esc_attr($format).'" data-tone="'.esc_attr($tone).'" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'">'.($format==='audio'?'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/></svg>':'<span class="dashicons dashicons-'.esc_attr($format==='original'&&$pct===100?'star-filled':$info[0]).'" aria-hidden="true"></span>').'<small>'.esc_html($pct).'%</small></span>';
   }
   return $html.'</span>';
+ }
+ static function category_chip($name,$tax){
+  $n=remove_accents(mb_strtolower($name));
+  $rules=[
+   'cel_book_event'=>['carnaval'=>'🎭','chandeleur'=>'🥞','epiphanie'=>'👑','musique'=>'🎵','meres'=>'🌷','peres'=>'👔','halloween'=>'🎃','noel'=>'🎄','nouvel an|saint.sylvestre'=>'🎆','paques'=>'🐣','rentree'=>'🎒','saint.nicolas'=>'🎁','vacances.*hiver'=>'❄️','vacances.*ete'=>'☀️','vacances.*printemps'=>'🌸','vacances.*automne|toussaint'=>'🍂','1er mai|premier mai|muguet'=>'🌼','fontaine'=>'⛲','anniversaire'=>'🎂','saint.valentin'=>'💌','14 juillet'=>'🎇','vacances'=>'🧳'],
+   'cel_book_season'=>['printemps'=>'🌸','ete'=>'☀️','automne'=>'🍂','hiver'=>'❄️'],
+   'cel_collection'=>['crepes?'=>'🥞','patisserie|gateau'=>'🧁','cuisine|recette'=>'🍳','amitie'=>'🤝','famille'=>'🏡','emotion'=>'💛','aventure'=>'🧭','nature|environnement'=>'🌿','animaux'=>'🐾','ecole'=>'🎒','peur'=>'😨','joie'=>'😊','tristesse'=>'💧','colere'=>'😠','entraide|solidarite'=>'🤝','decouverte'=>'🔎','humour'=>'😄','tradition'=>'🎉','difference'=>'🌈','quotidien'=>'🏠','courage'=>'💪','partage'=>'🤲']
+  ];
+  $icon=$tax==='cel_book_event'?'🎉':($tax==='cel_book_season'?'🍃':'🏷️');
+  foreach($rules[$tax]??[] as $pattern=>$symbol)if(preg_match('/'.$pattern.'/u',$n)){$icon=$symbol;break;}
+  $tone=$tax==='cel_book_event'?'sun':($tax==='cel_book_season'?'nature':'theme');
+  foreach(['winter'=>'noel|hiver|neige|glace|janvier','autumn'=>'halloween|automne|octobre|citrouille','nature'=>'nature|printemps|jardin|muguet|paques|animaux','family'=>'famille|amitie|meres|peres|amour|emotion','sun'=>'crepe|cuisine|patisserie|chandeleur|gateau|ete|soleil'] as $color=>$pattern)if(preg_match('/'.$pattern.'/u',$n)){$tone=$color;break;}
+  return '<span class="draft-tax-chip" data-tone="'.esc_attr($tone).'"><span class="draft-tax-emoji" aria-hidden="true">'.esc_html($icon).'</span>'.esc_html($name).'</span>';
  }
  static function taxonomies(){return ['cel_collection'=>'Thèmes','cel_book_event'=>'Événements','cel_book_season'=>'Saisons','cel_book_collection'=>'Collections','cel_book_age'=>'Tranches d’âge','cel_book_month'=>'Mois'];}
  static function create_term(){
@@ -437,7 +451,7 @@ final class Celestin_Drafts {
   if($tab==='info'){
    foreach(['summary','idea','characters','setting','audience'] as $k)$d[$k]=sanitize_textarea_field($v[$k]??'');
   }
-  if($tab==='original'&&isset($v['summary']))$d['summary']=sanitize_textarea_field($v['summary']);
+  if(in_array($tab,['original','audio'],true)&&isset($v['summary']))$d['summary']=sanitize_textarea_field($v['summary']);
   if(isset($v['draft_classification_present'])){
    foreach(self::taxonomies() as $tax=>$label){$ids=[];foreach((array)($v['terms'][$tax]??[]) as $t){$t=absint($t);if($t&&term_exists($t,$tax))$ids[]=$t;}$d['terms'][$tax]=array_values(array_unique($ids));}
   }
@@ -477,9 +491,9 @@ final class Celestin_Drafts {
   }
   if($tab==='original'&&isset($v['workflow']['writing']['write'])){
    $written=self::workflow_state($d,'writing','write');
-   if(self::workflow_state($d,'writing','reader')==='validated')$d['progress_status']='ready';
+   if(self::workflow_stats($d,self::workflow_scope($d,'original'))['pct']===100)$d['progress_status']='adaptation_ready';
    elseif($written==='validated')$d['progress_status']='review';
-   elseif($written==='working'||$written==='correction')$d['progress_status']='writing';
+   elseif($written==='working'||$written==='correction')$d['progress_status']='writing';else $d['progress_status']=$written==='paused'?'paused':'idea';
   }
   if(in_array($tab,['audio','book'],true)&&self::adaptation_enabled($d,$tab)){
    $state=$d['adaptation_text_status'][$tab]??'todo';
@@ -726,7 +740,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-heading label{font-size:12px;font-weight:600;color:#75675b;display:block;margin-bottom:6px}
 .cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
-.cel-drafts .draft-progress-field p{margin:0}.cel-drafts .draft-stable-header.is-writing{border-bottom:1px solid #e6ddd3;border-radius:18px}.cel-drafts .draft-stable-header.is-writing .draft-heading{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:26px}.cel-drafts .draft-stable-header [hidden]{display:none!important}.cel-drafts .draft-writing-identity{display:grid;gap:7px;margin-top:12px}.cel-drafts .draft-writing-identity label{font-size:12px;color:#786354;font-weight:600}.cel-drafts .draft-writing-identity textarea{width:100%;min-height:72px;resize:vertical;border:1px solid #e6ddd3;border-radius:8px;padding:8px 10px}.cel-drafts .draft-writing-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.cel-drafts .draft-stable-header #draft-writing-inline{margin:0;min-width:0}.cel-drafts .draft-writing-progress-head{display:flex;justify-content:space-between;align-items:center;color:#75421f;margin-bottom:8px;font-size:13px}.cel-drafts .draft-original-pct{font-size:22px;color:#a85722}.cel-drafts .draft-original-pct[data-complete=true]{color:#2f6a3b}.cel-drafts .draft-stable-header #draft-writing-inline .draft-workflow-group[open]{display:flex;flex-direction:column;gap:4px;padding:8px}.cel-drafts .draft-stable-header #draft-writing-inline .draft-workflow-row{flex:0 1 auto;display:flex;flex-wrap:nowrap;width:100%;padding:4px 8px!important}.cel-drafts .draft-writing-next-actions{margin-top:8px;padding:8px 10px;border-radius:8px;background:#e5f5e8;color:#2f6a3b;font-size:12px;display:grid;gap:7px}.cel-drafts .draft-writing-next-actions .button{font-size:12px}.cel-drafts .draft-writing-next-actions .dashicons{font-size:15px;width:15px;height:15px;vertical-align:middle}.cel-drafts .draft-title-track[data-tone=green]{background:#e5f5e8;border-radius:8px}.cel-drafts .draft-stable-header.is-writing+.draft-subpanel{border:0}@media(max-width:850px){.cel-drafts .draft-stable-header.is-writing .draft-heading{grid-template-columns:1fr;gap:14px}}.cel-drafts .draft-stable-header{background:#fff;border:1px solid #e6ddd3;border-bottom:0;border-radius:18px 18px 0 0;padding:28px 28px 12px}.cel-drafts .draft-stable-header .draft-adaptation-nav{margin:0 0 16px;padding:6px;background:#eee7dd;border-radius:10px}.cel-drafts .draft-stable-header .draft-heading{margin:0}@media(max-width:782px){.cel-drafts .draft-stable-header{padding:16px 16px 12px}}.cel-drafts .draft-writing-workspace{background:#fff;border:1px solid #e6ddd3;border-radius:18px;margin:18px 0 0;padding:20px 24px 24px;box-shadow:0 4px 20px #6b432008}.cel-drafts .draft-panel:has(>form #draft-writing-inline){background:transparent;border:0;box-shadow:none;padding:0}.cel-drafts .draft-panel:has(>form #draft-writing-inline)>form{display:flow-root}.cel-drafts .draft-panel:has(>form #draft-writing-inline)>form{position:relative}.cel-drafts .draft-panel:has(>form #draft-writing-inline) .draft-subpanel:not([hidden]){position:relative;background:#fff;padding:0 28px 24px;border:1px solid #e6ddd3;border-top:0;border-radius:0 0 18px 18px}.cel-drafts .draft-panel:has(>form #draft-writing-inline) #draft-section-text:not([hidden]){background:transparent;padding:0;border:0}.cel-drafts #draft-section-text:not([hidden])>.draft-writing-inline{margin:0;padding:8px 28px 20px;background:#fff;border:1px solid #e6ddd3;border-top:0;border-radius:0 0 18px 18px}.cel-drafts .draft-panel:has(>form #draft-writing-inline) .draft-savebar{margin:16px 0 0;border:1px solid #e6ddd3;border-radius:12px;background:#fff}@media(max-width:782px){.cel-drafts .draft-panel:has(>form #draft-writing-inline) .draft-subpanel:not([hidden]),.cel-drafts #draft-section-text:not([hidden])>.draft-writing-inline{padding-left:16px;padding-right:16px}}.cel-drafts .draft-writing-workspace .cel-draft-font-control[hidden]{display:none!important}.cel-drafts .draft-inline-editor-options{display:inline-flex!important;align-items:center;gap:8px;padding:4px 8px;vertical-align:middle;border-left:1px solid #ded5cb;box-sizing:border-box}.cel-drafts .draft-writing-workspace .mce-toolbar-grp{display:flex;align-items:center;flex-wrap:wrap}.cel-drafts .draft-inline-editor-options select{font-size:12px;min-height:28px;max-width:145px}.cel-drafts .draft-inline-editor-options .draft-spell-control{font-size:12px;color:#725e4d}.cel-drafts .draft-writing-workspace .draft-page-tools{max-width:1000px}.cel-drafts .draft-writing-workspace .draft-export-actions{margin-left:0}.cel-drafts .draft-writing-workspace .draft-page-tools .draft-export-actions .button{padding:0 6px}@media(max-width:782px){.cel-drafts .draft-writing-workspace{margin-left:0;margin-right:0;padding:12px 10px}}.cel-drafts .draft-workflow-row:has(select[data-status="todo"]):not([hidden]),.cel-drafts .draft-workflow-row:has(select[data-status="correction"]):not([hidden]){background:#fbe9e7;border-radius:7px;outline:none;border-color:#efd0cc}.cel-drafts .draft-workflow-row:has(select[data-status="todo"])>span:first-child:before,.cel-drafts .draft-workflow-row:has(select[data-status="correction"])>span:first-child:before{content:"➜";color:#c44545;font-size:16px;margin-right:8px;display:inline-block}.cel-drafts .draft-local-workflow .draft-workflow-row,.cel-drafts .draft-writing-inline .draft-workflow-row{padding:4px 10px!important;box-sizing:border-box;gap:8px}.cel-drafts .draft-workflow-row>span:first-child{min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.45;flex:1}.cel-drafts .draft-workflow-row select{flex-shrink:0}.cel-drafts .draft-writing-inline{margin:10px 0 14px}.cel-drafts .draft-writing-inline .draft-workflow-top{display:none}.cel-drafts .draft-writing-inline .draft-workflow-group[open]{display:flex;flex-wrap:wrap;gap:8px;padding:10px}.cel-drafts .draft-writing-inline .draft-workflow-group summary{width:100%}.cel-drafts .draft-writing-inline .draft-group-meter{display:none}.cel-drafts .draft-writing-inline .draft-workflow-row{flex:1 1 200px;min-width:0;display:flex;flex-wrap:wrap;gap:6px;border:1px solid #e8dfd3;border-radius:7px;padding:8px;background:white}.cel-drafts .draft-writing-inline .draft-workflow-row select{min-height:28px;height:28px}.cel-drafts #draft-writing-progress-host .draft-workflow-top{display:flex}.cel-drafts nav.draft-main-nav.nav-tab-wrapper{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:7px;background:#75421f;border:0;border-radius:10px;margin-bottom:12px}.cel-drafts nav.draft-main-nav .nav-tab{display:inline-flex;align-items:center;gap:7px;color:#fff4e8;background:transparent;border:0;border-radius:7px;margin:0;padding:10px 12px;font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;box-shadow:none}.cel-drafts nav.draft-main-nav .nav-tab .dashicons{font-size:17px;width:17px;height:17px;line-height:17px}.cel-drafts nav.draft-main-nav .nav-tab:hover{background:#90582f;color:white}.cel-drafts nav.draft-main-nav .nav-tab.nav-tab-active{background:#fffaf3;color:#75421f;font-weight:700}.cel-drafts nav.draft-main-nav .nav-tab:focus-visible{outline:2px solid #f5c48e;outline-offset:2px}@media(max-width:700px){.cel-drafts nav.draft-main-nav.nav-tab-wrapper{flex-wrap:nowrap;overflow-x:auto}.cel-drafts nav.draft-main-nav .nav-tab{flex:none}}
+.cel-drafts .draft-progress-field p{margin:0}.cel-drafts .draft-audio-header{margin-bottom:18px}.cel-drafts .draft-audio-progress{min-width:0;margin:0;padding:0;border:0}.cel-drafts .draft-audio-progress:disabled{opacity:.55}.cel-drafts .draft-audio-progress .draft-workflow-top,.cel-drafts .draft-audio-progress .draft-workflow-meter,.cel-drafts .draft-audio-progress .draft-group-meter{display:none!important}.cel-drafts .draft-audio-progress .draft-workflow-grid{display:grid;grid-template-columns:1fr;gap:6px}.cel-drafts .draft-audio-progress .draft-workflow-group{padding:8px;border-radius:8px}.cel-drafts .draft-audio-progress .draft-workflow-row{padding:4px 8px;gap:8px;margin-top:3px;background:#fff;border-radius:6px}.cel-drafts .draft-audio-pct{font-size:22px;color:#a85722}.cel-drafts .draft-audio-pct[data-complete=true]{color:#2f6a3b}.cel-drafts .draft-audio-next{padding:7px 10px;background:rgba(233,137,50,.4);border-radius:8px;font-size:12px;margin-bottom:8px;color:#75421f}.cel-drafts .draft-audio-next[data-complete=true]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-audio-progress .draft-editorial-toolbar{margin:8px 0}.cel-drafts .draft-card-classification .draft-tax-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 9px;border-radius:12px;border:1px solid #e0d8cf;font-size:12px;font-weight:600}.cel-drafts .draft-card-classification .draft-tax-chip .draft-tax-emoji{font-size:18px}.cel-drafts :is(.draft-tax-chip,.draft-tax-token)[data-tone=winter]{background:#e8f4fc!important;color:#285d7e!important;border-color:#c3dfef!important}.cel-drafts :is(.draft-tax-chip,.draft-tax-token)[data-tone=autumn]{background:#fff0df!important;color:#8b451d!important;border-color:#f0d2b2!important}.cel-drafts :is(.draft-tax-chip,.draft-tax-token)[data-tone=nature]{background:#edf6e7!important;color:#426438!important;border-color:#cee4c5!important}.cel-drafts :is(.draft-tax-chip,.draft-tax-token)[data-tone=family]{background:#fcebf0!important;color:#8b4762!important;border-color:#efcbd9!important}.cel-drafts :is(.draft-tax-chip,.draft-tax-token)[data-tone=sun]{background:#fff6d8!important;color:#805a17!important;border-color:#eedda6!important}.cel-drafts :is(.draft-tax-chip,.draft-tax-token)[data-tone=theme]{background:#f1eafb!important;color:#654a86!important;border-color:#ddd0ee!important}.cel-drafts .draft-status[data-status=adaptation_ready]{background:#fff3c4!important;color:#946700!important}.cel-drafts .draft-status[data-status=adaptation_ready]:before{content:"★ ";color:#d39b00}.cel-drafts .draft-stable-header .draft-writing-next-actions{background:#fff3c4;color:#946700}.cel-drafts .draft-format-icon[data-tone=gold],.cel-drafts .draft-writing-next-actions{background:#fff3c4;color:#946700}.cel-drafts .draft-writing-next-actions .dashicons-star-filled{color:#d39b00}.cel-drafts .draft-card-status[data-status=adaptation_ready],.cel-drafts [data-status=adaptation_ready]{background:#fff3c4;color:#946700}.cel-drafts .draft-identity-summary-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;color:#666;font-size:12px}.cel-drafts .draft-identity-summary-head .button{display:inline-flex;align-items:center;gap:5px;font-size:12px}.cel-drafts .draft-identity-summary-head .dashicons{font-size:15px;width:15px;height:15px}.cel-drafts .draft-writing-tags{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px}.cel-drafts .draft-tag-group{display:grid;align-content:start;gap:5px;min-width:0}.cel-drafts .draft-tag-group>strong{font-size:11px;color:#777}.cel-drafts .draft-tag-values{display:flex;flex-wrap:wrap;gap:4px}.cel-drafts .draft-tag-empty{font-size:12px;color:#888}.cel-drafts .draft-identity-dialog{width:min(760px,88vw);max-height:85vh;overflow:auto;box-sizing:border-box;border:1px solid #e8dfd3;border-radius:16px;background:white;padding:22px;color:#75421f}.cel-drafts .draft-identity-dialog::backdrop{background:#30282066}.cel-drafts .draft-identity-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:12px}.cel-drafts .draft-identity-dialog-head h2{margin:0}.cel-drafts .draft-identity-dialog .draft-dialog-actions{align-items:center}.cel-drafts .draft-identity-dialog .draft-dialog-actions small{margin-right:auto}.cel-drafts .dashicons-headphones:before{content:"";display:inline-block;width:1em;height:1em;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27 fill=%27none%27 stroke=%27black%27 stroke-width=%272%27%3E%3Cpath d=%27M3 14v-3a9 9 0 0 1 18 0v3%27/%3E%3Crect x=%273%27 y=%2712%27 width=%275%27 height=%278%27 rx=%272%27/%3E%3Crect x=%2716%27 y=%2712%27 width=%275%27 height=%278%27 rx=%272%27/%3E%3C/svg%3E") center/contain no-repeat;vertical-align:middle}@media(max-width:650px){.cel-drafts .draft-writing-tags{grid-template-columns:repeat(2,minmax(0,1fr))}}.cel-drafts .draft-stable-header.is-writing{border-bottom:1px solid #e6ddd3;border-radius:18px}.cel-drafts .draft-stable-header.is-writing .draft-heading{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:26px}.cel-drafts .draft-stable-header [hidden]{display:none!important}.cel-drafts .draft-writing-identity{display:grid;gap:7px;margin-top:12px}.cel-drafts .draft-writing-identity label{font-size:12px;color:#786354;font-weight:600}.cel-drafts .draft-writing-identity textarea{width:100%;min-height:72px;resize:vertical;border:1px solid #e6ddd3;border-radius:8px;padding:8px 10px}.cel-drafts .draft-writing-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.cel-drafts .draft-stable-header #draft-writing-inline{margin:0;min-width:0}.cel-drafts .draft-writing-progress-head{display:flex;justify-content:space-between;align-items:center;color:#75421f;margin-bottom:8px;font-size:13px}.cel-drafts .draft-original-pct{font-size:22px;color:#a85722}.cel-drafts .draft-original-pct[data-complete=true]{color:#2f6a3b}.cel-drafts .draft-stable-header #draft-writing-inline .draft-workflow-group[open]{display:flex;flex-direction:column;gap:4px;padding:8px}.cel-drafts .draft-stable-header #draft-writing-inline .draft-workflow-row{flex:0 1 auto;display:flex;flex-wrap:nowrap;width:100%;padding:4px 8px!important}.cel-drafts .draft-writing-next-actions{margin-top:8px;padding:8px 10px;border-radius:8px;background:#e5f5e8;color:#2f6a3b;font-size:12px;display:grid;gap:7px}.cel-drafts .draft-writing-next-actions .button{font-size:12px}.cel-drafts .draft-writing-next-actions .dashicons{font-size:15px;width:15px;height:15px;vertical-align:middle}.cel-drafts .draft-title-track[data-tone=green]{background:#e5f5e8;border-radius:8px}.cel-drafts .draft-stable-header.is-writing+.draft-subpanel{border:0}@media(max-width:850px){.cel-drafts .draft-stable-header.is-writing .draft-heading{grid-template-columns:1fr;gap:14px}}.cel-drafts .draft-stable-header{background:#fff;border:1px solid #e6ddd3;border-bottom:0;border-radius:18px 18px 0 0;padding:28px 28px 12px}.cel-drafts .draft-stable-header .draft-adaptation-nav{margin:0 0 16px;padding:6px;background:#eee7dd;border-radius:10px}.cel-drafts .draft-stable-header .draft-heading{margin:0}@media(max-width:782px){.cel-drafts .draft-stable-header{padding:16px 16px 12px}}.cel-drafts .draft-writing-workspace{background:#fff;border:1px solid #e6ddd3;border-radius:18px;margin:18px 0 0;padding:20px 24px 24px;box-shadow:0 4px 20px #6b432008}.cel-drafts .draft-panel:has(>form #draft-writing-inline){background:transparent;border:0;box-shadow:none;padding:0}.cel-drafts .draft-panel:has(>form #draft-writing-inline)>form{display:flow-root}.cel-drafts .draft-panel:has(>form #draft-writing-inline)>form{position:relative}.cel-drafts .draft-panel:has(>form #draft-writing-inline) .draft-subpanel:not([hidden]){position:relative;background:#fff;padding:0 28px 24px;border:1px solid #e6ddd3;border-top:0;border-radius:0 0 18px 18px}.cel-drafts .draft-panel:has(>form #draft-writing-inline) #draft-section-text:not([hidden]){background:transparent;padding:0;border:0}.cel-drafts #draft-section-text:not([hidden])>.draft-writing-inline{margin:0;padding:8px 28px 20px;background:#fff;border:1px solid #e6ddd3;border-top:0;border-radius:0 0 18px 18px}.cel-drafts .draft-panel:has(>form #draft-writing-inline) .draft-savebar{margin:16px 0 0;border:1px solid #e6ddd3;border-radius:12px;background:#fff}@media(max-width:782px){.cel-drafts .draft-panel:has(>form #draft-writing-inline) .draft-subpanel:not([hidden]),.cel-drafts #draft-section-text:not([hidden])>.draft-writing-inline{padding-left:16px;padding-right:16px}}.cel-drafts .draft-writing-workspace .cel-draft-font-control[hidden]{display:none!important}.cel-drafts .draft-inline-editor-options{display:inline-flex!important;align-items:center;gap:8px;padding:4px 8px;vertical-align:middle;border-left:1px solid #ded5cb;box-sizing:border-box}.cel-drafts .draft-writing-workspace .mce-toolbar-grp{display:flex;align-items:center;flex-wrap:wrap}.cel-drafts .draft-inline-editor-options select{font-size:12px;min-height:28px;max-width:145px}.cel-drafts .draft-inline-editor-options .draft-spell-control{font-size:12px;color:#725e4d}.cel-drafts .draft-writing-workspace .draft-page-tools{max-width:1000px}.cel-drafts .draft-writing-workspace .draft-export-actions{margin-left:0}.cel-drafts .draft-writing-workspace .draft-page-tools .draft-export-actions .button{padding:0 6px}@media(max-width:782px){.cel-drafts .draft-writing-workspace{margin-left:0;margin-right:0;padding:12px 10px}}.cel-drafts .draft-workflow-row:has(select[data-status="todo"]):not([hidden]),.cel-drafts .draft-workflow-row:has(select[data-status="correction"]):not([hidden]){background:#fbe9e7;border-radius:7px;outline:none;border-color:#efd0cc}.cel-drafts .draft-workflow-row:has(select[data-status="todo"])>span:first-child:before,.cel-drafts .draft-workflow-row:has(select[data-status="correction"])>span:first-child:before{content:"➜";color:#c44545;font-size:16px;margin-right:8px;display:inline-block}.cel-drafts .draft-local-workflow .draft-workflow-row,.cel-drafts .draft-writing-inline .draft-workflow-row{padding:4px 10px!important;box-sizing:border-box;gap:8px}.cel-drafts .draft-workflow-row>span:first-child{min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.45;flex:1}.cel-drafts .draft-workflow-row select{flex-shrink:0}.cel-drafts .draft-writing-inline{margin:10px 0 14px}.cel-drafts .draft-writing-inline .draft-workflow-top{display:none}.cel-drafts .draft-writing-inline .draft-workflow-group[open]{display:flex;flex-wrap:wrap;gap:8px;padding:10px}.cel-drafts .draft-writing-inline .draft-workflow-group summary{width:100%}.cel-drafts .draft-writing-inline .draft-group-meter{display:none}.cel-drafts .draft-writing-inline .draft-workflow-row{flex:1 1 200px;min-width:0;display:flex;flex-wrap:wrap;gap:6px;border:1px solid #e8dfd3;border-radius:7px;padding:8px;background:white}.cel-drafts .draft-writing-inline .draft-workflow-row select{min-height:28px;height:28px}.cel-drafts #draft-writing-progress-host .draft-workflow-top{display:flex}.cel-drafts nav.draft-main-nav.nav-tab-wrapper{display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:7px;background:#75421f;border:0;border-radius:10px;margin-bottom:12px}.cel-drafts nav.draft-main-nav .nav-tab{display:inline-flex;align-items:center;gap:7px;color:#fff4e8;background:transparent;border:0;border-radius:7px;margin:0;padding:10px 12px;font-size:13px;font-weight:500;line-height:1.4;white-space:nowrap;box-shadow:none}.cel-drafts nav.draft-main-nav .nav-tab .dashicons{font-size:17px;width:17px;height:17px;line-height:17px}.cel-drafts nav.draft-main-nav .nav-tab:hover{background:#90582f;color:white}.cel-drafts nav.draft-main-nav .nav-tab.nav-tab-active{background:#fffaf3;color:#75421f;font-weight:700}.cel-drafts nav.draft-main-nav .nav-tab:focus-visible{outline:2px solid #f5c48e;outline-offset:2px}@media(max-width:700px){.cel-drafts nav.draft-main-nav.nav-tab-wrapper{flex-wrap:nowrap;overflow-x:auto}.cel-drafts nav.draft-main-nav .nav-tab{flex:none}}
 .cel-drafts .draft-identity-panel .draft-classification{border:0;background:transparent;margin:0;padding:0}.cel-drafts .draft-identity-panel .draft-classification>summary{display:none}.cel-drafts .draft-identity-panel .draft-classification-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px 22px;padding:12px 0 18px}.cel-drafts .draft-identity-panel .draft-tax-picker legend{font-size:14px;color:#4f4137;margin-bottom:8px}.cel-drafts .draft-identity-panel .draft-tax-query{border-radius:24px;min-height:44px;padding:8px 18px;background:#fff;border:1px solid #ded5cb;width:100%;font-size:14px}.cel-drafts .draft-identity-panel .draft-tax-selected:empty{display:none}.cel-drafts .draft-identity-panel .draft-event-none{display:none}.cel-drafts .draft-identity-panel .draft-format-choice{margin-top:0;border:0;border-top:1px solid #e8dfd3;border-radius:0;padding:16px 0}.cel-drafts .draft-identity-panel .draft-tax-selected:has(.draft-tax-token){margin-bottom:6px}@media(max-width:650px){.cel-drafts .draft-identity-panel .draft-classification-grid{grid-template-columns:1fr}}.cel-drafts .draft-title-tracking{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cel-drafts .draft-title-track{max-width:230px;padding:6px 10px;border-left:3px solid #e98932;display:grid;gap:4px}.cel-drafts .draft-title-track small{font-size:11px;color:#786354}.cel-drafts .draft-title-track .dashicons{font-size:14px;width:14px;height:14px}.cel-drafts .draft-title-track strong{font-size:12px;color:#75421f}.cel-drafts .draft-title-track[data-tone=orange]{background:rgba(233,137,50,.4);border-radius:8px}.cel-drafts .draft-title-track[data-tone=green]{border-color:#42965b}.cel-drafts .draft-title-track[data-tone=gray]{border-color:#c5bfb9}.cel-drafts .draft-title-next{min-width:180px;max-width:320px;display:grid;gap:4px;padding:8px 12px;border-left:3px solid #e98932;align-self:center;background:rgba(233,137,50,.4);border-radius:8px}.cel-drafts .draft-title-next small{color:#786354;font-size:11px}.cel-drafts .draft-title-next strong{color:#75421f;font-size:13px}.cel-drafts .draft-format-choice{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px;border:1px solid #e8dfd3;border-radius:8px;margin-top:12px}.cel-drafts .draft-format-choice h3{margin:0}.cel-drafts .draft-event-none{color:#786354;font-size:13px}.cel-drafts .draft-tax-selected:has(.draft-tax-token) .draft-event-none{display:none}.cel-drafts select.draft-editorial-status,.cel-drafts select.draft-progress-select,.cel-drafts select.draft-illustration-status,.cel-drafts select.draft-activity-status{font-weight:600;min-width:125px;padding-right:24px}.cel-drafts select.draft-editorial-status:disabled{opacity:1}.cel-drafts select option{font-weight:500}.cel-drafts .draft-workflow>.draft-workflow-meter{display:none}.cel-drafts .draft-workflow-top{margin:8px 0 16px;gap:14px;padding:12px;background:#fcf8f3;border:1px solid #e8dfd3;border-radius:10px}.cel-drafts .draft-workflow-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.cel-drafts .draft-phase-label{background:#fff0df;color:#a85722;padding:5px 8px;border-radius:6px;font-size:12px;font-weight:600}.cel-drafts .draft-phase-label[data-done=true]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-workflow-top .draft-workflow-totals{flex-direction:row;align-items:center;gap:8px}.cel-drafts .draft-workflow-top .draft-workflow-percent{font-size:22px}.cel-drafts .draft-audio-checks{display:grid;gap:8px;margin:8px 0}.cel-drafts .draft-audio-checks[hidden]{display:none!important}.cel-drafts .draft-audio-checks .draft-editorial-label{justify-content:space-between;font-size:13px}.cel-drafts .draft-cover-workspace[hidden],.cel-drafts .draft-reference-download[hidden]{display:none!important}.cel-drafts .draft-cover-drawing{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr);gap:16px}.cel-drafts .draft-cover-assets{display:flex;flex-wrap:wrap;align-items:start;gap:12px}.cel-drafts .draft-cover-assets .draft-media-slot{flex:1;min-width:150px}.cel-drafts .draft-cover-assets .media-preview{min-height:80px}.cel-drafts .draft-cover-assets img{max-height:140px;object-fit:contain}.cel-drafts .draft-cover-milestones{display:grid;gap:7px;margin-top:12px}.cel-drafts .draft-cover-milestones span{font-size:13px;color:#786354}.cel-drafts .draft-cover-milestones span[data-done=true]{color:#2f6a3b}.cel-drafts .draft-cover-milestones span[data-current=true]{color:#a85722;font-weight:600}@media(max-width:850px){.cel-drafts .draft-cover-drawing{grid-template-columns:1fr}}.cel-drafts .draft-act-title~.draft-coloring-indicator{display:inline-flex;align-self:flex-start;width:fit-content;margin-top:4px;white-space:normal}.cel-drafts .draft-coloring-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}.cel-drafts .draft-coloring-indicator{font-size:12px;font-weight:600;color:#a85722;background:#fff0df;border-radius:6px;padding:5px 8px}.cel-drafts .draft-coloring-indicator[data-ready="1"]{color:#2f6a3b;background:#e5f5e8}.cel-drafts .draft-coloring-import{font-size:12px}
 .cel-drafts .draft-local-workflow .draft-workflow-group[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}.cel-drafts .draft-local-workflow .draft-workflow-group summary,.cel-drafts .draft-local-workflow .draft-group-meter{grid-column:1/-1}.cel-drafts .draft-local-workflow .draft-workflow-row{padding:5px 0}.cel-drafts .draft-local-workflow .draft-workflow-row select{min-height:28px;height:28px;line-height:26px;padding-top:0;padding-bottom:0;font-size:12px;border-radius:6px}.cel-drafts .draft-cover-compact{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.cel-drafts .draft-cover-status{padding:8px 0}.cel-drafts #cel-audio-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cel-drafts #cel-audio-rows .page-row{min-width:0;margin:0}.cel-drafts #cel-audio-rows .draft-audio-summary{grid-template-columns:26px minmax(0,1fr) 38px 38px}.cel-drafts #cel-audio-rows .draft-audio-summary audio{grid-column:1/-1;grid-row:2}.cel-drafts #cel-audio-rows .draft-audio-download{grid-column:3;grid-row:1}.cel-drafts #cel-audio-rows .draft-audio-gear{grid-column:4;grid-row:1}@media(max-width:1000px){.cel-drafts #cel-audio-rows,.cel-drafts .draft-local-workflow .draft-workflow-group[open]{grid-template-columns:1fr}}
 .cel-drafts .draft-workflow-top{flex-wrap:wrap}.cel-drafts .draft-workflow-top .draft-workflow-next{margin:0;padding:6px 10px;border:0;border-left:3px solid #e98932;flex:1;min-width:180px;background:transparent;gap:6px;font-size:13px}.cel-drafts .draft-workflow-totals{display:flex;align-items:flex-end;flex-direction:column;gap:2px;margin-left:auto}.cel-drafts .draft-workflow-totals small{color:#786354}
@@ -827,7 +841,7 @@ final class Celestin_Drafts {
     foreach($filter_types as $param=>$config){
      $names=array_intersect_key($terms_by_tax[$config[0]],array_flip(array_map('absint',(array)($d['terms'][$config[0]]??[]))));
      echo '<div class="draft-card-tax" data-kind="'.esc_attr($param).'"><span class="draft-tax-label"><span class="dashicons dashicons-'.esc_attr($config[3]).'" aria-hidden="true"></span>'.esc_html($config[2]).'</span><span class="draft-tax-values">';
-     if($names)foreach($names as $name)echo '<span class="draft-tax-chip">'.esc_html($name).'</span>';else echo '<span class="draft-tax-empty">Non renseigné</span>';
+     if($names)foreach($names as $name)echo self::category_chip($name,$config[0]);else echo '<span class="draft-tax-empty">Non renseigné</span>';
      echo '</span></div>';
     }
     echo '</div><p class="draft-date">Modifié le '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></p></a>';
@@ -845,14 +859,16 @@ final class Celestin_Drafts {
   }
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><input type="hidden" name="draft_subsection" value="'.esc_attr(sanitize_key($_GET['section']??'')).'">';
-  if($tab==='original'){
-   echo '<div class="draft-stable-header"><div class="draft-adaptation-nav" role="tablist" aria-label="Sections du texte original">';
-   foreach(['classification'=>'1- Identité et classement','text'=>'2- Rédaction'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='classification'?'true':'false').'">'.esc_html($label).'</button>';
-   echo '</div>';
+  if($tab==='original')echo '<div class="draft-stable-header is-writing">';
+  if($tab==='audio'){
+   $enabled=self::adaptation_enabled($d,'audio');
+   echo '<div class="draft-stable-header is-writing draft-audio-header"><div class="draft-adaptation-nav" role="tablist" aria-label="Sections audio">';
+   foreach(['text'=>'1- Adaptation du texte','files'=>'2- Fichiers audio','artwork'=>'3- Pochette audio'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
+   echo '</div><div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>Prévoir une adaptation audio</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div>';
   }
   echo '<div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div>';
-  if($tab==='original'){
-   echo '<div class="draft-writing-identity" hidden><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div>';
+  if(in_array($tab,['original','audio'],true)){
+   echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></div><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div>';
   }
   echo '</div>';
   $nextStats=self::workflow_stats($d,(self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book')||!empty($d['illustrations']))?self::workflow_scope($d,'all'):self::workflow_scope($d,'original'));
@@ -862,7 +878,7 @@ final class Celestin_Drafts {
    $writingStats=self::workflow_stats($d,self::workflow_scope($d,'original'));
    $formats=$writingStats['pct']<100?['original'=>'Texte original']:['audio'=>'Adaptation audio','book'=>'Adaptation livre'];
    if($writingStats['pct']===100&&!self::adaptation_enabled($d,'audio')&&!self::adaptation_enabled($d,'book'))$formats=['original'=>'Texte original'];
-   echo '<div class="draft-title-tracking">';
+   echo '<div class="draft-title-tracking" hidden>';
    foreach($formats as $kind=>$label){
     $enabled=$kind==='original'||self::adaptation_enabled($d,$kind);
     $stats=self::workflow_stats($d,self::workflow_scope($d,$kind));
@@ -870,12 +886,29 @@ final class Celestin_Drafts {
     $tone=!$enabled?'gray':($stats['pct']===100?'green':'orange');
     echo '<div class="draft-title-track" data-tone="'.esc_attr($tone).'"><small><span class="dashicons dashicons-'.esc_attr($icon).'" aria-hidden="true"></span> '.esc_html($label).($enabled?' · '.esc_html($stats['done'].'/'.$stats['total']):'').'</small><strong>'.esc_html(!$enabled?'Non prévue':($stats['next']?:'Validé')).'</strong></div>';
    }
-   echo '</div><div class="draft-local-workflow draft-writing-inline" id="draft-writing-inline" hidden><div class="draft-writing-progress-head"><strong>Avancement de la rédaction</strong><strong class="draft-original-pct">'.esc_html($writingStats['pct']).'%</strong></div>';
+   echo '</div><div class="draft-local-workflow draft-writing-inline" id="draft-writing-inline"><div class="draft-writing-progress-head"><strong>Avancement de la rédaction</strong><strong class="draft-original-pct">'.esc_html($writingStats['pct']).'%</strong></div>';
    self::workflow_panel($d,'original');
-   echo '<div class="draft-writing-next-actions" '.($writingStats['pct']===100?'':'hidden').'><span><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> Texte original validé · passer à une adaptation</span><div><button type="submit" class="button" name="operation" value="go_audio"><span class="dashicons dashicons-headphones" aria-hidden="true"></span> Adaptation audio</button> <button type="submit" class="button" name="operation" value="go_book"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span> Adaptation livre</button></div></div></div></div></div>';
+   echo '<div class="draft-writing-next-actions" '.($writingStats['pct']===100?'':'hidden').'><span><span class="dashicons dashicons-star-filled" aria-hidden="true"></span> Prêt pour adaptation · passer à une adaptation</span><div><button type="submit" class="button" name="operation" value="go_audio"><span class="dashicons dashicons-headphones" aria-hidden="true"></span> Adaptation audio</button> <button type="submit" class="button" name="operation" value="go_book"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span> Adaptation livre</button></div></div></div></div></div>';
+  }elseif($tab==='audio'){
+   $audioDraft=$d;$audioDraft['adaptation_enabled']['audio']=true;
+   $audioStats=self::workflow_stats($audioDraft,self::workflow_scope($audioDraft,'audio'));
+   echo '<fieldset id="cel-audio-progress-fields" class="draft-audio-progress" '.disabled(!$enabled,true,false).'><div class="draft-writing-progress-head"><strong>Avancement de l’adaptation audio</strong><strong class="draft-audio-pct">'.esc_html($audioStats['pct']).'%</strong></div><div class="draft-audio-next" aria-live="polite"></div><div hidden><select id="cel-adaptation-status" data-status="'.esc_attr(self::status($d,'audio')).'"><option value="'.esc_attr(self::status($d,'audio')).'"></option></select></div><div class="draft-editorial-toolbar">';
+   self::editorial_select('adaptation_text_status',$d['adaptation_text_status']['audio']??'todo','Statut du texte adapté');echo '</div>';
+   self::workflow_panel($audioDraft,'audio',true);
+   echo '</fieldset></div></div>';
   }else echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div></div>';
   if($tab==='info')self::classification_panel($d);
-  if(in_array($tab,['audio','book'],true)){
+  if(in_array($tab,['original','audio'],true)){
+   echo '<dialog class="draft-identity-dialog draft-identity-panel" aria-labelledby="draft-identity-title"><div class="draft-identity-dialog-head"><h2 id="draft-identity-title">Identité et classement</h2><button type="button" class="button draft-identity-close" aria-label="Fermer">×</button></div>';
+   self::classification_panel($d,true);
+   echo '<div class="draft-format-choice"><h3>Formats envisagés</h3>'.($tab==='original'?'<input type="hidden" name="draft_destinations_present" value="1">':'').'';
+   foreach(['audio'=>'Adaptation audio','book'=>'Adaptation livre'] as $kind=>$label)echo '<label><input type="checkbox" name="draft_destinations['.esc_attr($kind).']" value="1" '.checked(self::adaptation_enabled($d,$kind),true,false).($tab==='audio'?' disabled':'').'> '.esc_html($label).'</label>';
+   echo '</div><div class="draft-dialog-actions"><small>Les modifications seront conservées lors de l’enregistrement de la fiche.</small><button type="button" class="button button-primary draft-identity-close">Appliquer</button></div></dialog>';
+  }
+  if($tab==='audio'){
+   echo '<fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'><section id="draft-section-files" class="draft-subpanel" role="tabpanel" hidden>';self::audio_panel($d);echo '</section><section id="draft-section-artwork" class="draft-subpanel" role="tabpanel" hidden>';self::illustration_library($d,'audio');echo '</section>';
+  }
+  if($tab==='book'){
    $enabled=self::adaptation_enabled($d,$tab);
    echo '<div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>'.($tab==='audio'?'Prévoir une adaptation audio':'Prévoir une adaptation livre').'</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'>';
    echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections de l’adaptation">';
@@ -902,17 +935,12 @@ final class Celestin_Drafts {
    echo '</div><button type="button" class="button" id="cel-add-activity">+ Ajouter une activité</button><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder');echo '</template>';
   }
   if($tab==='original'){
-   echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel" hidden>';
-   self::editor($p?$p->post_content:'','original');
-   echo '</section><section id="draft-section-classification" class="draft-subpanel draft-identity-panel" role="tabpanel">';
-   self::classification_panel($d,true);
-   echo '<div class="draft-format-choice"><h3>Formats envisagés</h3><input type="hidden" name="draft_destinations_present" value="1">';
-   foreach(['audio'=>'Adaptation audio','book'=>'Adaptation livre'] as $kind=>$label)echo '<label><input type="checkbox" name="draft_destinations['.esc_attr($kind).']" value="1" '.checked(self::adaptation_enabled($d,$kind),true,false).'> '.esc_html($label).'</label>';
-   echo '</div></section>';
+   echo '<section id="draft-section-text" class="draft-subpanel">';
+   self::editor($p?$p->post_content:'','original');echo '</section>';
   }
   if($tab==='audio'||$tab==='book'){
    echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel"><div class="draft-editorial-toolbar">';
-   self::editorial_select('adaptation_text_status',$d['adaptation_text_status'][$tab]??'todo','Statut du texte adapté');echo '</div><div class="draft-text-next" aria-live="polite"></div>';
+   if($tab==='book')self::editorial_select('adaptation_text_status',$d['adaptation_text_status'][$tab]??'todo','Statut du texte adapté');echo '</div><div class="draft-text-next" aria-live="polite"'.($tab==='audio'?' hidden':'').'></div>';
    if(empty($d[$tab]))echo '<button name="operation" value="copy" class="button">Dupliquer le texte original</button>';
    self::editor($d[$tab]??'',$tab);
    echo '<label>Annotations et commentaires<textarea name="notes">'.esc_textarea($d[$tab.'_notes']??'').'</textarea></label>';
@@ -989,7 +1017,7 @@ final class Celestin_Drafts {
  idea:['○','#f3f3f3','#6b6b6b','#d8d8d8'],todo:['○','#f3f3f3','#6b6b6b','#d8d8d8'],
  writing:['✎','#fff1e3','#a85722','#edc39d'],working:['✎','#fff1e3','#a85722','#edc39d'],production:['⚙','#fff1e3','#a85722','#edc39d'],
  waiting:['◉','#eaf3ff','#356a9a','#bdd6f2'],review:['◷','#f3ecff','#7a57a8','#d4c1f0'],correction:['⚠','#fdecec','#b34a4a','#e7b5b5'],
- done:['✓','#e7f4ea','#2f6a3b','#b8d8c0'],validated:['✓','#e7f4ea','#2f6a3b','#b8d8c0'],ready:['✓','#e7f4ea','#2f6a3b','#b8d8c0'],published:['●','#d5eddb','#245e31','#a8d0b1'],paused:['Ⅱ','#efe8e1','#7a685a','#d7c8bc'],
+ done:['✓','#e7f4ea','#2f6a3b','#b8d8c0'],validated:['✓','#e7f4ea','#2f6a3b','#b8d8c0'],adaptation_ready:['★','#fff3c4','#946700','#e6c45c'],ready:['✓','#e7f4ea','#2f6a3b','#b8d8c0'],published:['●','#d5eddb','#245e31','#a8d0b1'],paused:['Ⅱ','#efe8e1','#7a685a','#d7c8bc'],
  sketch:['✦','#eaf3ff','#356a9a','#bdd6f2'],line:['✎','#fff1e3','#a85722','#edc39d'],line_done:['✓','#e7f4ea','#2f6a3b','#b8d8c0'],color:['◈','#fce9f3','#9e4274','#eac0d7'],finish:['☀','#fff6d8','#886516','#e5d28e']
  };
  const statusSelector='select.draft-editorial-status,select.draft-progress-select,select.draft-illustration-status,select.draft-activity-status';
@@ -1130,7 +1158,7 @@ final class Celestin_Drafts {
  const adaptationToggle=root.querySelector('#cel-adaptation-enabled'),adaptationFields=root.querySelector('#cel-adaptation-fields'),adaptationStatus=root.querySelector('#cel-adaptation-status');
  if(adaptationToggle&&adaptationFields){
   const refreshAdaptation=()=>{
-   const enabled=adaptationToggle.checked;adaptationFields.disabled=!enabled;
+   const enabled=adaptationToggle.checked;adaptationFields.disabled=!enabled;const audioProgress=root.querySelector('#cel-audio-progress-fields');if(audioProgress)audioProgress.disabled=!enabled;
    const editor=window.tinymce&&tinymce.get(root.querySelector('.cel-wordcount')?.dataset.editor);
    if(editor&&editor.getBody()){if(editor.setMode)editor.setMode(enabled?'design':'readonly');else if(editor.mode?.set)editor.mode.set(enabled?'design':'readonly');}
    root.querySelector('.draft-adaptation-hint').textContent=enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées';
@@ -1243,15 +1271,17 @@ final class Celestin_Drafts {
     if(step==='adapt')value=complete(textSelect.value)?'validated':textSelect.value;
     if(format==='audio'){
      if(['record','listen','listener'].includes(step)&&full)value='validated';
-     if(step==='edit')value=full?'validated':'todo';
-     if(step==='summary')value=summary?'validated':'todo';
+     if(step==='edit'||step==='summary'){
+      const role=step==='edit'?'full':'summary',files=[...root.querySelectorAll('.draft-audio-compact')].filter(r=>r.querySelector('select[name$="[role]"]')?.value===role&&Number(r.querySelector('.media-id')?.value)>0);
+      value=(step==='edit'?full:summary)?'validated':(files[files.length-1]?.querySelector('select[name$="[status]"]')?.value||'todo');
+     }
      if(['summary_record','summary_listen','summary_listener'].includes(step)){
       const candidates=[...root.querySelectorAll('.draft-audio-compact')].filter(r=>r.querySelector('select[name$="[role]"]')?.value==='summary'&&Number(r.querySelector('.media-id')?.value)>0);
       const latest=candidates[candidates.length-1];
       value=summary?'validated':step==='summary_record'?(latest?'validated':'todo'):(latest?.querySelector('select[name$="[checks]['+step.slice(8)+']"]')?.value||'todo');
       if(complete(value))value='validated';
      }
-     if(step==='cover')value=cover?'validated':'todo';
+     if(step==='cover'){const state=coverRow?.querySelector('.draft-cover-drawing-status')?.value;value=cover?'validated':state==='review'?'review':state&&state!=='idea'?'working':'todo';}
     }
     if(value!==null&&[...select.options].some(o=>o.value===value)){select.value=value;select.dataset.status=value;}
    });
@@ -1264,7 +1294,7 @@ final class Celestin_Drafts {
    textNext.textContent=next?'Étape suivante : '+next.dataset.label:'Toutes les étapes de cette phase sont validées.';
    root.querySelector('.draft-workflow')?.dispatchEvent(new Event('change'));
   };
-  root.addEventListener('change',e=>{if(e.target===textSelect||e.target.matches('.draft-audio-compact select,.draft-cover-select,[name="audio_cover_status"]'))refresh();});refresh();
+  root.addEventListener('change',e=>{if(e.target===textSelect||e.target.matches('.draft-audio-compact select,.draft-audio-compact .media-id,.draft-cover-select,.draft-cover-drawing-status,.draft-cover-workspace input,[name="audio_cover_status"]'))refresh();});refresh();
  }
  function refreshAudioChecks(row){
   const role=row.querySelector('select[name$="[role]"]'),status=row.querySelector('select[name$="[status]"]'),checks=row.querySelector('.draft-audio-checks');if(!checks)return;
@@ -1284,8 +1314,14 @@ final class Celestin_Drafts {
     if(pctEl)pctEl.textContent=pct+'%';if(meter){meter.style.width=pct+'%';meter.style.background=pct===100?'#42965b':'#e98932';}if(count)count.textContent=done.length+' / '+rows.length+' étapes validées';if(next)next.textContent=pending?pending.dataset.label:'Toutes les étapes sont validées';
     if(doneList){doneList.replaceChildren();done.forEach(r=>{const li=document.createElement('li');li.textContent=r.dataset.label;doneList.append(li);});if(!done.length){const li=document.createElement('li');li.textContent='Aucune étape validée';doneList.append(li);}}
    }
+   const audioHeader=workflow.closest('#cel-audio-progress-fields');
+   if(audioHeader){
+    const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length)),next=rows.find(r=>r.querySelector('select').value!=='validated');
+    const badge=audioHeader.querySelector('.draft-audio-pct');badge.textContent=pct+'%';badge.dataset.complete=String(pct===100);const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="audio"]');if(icon){icon.dataset.tone=pct===100?'green':pct>0?'orange':'gray';icon.querySelector('small').textContent=pct+'%';}
+    const message=audioHeader.querySelector('.draft-audio-next');message.textContent=next?done+'/'+rows.length+' · '+next.dataset.label:'✓ Adaptation audio validée · '+done+'/'+rows.length;message.dataset.complete=String(!next);
+   }
    const writingHeader=workflow.closest('#draft-writing-inline');
-   if(writingHeader){const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length));writingHeader.querySelector('.draft-original-pct').textContent=pct+'%';writingHeader.querySelector('.draft-original-pct').dataset.complete=String(pct===100);writingHeader.querySelector('.draft-writing-next-actions').hidden=pct!==100;}
+   if(writingHeader){const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length));writingHeader.querySelector('.draft-original-pct').textContent=pct+'%';writingHeader.querySelector('.draft-original-pct').dataset.complete=String(pct===100);writingHeader.querySelector('.draft-writing-next-actions').hidden=pct!==100;const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="original"]');if(icon){icon.dataset.tone=pct===100?'gold':pct>0?'orange':'gray';icon.querySelector('small').textContent=pct+'%';const glyph=icon.querySelector('.dashicons');if(glyph)glyph.className='dashicons dashicons-'+(pct===100?'star-filled':'edit-page');icon.title='Texte original : '+(pct===100?'Prêt pour adaptation · ':'')+pct+' %';icon.setAttribute('aria-label',icon.title);}}
    const pending=rows.find(r=>r.querySelector('select').value!=='validated'),phase=workflow.querySelector('.draft-phase-label');if(phase){const group=pending?.dataset.key.split('/')[0];phase.textContent=!pending?'Validé':group==='writing'?'En écriture / relecture':group==='audio'?(pending.dataset.key.endsWith('/cover')?'En dessin · pochette':'En production audio'):group==='book'?'En préparation du livre':group==='book_finish'?'En finalisation du livre':'En dessin / illustrations';phase.dataset.done=String(!pending);}
    updateStats(rows,workflow.querySelector('.draft-workflow-percent'),workflow.querySelector('.draft-workflow-meter span'),workflow.querySelector('.draft-workflow-count'),workflow.querySelector('.draft-workflow-next-label'));
    workflow.querySelectorAll('.draft-workflow-group').forEach(g=>updateStats([...g.querySelectorAll('.draft-workflow-row')],null,g.querySelector('.draft-group-meter span'),g.querySelector('.draft-group-count')));
@@ -1316,12 +1352,15 @@ final class Celestin_Drafts {
  function refreshClassification(){
   const groups=[...root.querySelectorAll('.draft-tax-picker')];const count=root.querySelector('.draft-classification-count');
   if(count)count.textContent=groups.filter(g=>g.dataset.tax==='cel_book_event'||g.querySelector('.draft-tax-token')).length+' / '+groups.length+' rubriques renseignées';
-  const tags=root.querySelector('.draft-writing-tags');if(tags){tags.replaceChildren();groups.filter(g=>['cel_collection','cel_book_event','cel_book_season'].includes(g.dataset.tax)).forEach(g=>{g.querySelectorAll('.draft-tax-token>span').forEach(label=>{const chip=document.createElement('span');chip.className='draft-tax-token';chip.append(label.cloneNode(true));tags.append(chip);});});}
+  const tags=root.querySelector('.draft-writing-tags');if(tags){
+   tags.replaceChildren();groups.forEach(g=>{const item=document.createElement('div'),heading=document.createElement('strong'),chips=document.createElement('div');item.className='draft-tag-group';heading.textContent=g.dataset.label;chips.className='draft-tag-values';
+    g.querySelectorAll('.draft-tax-token>span').forEach(label=>{const chip=document.createElement('span');chip.className='draft-tax-token';chip.dataset.tone=themeTone(label.textContent,g.dataset.tax);chip.append(label.cloneNode(true));chips.append(chip);});
+    if(!chips.children.length){const empty=document.createElement('span');empty.className='draft-tag-empty';empty.textContent=g.dataset.tax==='cel_book_event'?'Aucun':'Non renseigné';chips.append(empty);}
+    item.append(heading,chips);tags.append(item);
+   });
+  }
  }
- root.querySelectorAll('.draft-tax-picker').forEach(group=>{
-  const query=group.querySelector('.draft-tax-query'),results=group.querySelector('.draft-tax-results'),selected=group.querySelector('.draft-tax-selected'),message=group.querySelector('.draft-tax-message');
-  const options=JSON.parse(group.dataset.options||'[]');
-  const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
+ const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
   const emojiMaps={
    cel_book_event:[[/carnaval/,'🎭'],[/chandeleur/,'🥞'],[/epiphanie/,'👑'],[/fete de la musique/,'🎵'],[/fete des meres/,'🌷'],[/fete des peres/,'👔'],[/grands.meres/,'💐'],[/grands.peres/,'👴'],[/halloween/,'🎃'],[/noel/,'🎄'],[/nouvel an|saint.sylvestre/,'🎆'],[/paques/,'🐣'],[/rentree/,'🎒'],[/saint.nicolas/,'🎁'],[/vacances.*hiver/,'❄️'],[/vacances.*ete/,'☀️'],[/vacances.*printemps/,'🌸'],[/vacances.*automne|toussaint/,'🍂'],[/1er mai|premier mai|muguet/,'🌼'],[/fontaine/,'⛲'],[/anniversaire/,'🎂'],[/saint.valentin/,'💌'],[/14 juillet/,'🎇'],[/vacances/,'🧳']],
    cel_book_season:[[/printemps/,'🌸'],[/ete/,'☀️'],[/automne/,'🍂'],[/hiver/,'❄️']],
@@ -1329,31 +1368,45 @@ final class Celestin_Drafts {
    cel_book_age:[[/^0\s*[-–—àa]\s*3\b/,'👶'],[/^3\s*[-–—àa]\s*6\b/,'🧸'],[/^6\s*[-–—àa]\s*8\b/,'🎒'],[/^8\s*[-–—àa]\s*12\b/,'📚'],[/^0\s*[-–—àa]\s*6\b/,'🧸']],
    cel_collection:[[/crepes?/,'🥞'],[/patisserie|gateau/,'🧁'],[/cuisine|recette/,'🍳'],[/amitie/,'🤝'],[/famille/,'🏡'],[/emotion/,'💛'],[/aventure/,'🧭'],[/nature|environnement/,'🌿'],[/animaux/,'🐾'],[/ecole/,'🎒'],[/peur/,'😨'],[/joie/,'😊'],[/tristesse/,'💧'],[/colere/,'😠'],[/entraide|solidarite/,'🤝'],[/decouverte/,'🔎'],[/humour/,'😄'],[/tradition/,'🎉'],[/difference/,'🌈'],[/quotidien/,'🏠'],[/courage/,'💪'],[/partage/,'🤲']]
   };
-  function decorateTerm(name){
-   const rules=emojiMaps[group.dataset.tax];if(!rules||/^\p{Extended_Pictographic}/u.test(name))return name;
+  function decorateTerm(name,tax){
+   const rules=emojiMaps[tax];if(!rules||/^\p{Extended_Pictographic}/u.test(name))return name;
    const hit=rules.find(([pattern])=>pattern.test(normalize(name)));
-   return (hit?.[1]||(group.dataset.tax==='cel_book_event'?'🎉':group.dataset.tax==='cel_collection'?'🏷️':group.dataset.tax==='cel_book_month'?'📅':group.dataset.tax==='cel_book_age'?'📖':'🍃'))+' '+name;
+   return (hit?.[1]||(tax==='cel_book_event'?'🎉':tax==='cel_collection'?'🏷️':tax==='cel_book_month'?'📅':tax==='cel_book_age'?'📖':'🍃'))+' '+name;
   }
-  function renderTerm(target,name){
-   const decorated=decorateTerm(name),match=decorated.match(/^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(.*)$/u);
+  function renderTerm(target,name,tax){
+   const decorated=decorateTerm(name,tax),match=decorated.match(/^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(.*)$/u);
    if(!match){target.textContent=decorated;return;}
    const emoji=document.createElement('span');emoji.className='draft-tax-emoji';emoji.textContent=match[1];emoji.setAttribute('aria-hidden','true');
    target.replaceChildren(emoji,document.createTextNode(match[2]));
   }
-  selected.querySelectorAll('.draft-tax-token').forEach(chip=>{const label=chip.querySelector('span');if(label)renderTerm(label,label.textContent);});
+
+ function themeTone(name,tax){
+  const n=normalize(name);
+  if(/noel|hiver|neige|glace|janvier/.test(n))return 'winter';
+  if(/halloween|automne|octobre|citrouille/.test(n))return 'autumn';
+  if(/nature|printemps|jardin|muguet|paques|animaux/.test(n))return 'nature';
+  if(/famille|amitie|meres|peres|amour|emotion/.test(n))return 'family';
+  if(/crepe|cuisine|patisserie|chandeleur|gateau|ete|soleil/.test(n))return 'sun';
+  return tax==='cel_book_event'?'sun':tax==='cel_book_season'?'nature':'theme';
+ }
+ root.querySelectorAll('.draft-tax-chip[data-tax]').forEach(chip=>{const name=chip.textContent;chip.dataset.tone=themeTone(name,chip.dataset.tax);renderTerm(chip,name,chip.dataset.tax);});
+ root.querySelectorAll('.draft-tax-picker').forEach(group=>{
+  const query=group.querySelector('.draft-tax-query'),results=group.querySelector('.draft-tax-results'),selected=group.querySelector('.draft-tax-selected'),message=group.querySelector('.draft-tax-message');
+  const options=JSON.parse(group.dataset.options||'[]');
+  selected.querySelectorAll('.draft-tax-token').forEach(chip=>{const label=chip.querySelector('span');if(label)renderTerm(label,label.textContent,group.dataset.tax);});
   const chosen=()=>new Set([...selected.querySelectorAll('input')].map(i=>Number(i.value)));
   function choose(term){
    if(!chosen().has(Number(term.id))){
     const chip=document.createElement('span');chip.className='draft-tax-token';
     const input=document.createElement('input');input.type='hidden';input.name='terms['+group.dataset.tax+'][]';input.value=term.id;
-    const label=document.createElement('span');renderTerm(label,term.name);
+    const label=document.createElement('span');renderTerm(label,term.name,group.dataset.tax);
     const remove=document.createElement('button');remove.type='button';remove.className='draft-tax-remove';remove.textContent='×';remove.setAttribute('aria-label','Retirer '+term.name);
     chip.append(input,label,remove);selected.append(chip);
    }
    group.classList.remove('is-missing');query.value='';results.hidden=true;refreshClassification();query.focus();results.hidden=true;
   }
   function suggestion(text,action,termName){
-   const b=document.createElement('button');b.type='button';if(termName!==undefined)renderTerm(b,termName);else b.textContent=text;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',action);results.append(b);
+   const b=document.createElement('button');b.type='button';if(termName!==undefined)renderTerm(b,termName,group.dataset.tax);else b.textContent=text;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',action);results.append(b);
   }
   async function create(){
    const name=query.value.trim();if(!name)return;query.disabled=true;message.textContent='Création…';
@@ -1379,8 +1432,15 @@ final class Celestin_Drafts {
   selected.addEventListener('click',e=>{const b=e.target.closest('.draft-tax-remove');if(b){b.closest('.draft-tax-token').remove();refreshClassification();}});
  });
  refreshClassification();
+ const identityDialog=root.querySelector('.draft-identity-dialog');
+ if(identityDialog){
+  root.querySelector('.draft-identity-open')?.addEventListener('click',()=>identityDialog.showModal());
+  identityDialog.querySelectorAll('.draft-identity-close').forEach(b=>b.addEventListener('click',()=>{refreshClassification();identityDialog.close();}));
+  identityDialog.addEventListener('close',refreshClassification);
+ }
  const classification=root.querySelector('.draft-classification'),dialog=root.querySelector('.draft-classification-dialog'),saveForm=classification?.closest('form');
  if(saveForm&&dialog){
+  if(identityDialog&&identityDialog.contains(dialog))saveForm.append(dialog);
   let skipReminder=false,pendingSubmitter=null;
   saveForm.addEventListener('submit',e=>{
    if(skipReminder){skipReminder=false;return;}
@@ -1389,11 +1449,11 @@ final class Celestin_Drafts {
    if(!missing.length)return;
    e.preventDefault();pendingSubmitter=e.submitter;
    dialog.querySelector('.draft-missing-labels').textContent=missing.map(g=>g.dataset.label).join(', ');
-   if(typeof dialog.showModal==='function'){dialog.showModal();}else if(window.confirm('Classement incomplet. Enregistrer quand même ?')){skipReminder=true;saveForm.requestSubmit(pendingSubmitter||undefined);}else{classification.open=true;missing[0].querySelector('input[type="search"]').focus();}
+   if(typeof dialog.showModal==='function'){dialog.showModal();}else if(window.confirm('Classement incomplet. Enregistrer quand même ?')){skipReminder=true;saveForm.requestSubmit(pendingSubmitter||undefined);}else{if(identityDialog&&!identityDialog.open)identityDialog.showModal();classification.open=true;missing[0].querySelector('input[type="search"]').focus();}
   });
   dialog.querySelector('.draft-save-anyway').addEventListener('click',()=>{dialog.close();skipReminder=true;saveForm.requestSubmit(pendingSubmitter||undefined);});
   dialog.querySelector('.draft-complete-classification').addEventListener('click',()=>{
-   dialog.close();classification.open=true;
+   dialog.close();if(identityDialog&&!identityDialog.open)identityDialog.showModal();classification.open=true;
    const missing=[...classification.querySelectorAll('.draft-tax-picker')].filter(g=>['cel_collection'].includes(g.dataset.tax)&&!g.querySelector('.draft-tax-token'));
    missing.forEach(g=>g.classList.add('is-missing'));missing[0]?.querySelector('.draft-tax-query')?.focus();
   });

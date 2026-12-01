@@ -92,7 +92,8 @@ final class Celestin_Drafts {
    $steps[$key]=mb_substr($label,0,180);
    if(count($steps)>=60)break;
   }
-  foreach($defaults as $key=>$label)if(!isset($steps[$key]))$steps[$key]=$label;
+  if(empty($d['audio_steps_explicit']))foreach($defaults as $key=>$label)if(!isset($steps[$key]))$steps[$key]=$label;
+  if(!isset($steps['cover']))$steps['cover']=$defaults['cover'];
   return $steps;
  }
  static function workflow_groups($d){
@@ -119,7 +120,7 @@ final class Celestin_Drafts {
    $steps[$key]=mb_substr($label,0,180);
    if(count($steps)>=60)break;
   }
-  foreach($defaults as $key=>$label)if(!isset($steps[$key]))$steps[$key]=$label;
+  if(empty($d['audio_cover_steps_explicit']))foreach($defaults as $key=>$label)if(!isset($steps[$key]))$steps[$key]=$label;
   return $steps;
  }
  static function cover_step_state($d,$step){
@@ -639,34 +640,21 @@ final class Celestin_Drafts {
   if(isset($v['progress_steps_present'])&&in_array($tab,['original','audio','book'],true)&&($tab==='original'||self::adaptation_enabled($d,$tab))){
    $d['progress_steps'][$tab]=array_values(array_intersect(array_keys(self::progress_steps($tab)),array_map('sanitize_key',(array)($v['progress_steps']??[]))));
   }
-  if($tab==='audio'&&self::adaptation_enabled($d,'audio')&&isset($v['audio_steps_config'])){
-   $config=json_decode((string)$v['audio_steps_config'],true);
-   if(is_array($config)&&count($config)<=60){
-    $ordered=[];$existing=self::audio_steps($d);
+  if($tab==='audio'&&self::adaptation_enabled($d,'audio')){
+   foreach(['audio_steps_config'=>['audio_steps','audio_steps_explicit',self::audio_default_steps(),true],'audio_cover_steps_config'=>['audio_cover_steps_config','audio_cover_steps_explicit',self::cover_default_steps(),false]] as $field=>$spec){
+    if(!isset($v[$field]))continue;
+    [$storage,$explicit,$defaults,$isAudio]=$spec;
+    $config=json_decode((string)$v[$field],true);
+    if(!is_array($config)||count($config)>60||array_values($config)!==$config)continue;
+    $ordered=[];$valid=true;
     foreach($config as $item){
-     if(!is_array($item)||!is_string($item['id']??null)||!is_string($item['title']??null))continue;
+     if(!is_array($item)||!is_string($item['id']??null)||!is_string($item['title']??null)){$valid=false;break;}
      $key=$item['id'];$label=trim(sanitize_text_field($item['title']));
-     if($label===''||(!isset($existing[$key])&&!preg_match('/^custom_[a-z0-9_]{1,60}$/D',$key)))continue;
+     if($label===''||isset($ordered[$key])||(!isset($defaults[$key])&&!preg_match('/^custom_[a-z0-9_]{1,60}$/D',$key))){$valid=false;break;}
      $ordered[$key]=mb_substr($label,0,180);
     }
-    foreach($existing as $key=>$label)if(!isset($ordered[$key]))$ordered[$key]=$label;
-    if(count($ordered)<=60)$d['audio_steps']=$ordered;
-   }
-  }
-  if($tab==='audio'&&self::adaptation_enabled($d,'audio')){
-   if(isset($v['audio_cover_steps_config'])){
-    $config=json_decode((string)$v['audio_cover_steps_config'],true);
-    if(is_array($config)&&count($config)<=60){
-     $ordered=[];$existing=self::cover_steps($d);
-     foreach($config as $item){
-      if(!is_array($item)||!is_string($item['id']??null)||!is_string($item['title']??null))continue;
-      $key=$item['id'];$label=trim(sanitize_text_field($item['title']));
-      if($label===''||(!isset($existing[$key])&&!preg_match('/^custom_[a-z0-9_]{1,60}$/D',$key)))continue;
-      $ordered[$key]=mb_substr($label,0,180);
-     }
-     foreach($existing as $key=>$label)if(!isset($ordered[$key]))$ordered[$key]=$label;
-     if(count($ordered)<=60)$d['audio_cover_steps_config']=$ordered;
-    }
+    if(!$valid||($isAudio&&!isset($ordered['cover'])))continue;
+    $d[$storage]=$ordered;$d[$explicit]=true;
    }
    foreach(self::cover_steps($d) as $step=>$label){
     if(empty($v['audio_cover_changed'][$step])||!isset($v['audio_cover_steps'][$step]))continue;
@@ -1086,6 +1074,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact[data-version-expanded=false]{padding:6px 8px!important}
 .cel-drafts .draft-status[data-status=audio_production],.cel-drafts .draft-status[data-status=book_production],.cel-drafts .draft-status[data-status=combined_production],.cel-drafts .draft-status[data-status=adaptation_pending]{background:#fff0dd;color:#9a501d}
 .cel-drafts .draft-status[data-status=ready]:before{content:"✓ ";color:#35623c}
+.cel-drafts .draft-audio-step-edit .draft-step-remove{display:inline-flex;align-items:center;justify-content:center;min-width:28px;color:#a64b45;border-color:#e5cdc5;background:#fff}.cel-drafts .draft-audio-step-edit .draft-step-remove:hover{color:#8e302b;background:#fbe9e7;border-color:#d6a29c}.cel-drafts .draft-step-remove .dashicons{font-size:15px;width:15px;height:15px}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1177,7 +1166,7 @@ final class Celestin_Drafts {
    $stepsConfig=[];foreach(self::audio_steps($audioDraft) as $key=>$title)$stepsConfig[]=['id'=>$key,'title'=>$title];
    $coverConfig=[];foreach(self::cover_steps($audioDraft) as $key=>$title)$coverConfig[]=['id'=>$key,'title'=>$title];
    echo '<input type="hidden" name="audio_cover_steps_config" value="'.esc_attr(wp_json_encode($coverConfig)).'">';
-   echo '<input type="hidden" name="audio_steps_config" value="'.esc_attr(wp_json_encode($stepsConfig)).'"><dialog class="draft-audio-steps-dialog" aria-labelledby="draft-audio-steps-title"><div class="draft-identity-dialog-head"><h2 id="draft-audio-steps-title">Modifier les étapes</h2><button type="button" class="button draft-audio-steps-cancel" aria-label="Fermer">×</button></div><p>Glisse les étapes pour changer leur ordre. Les statuts existants sont conservés.</p><section class="draft-workflow-edit-section"><h3>Production audio</h3><div class="draft-audio-steps-list"></div><button type="button" class="button draft-audio-steps-add">+ Ajouter une étape</button></section><section class="draft-workflow-edit-section"><h3>Atelier dessin</h3><small>Créer la pochette audio</small><div class="draft-cover-steps-list draft-audio-steps-list"></div><button type="button" class="button draft-cover-steps-add">+ Ajouter une étape</button></section><div class="draft-dialog-actions"><button type="button" class="button draft-audio-steps-cancel">Annuler</button><button type="button" class="button button-primary draft-audio-steps-apply">Appliquer</button></div></dialog>';
+   echo '<input type="hidden" name="audio_steps_config" value="'.esc_attr(wp_json_encode($stepsConfig)).'"><dialog class="draft-audio-steps-dialog" aria-labelledby="draft-audio-steps-title"><div class="draft-identity-dialog-head"><h2 id="draft-audio-steps-title">Modifier les étapes</h2><button type="button" class="button draft-audio-steps-cancel" aria-label="Fermer">×</button></div><p>Glisse les étapes pour changer leur ordre ou utilise la corbeille pour en retirer. Les statuts des étapes conservées restent inchangés. Les suppressions prennent effet après Appliquer.</p><section class="draft-workflow-edit-section"><h3>Production audio</h3><div class="draft-audio-steps-list"></div><button type="button" class="button draft-audio-steps-add">+ Ajouter une étape</button></section><section class="draft-workflow-edit-section"><h3>Atelier dessin</h3><small>Créer la pochette audio</small><div class="draft-cover-steps-list draft-audio-steps-list"></div><button type="button" class="button draft-cover-steps-add">+ Ajouter une étape</button></section><div class="draft-dialog-actions"><button type="button" class="button draft-audio-steps-cancel">Annuler</button><button type="button" class="button button-primary draft-audio-steps-apply">Appliquer</button></div></dialog>';
    echo '</fieldset></div></div>';
   }else echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div></div>';
   if($tab==='info')self::classification_panel($d);
@@ -1614,7 +1603,7 @@ final class Celestin_Drafts {
  const illRows=root.querySelector('#cel-illustration-rows');if(illRows)new MutationObserver(records=>{records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1&&node.matches('.draft-illustration-row'))refreshIllustrationMilestones(node);}));}).observe(illRows,{childList:true});
  root.addEventListener('change',e=>{if(e.target.matches('.draft-illustration-status'))refreshIllustrationMilestones(e.target.closest('.draft-illustration-row'));});
  const textSelect=root.querySelector('[name="adaptation_text_status"]'),textNext=root.querySelector('.draft-text-next');
- if(textSelect&&textNext){
+ if(textNext&&(textSelect||root.querySelector('#cel-audio-progress-fields'))){
   const refresh=()=>{
    const format=root.querySelector('[name="tab"]').value,group=format==='audio'?'audio':'book';
    const complete=v=>['done','validated'].includes(v);
@@ -1623,7 +1612,7 @@ final class Celestin_Drafts {
    const coverRow=root.querySelector('.draft-cover-workspace:not([hidden])');const cover=!!Number(coverRow?.querySelector('input[name$="[image]"]')?.value)&&coverRow?.querySelector('.draft-cover-drawing-status')?.value==='done';
    const rows=[...root.querySelectorAll('.draft-workflow-row')].filter(row=>row.dataset.key.startsWith(group+'/'));
    rows.forEach(row=>{const step=row.dataset.key.split('/')[1],select=row.querySelector('select');if(row.dataset.manual==='1')return;let value=null;
-    if(step==='adapt')value=complete(textSelect.value)?'validated':textSelect.value;
+    if(step==='adapt'&&textSelect)value=complete(textSelect.value)?'validated':textSelect.value;
     if(format==='audio'){
      if(['record','listen','listener'].includes(step)&&full)value='validated';
      if(step==='edit'||step==='summary'){
@@ -1671,7 +1660,7 @@ final class Celestin_Drafts {
   });
  }
  function audioWorkflowPriority(steps){
-  const adapted=steps.some(step=>step.id==='adapt'&&step.state==='validated');
+  const adapted=!steps.some(step=>step.id==='adapt')||steps.some(step=>step.id==='adapt'&&step.state==='validated');
   const chains=audioStepChains(steps.map(step=>step.id)),unlocked={narration:true,summary:true};
   return steps.map((step,i)=>{
    const done=step.state==='validated',chain=chains[i];
@@ -1681,7 +1670,7 @@ final class Celestin_Drafts {
   });
  }
  function audioGroupAlerts(steps){
-  const adapted=steps.some(step=>step.id==='adapt'&&step.state==='validated');
+  const adapted=!steps.some(step=>step.id==='adapt')||steps.some(step=>step.id==='adapt'&&step.state==='validated');
   return {production:steps.some(step=>step.id!=='cover'&&step.state!=='validated'),drawing:adapted&&steps.some(step=>step.id==='cover'&&step.state!=='validated')};
  }
  if(workflow){
@@ -1706,7 +1695,7 @@ final class Celestin_Drafts {
     }
     audioRows.forEach((row,i)=>{const select=row.querySelector('select');row.hidden=false;row.dataset.future=String(priorities[i]);select.dataset.status=select.value;});
     if(coverTask){
-     let unlocked=steps.some(step=>step.id==='adapt'&&step.state==='validated');
+     let unlocked=!steps.some(step=>step.id==='adapt')||steps.some(step=>step.id==='adapt'&&step.state==='validated');
      coverTask.querySelectorAll('.draft-cover-subtask').forEach(sub=>{
       const select=sub.querySelector('select'),done=select.value==='validated';
       sub.dataset.future=String(!unlocked&&!done);select.dataset.status=select.value;
@@ -1811,7 +1800,10 @@ final class Celestin_Drafts {
    handle.addEventListener('dragend',()=>{item.classList.remove('is-dragging');dragging=null;renumberSteps(target);});
    item.addEventListener('dragover',e=>{if(!dragging||dragging===item||dragging.parentNode!==target)return;e.preventDefault();const rect=item.getBoundingClientRect();target.insertBefore(dragging,e.clientY<rect.top+rect.height/2?item:item.nextElementSibling);renumberSteps(target);});
    item.addEventListener('drop',e=>{if(dragging?.parentNode!==target)return;e.preventDefault();renumberSteps(target);});
-   item.append(handle,number,input,up,down);target.append(item);renumberSteps(target);return input;
+   const remove=document.createElement('button');remove.type='button';remove.className='button draft-step-remove';remove.title='Supprimer cette étape';remove.setAttribute('aria-label','Supprimer cette étape');
+   const trash=document.createElement('span');trash.className='dashicons dashicons-trash';trash.setAttribute('aria-hidden','true');remove.append(trash);
+   remove.addEventListener('click',()=>{item.remove();renumberSteps(target);});
+   item.append(handle,number,input,up,down,remove);target.append(item);renumberSteps(target);return input;
   }
   root.querySelector('.draft-audio-steps-open')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();list.replaceChildren();coverList.replaceChildren();JSON.parse(stepsConfig.value).filter(item=>item.id!=='cover').forEach(item=>addStepItem(item.id,item.title));JSON.parse(coverConfig.value).forEach(item=>addStepItem(item.id,item.title,coverList));stepsDialog.showModal();});
   stepsDialog.querySelectorAll('.draft-audio-steps-cancel').forEach(button=>button.addEventListener('click',()=>stepsDialog.close()));
@@ -1823,6 +1815,8 @@ final class Celestin_Drafts {
    const config=readConfig(list);if(!config)return;
    const drawingConfig=readConfig(coverList);if(!drawingConfig)return;
    const existing=new Map([...group.querySelectorAll('.draft-workflow-row')].map(row=>[row.dataset.key.split('/')[1],row]));
+   const keep=new Set(config.map(step=>step.id));
+   for(const [id,row] of existing)if(!keep.has(id)&&id!=='cover')row.remove();
    for(const step of config){
     let row=existing.get(step.id);
     if(!row){
@@ -1839,6 +1833,8 @@ final class Celestin_Drafts {
    const coverRows=workflow.querySelector('.draft-cover-task-children');
    if(coverRows){
     const existingCover=new Map([...coverRows.querySelectorAll('.draft-cover-subtask')].map(row=>[row.dataset.step,row]));
+    const keepDrawing=new Set(drawingConfig.map(step=>step.id));
+    for(const [id,row] of existingCover)if(!keepDrawing.has(id))row.remove();
     for(const step of drawingConfig){
      let row=existingCover.get(step.id);
      if(!row){

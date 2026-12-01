@@ -217,7 +217,8 @@ final class Celestin_Drafts {
  static function workflow_scope($d,$format='all'){
   $groups=self::workflow_groups($d);
   if($format==='all')return $groups;
-  if($format==='audio')return isset($groups['audio'])?array_filter($groups,static fn($key)=>$key==='audio'||str_starts_with($key,'act-'),ARRAY_FILTER_USE_KEY):[];
+  if($format==='audio')return array_intersect_key($groups,['audio'=>true]);
+  if($format==='audio_workspace')return isset($groups['audio'])?array_intersect_key($groups,['audio'=>true])+self::activity_drawing_groups($d):[];
   $out=[];
   foreach($groups as $key=>$info){
    if($key==='writing'||($format==='audio'&&$key==='audio')||($format==='book'&&in_array($key,['book','book_finish'],true)))$out[$key]=$info;
@@ -277,7 +278,7 @@ final class Celestin_Drafts {
   echo '</div>';
  }
  static function workflow_panel($d,$format='all',$compact=false){
-  $groups=self::workflow_scope($d,$format);$stats=self::workflow_stats($d,$groups);
+  $groups=self::workflow_scope($d,$compact&&$format==='audio'?'audio_workspace':$format);$stats=self::workflow_stats($d,$format==='audio'?self::workflow_scope($d,'audio'):$groups);
   $titles=['all'=>'Avancement global de l’histoire','original'=>'Avancement du texte original','audio'=>'Avancement de l’adaptation audio','book'=>'Avancement de l’adaptation livre'];
   echo '<div class="draft-workflow" data-cover-illustration="'.esc_attr(!empty($d['covers']['audio_cover'])?'ill-'.$d['covers']['audio_cover']:'').'"><input type="hidden" name="workflow_present" value="1"><div class="draft-workflow-top"><div class="draft-workflow-heading"><h2>'.esc_html($titles[$format]).'</h2><span class="draft-phase-label">'.esc_html(self::phase_label($stats)).'</span></div><div class="draft-workflow-next"><strong>Prochaine étape :</strong><span class="draft-workflow-next-label">'.esc_html($stats['next']?:'Toutes les étapes sont validées').'</span></div><div class="draft-workflow-totals"><strong class="draft-workflow-percent">'.esc_html($stats['pct']).'%</strong><small class="draft-workflow-count">'.esc_html($stats['done'].' / '.$stats['total'].' étapes validées').'</small></div></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
   if($format==='all'){
@@ -357,6 +358,18 @@ final class Celestin_Drafts {
   foreach($steps as $key=>$label)echo '<label><input type="checkbox" name="progress_steps[]" value="'.esc_attr($key).'" '.checked(in_array($key,$done,true),true,false).'>'.esc_html($label).'</label>';
   echo '</div></details>';
  }
+ static function cover_activity_ready($d){
+  $key=$d['covers']['audio_cover']??'';
+  return $key!==''&&self::media($d['illustrations'][$key]['image']??0,'image')&&self::media($d['activities'][$key]['image']??0,'image');
+ }
+ static function activity_progress($d){
+  $groups=self::activity_drawing_groups($d);$stats=self::workflow_stats($d,$groups);
+  $cover=self::adaptation_enabled($d,'audio');$coverReady=$cover&&self::cover_activity_ready($d);
+  $total=$stats['total']+($cover?1:0);$done=$stats['done']+($coverReady?1:0);
+  $created=$coverReady?1:0;
+  foreach($groups as $key=>$info){$one=self::workflow_stats($d,[$key=>$info]);if($one['total']&&$one['total']===$one['done'])$created++;}
+  return ['pct'=>$total?($done===$total?100:min(99,(int)round(100*$done/$total))):0,'created'=>$created,'count'=>count($groups)+($cover?1:0)];
+ }
  static function format_icons($d){
   $html='<span class="draft-format-icons">';
   foreach(['original'=>['edit-page','Texte original'],'audio'=>['format-audio','Audio'],'book'=>['book','Livre']] as $format=>$info){
@@ -364,6 +377,11 @@ final class Celestin_Drafts {
    $status=self::status($d,$format);$tone='neutral';
    $pct=self::progress_percent($d,$format);$label=$info[1].' : '.self::statuses()[$status].' · '.$pct.' %';
    $html.='<span class="draft-format-icon" data-format="'.esc_attr($format).'" data-tone="'.esc_attr($tone).'" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'">'.($format==='audio'?'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/></svg>':'<span class="dashicons dashicons-'.esc_attr($info[0]).'" aria-hidden="true"></span>').'<small>'.esc_html($pct).'%</small></span>';
+  }
+  $activity=self::activity_progress($d);
+  if(self::adaptation_enabled($d,'audio')||$activity['count']){
+   $label='Activités : '.$activity['pct'].' % · '.$activity['created'].' / '.$activity['count'].' activités créées';
+   $html.='<span class="draft-format-icon draft-format-activity" data-format="activities" data-tone="neutral" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'"><span class="dashicons dashicons-art" aria-hidden="true"></span><span class="draft-activity-icon-values"><small>'.esc_html($activity['pct']).'%</small><span class="draft-activity-icon-count">'.esc_html($activity['created'].' / '.$activity['count']).' activités créées</span></span></span>';
   }
   return $html.'</span>';
  }
@@ -695,7 +713,7 @@ final class Celestin_Drafts {
     $d=self::save_activities($id,$activityData,$d,true);
    }
    $d['audio_activity_include']=array_values(array_filter(array_map('sanitize_key',array_keys((array)($v['audio_activity_include']??[]))),static fn($key)=>isset($d['activities'][$key])));
-   $d['audio_cover_include']=!empty($v['audio_cover_include']);
+   $d['audio_cover_include']=true;
    $d['audio_publication']=[
     'narration'=>absint($v['audio_publish_narration']??0),'teaser'=>absint($v['audio_publish_teaser']??0),
     'read_text'=>!empty($v['audio_publish_read_text']),'date'=>sanitize_text_field($v['audio_publish_date']??''),
@@ -731,7 +749,7 @@ final class Celestin_Drafts {
    }
   }
   if(isset($v['workflow_present'])&&in_array($tab,['progress','original','audio','book','illustrations'],true)&&(!in_array($tab,['audio','book'],true)||self::adaptation_enabled($d,$tab))){
-   foreach(self::workflow_scope($d,in_array($tab,['progress','illustrations'],true)?'all':$tab) as $group=>$info)foreach($info[1] as $step=>$label){
+   foreach(self::workflow_scope($d,in_array($tab,['progress','illustrations'],true)?'all':($tab==='audio'?'audio_workspace':$tab)) as $group=>$info)foreach($info[1] as $step=>$label){
     if(($group==='audio'&&$step==='cover')||!isset($v['workflow'][$group][$step]))continue;
     $state=sanitize_key($v['workflow'][$group][$step]);
     if(in_array($state,['todo','working','review','correction','validated','paused'],true)){
@@ -1177,6 +1195,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-header :is(.draft-pub-card,.draft-pub-cover-activity,.draft-pub-cover-file,.draft-activity-compact,.draft-linked-activity,.draft-audio-role-group,.draft-audio-compact,.draft-media-slot,.draft-workflow-group,.draft-identity-classification-box),.cel-drafts .draft-activity-quick-create .draft-quick-media,.cel-drafts .draft-existing-dialog .draft-existing-activity{box-shadow:0 2px 6px rgba(80,52,30,.075)}
 .cel-drafts .draft-audio-header :is(.draft-pub-card,.draft-workflow-group,.draft-audio-role-group){box-shadow:0 3px 9px rgba(80,52,30,.09)}
 @media(max-width:480px){.cel-drafts .draft-pub-cover-files{grid-template-columns:1fr}}
+.cel-drafts .draft-activity-icon-values{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap}.cel-drafts .draft-activity-icon-count{font-size:9px;line-height:1.15;font-weight:500}.cel-drafts .draft-stable-header .draft-title-with-play .draft-activity-icon-count{font-size:10px;font-weight:500}.cel-drafts .draft-cover-required{display:flex;gap:5px;align-items:center;color:#75421f;font-size:12px;margin:8px 0}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1394,7 +1413,7 @@ final class Celestin_Drafts {
  }
  static function audio_activities_panel($d,$id){
   $cover=$d['covers']['audio_cover']??'';
-  echo '<section class="draft-pub-card"><h3>Activités de l’histoire</h3><div class="draft-pub-cover-activity"><strong>Coloriage de la pochette audio</strong><div class="draft-pub-cover-files"><div class="draft-pub-cover-file"><strong>Fichier à colorier</strong><div class="draft-pub-coloring-preview draft-pub-cover-file-preview"></div><p class="draft-pub-coloring-state" aria-live="polite"></p></div><div class="draft-pub-cover-file"><strong>Exemple colorié / solution</strong><div class="draft-pub-colored-preview draft-pub-cover-file-preview"></div><p class="draft-pub-colored-state" aria-live="polite"></p></div></div><label><input type="checkbox" name="audio_cover_include" value="1" '.checked($d['audio_cover_include']??true,true,false).'> Inclure le coloriage dans la mini-histoire</label><small>Les deux fichiers sont récupérés automatiquement depuis l’onglet 3 : le tracé noir et l’illustration finale en couleurs.</small></div><div id="cel-activity-rows">';
+  echo '<section class="draft-pub-card"><h3>Activités de l’histoire</h3><div class="draft-pub-cover-activity"><strong>Coloriage de la pochette audio</strong><div class="draft-pub-cover-files"><div class="draft-pub-cover-file"><strong>Fichier à colorier</strong><div class="draft-pub-coloring-preview draft-pub-cover-file-preview"></div><p class="draft-pub-coloring-state" aria-live="polite"></p></div><div class="draft-pub-cover-file"><strong>Exemple colorié / solution</strong><div class="draft-pub-colored-preview draft-pub-cover-file-preview"></div><p class="draft-pub-colored-state" aria-live="polite"></p></div></div><div class="draft-cover-required"><span class="dashicons dashicons-lock" aria-hidden="true"></span> Inclus automatiquement à chaque publication audio</div><small>Les deux fichiers sont récupérés automatiquement depuis l’onglet 3 : le tracé noir et l’illustration finale en couleurs.</small></div><div id="cel-activity-rows">';
   $keys=array_unique(array_merge(array_keys((array)($d['illustrations']??[])),array_keys((array)($d['activities']??[]))));
   foreach($keys as $key)if($key!==$cover)self::activity_row($d,$key,true);
   echo '</div><div class="draft-linked-activity-list"></div><div class="draft-activity-action-bar"><button type="button" class="button button-primary" id="cel-add-activity">+ Créer une activité</button><button type="button" class="button draft-existing-open"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Associer une activité</button></div><dialog class="draft-file-dialog draft-activity-quick-create" aria-label="Nouvelle activité"><div class="draft-file-dialog-head"><h3>Nouvelle activité</h3><button type="button" class="button draft-quick-activity-cancel" aria-label="Fermer">×</button></div><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><label>Consigne / idée (facultatif)<textarea class="draft-quick-activity-note" rows="3" placeholder="Ce que l’enfant devra faire…"></textarea></label><div class="draft-quick-media-grid"><div class="draft-quick-media" data-quick-media="image"><strong class="draft-quick-media-label">Fichier de l’activité</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div><div class="draft-quick-media" data-quick-media="model"><strong class="draft-quick-media-label">Réponse / solution</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div></div><small>Classement et lien avec l’histoire automatiques. Les fichiers restent facultatifs.</small><div class="draft-dialog-actions"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></dialog><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
@@ -1451,6 +1470,8 @@ final class Celestin_Drafts {
   $text=sanitize_textarea_field(html_entity_decode(wp_strip_all_tags(str_replace(['</p>','</div>','<br>','<br/>','<br />'],["</p>\n","</div>\n","\n","\n","\n"],$body)),ENT_QUOTES,'UTF-8'));
   if(!$preview){
    $audioScope=self::workflow_scope($d,'audio');$stats=self::workflow_stats($d,array_intersect_key($audioScope,['audio'=>true]));
+   if(!self::cover_activity_ready($d))return self::publication_notice($d,'error','Le coloriage de la pochette est obligatoire : importe le tracé noir et l’illustration finale dans l’onglet 3.');
+   $activityType=get_post_type_object('cel_coloriage');if(!$activityType||!current_user_can($activityType->cap->publish_posts))return self::publication_notice($d,'error','Permission de publication du coloriage manquante.');
    if($stats['done']!==$stats['total']||!$audio||!$teaser||!$cover||!trim($d['summary']??'')||!trim($text)||$title==='Sans titre')return self::publication_notice($d,'error','Termine les étapes et sélectionne les fichiers validés, le résumé écrit, le texte original et l’illustration finale avant publication.');
    $type=get_post_type_object('cel_histoire');if(!$type||!current_user_can($type->cap->publish_posts))return self::publication_notice($d,'error','Permission de publication manquante.');
   }
@@ -1482,7 +1503,8 @@ final class Celestin_Drafts {
   $characters=self::publication_relation_ids($cfg['characters']??[],'cel_personnage');
   $activities=self::publication_relation_ids($cfg['activities']??[],'cel_coloriage');
   $activityKeys=(array)($d['audio_activity_include']??[]);
-  if(!empty($d['audio_cover_include'])&&$coverKey!==''&&!empty($d['activities'][$coverKey]['image']))$activityKeys[]=$coverKey;
+  if($coverKey!==''&&!empty($d['activities'][$coverKey]['image']))array_unshift($activityKeys,$coverKey);
+  $coverPublished=false;
   foreach(array_unique($activityKeys) as $key){
    $a=self::activity_defaults($d,$key);$isCover=$key===$coverKey;
    if($isCover&&!empty($a['image'])){$a['title']=$a['title']&&$a['title']!=='Pochette audio'?$a['title']:'Coloriage – '.$title;$a['status']='ready';$a['model']=self::media($d['illustrations'][$coverKey]['image']??0,'image');}
@@ -1503,8 +1525,9 @@ final class Celestin_Drafts {
     $saved=wp_update_post(wp_slash($activityPost),true);
     if(is_wp_error($saved))continue;
    }
-   if(in_array(get_post_status($pid),['publish','future'],true)){$activities[]=$pid;$d['activities'][$key]['status']=get_post_status($pid)==='publish'?'published':'ready';}
+   if(in_array(get_post_status($pid),['publish','future'],true)){$activities[]=$pid;$d['activities'][$key]['status']=get_post_status($pid)==='publish'?'published':'ready';if($isCover&&(get_post_status($pid)==='publish'||($status==='future'&&get_post_status($pid)==='future')))$coverPublished=true;}
   }
+  if(!$preview&&!$coverPublished)return self::publication_notice($d,'error','Le coloriage obligatoire n’a pas pu être publié. Vérifie sa fiche avant de relancer la mise en ligne.');
   $relations=(array)get_post_meta($target,'_cel_relations',true);
   $managed=(array)get_post_meta($target,'_cel_draft_managed_relations',true);
   foreach(['cel_personnage'=>$characters,'cel_coloriage'=>$activities] as $type=>$ids){
@@ -2114,14 +2137,15 @@ final class Celestin_Drafts {
    }
    const audioHeader=workflow.closest('#cel-audio-progress-fields');
    if(audioHeader){
-    const {done,total,pct}=workflowProgress(countableWorkflowRows(rows));
+    const {done,total,pct}=workflowProgress(countableWorkflowRows(rows.filter(row=>row.dataset.key.startsWith('audio/'))));
     const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="audio"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Audio : '+done.length+' / '+total+' étapes validées · '+pct+' %';icon.setAttribute('aria-label',icon.title);}
+    refreshActivityProgressIcon();
 
    }
    const writingHeader=workflow.closest('#draft-writing-inline');
    if(writingHeader){const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length));writingHeader.querySelector('.draft-writing-next-actions').hidden=pct!==100;const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="original"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Texte original : '+(pct===100?'Prêt pour adaptation · ':'')+pct+' %';icon.setAttribute('aria-label',icon.title);}}
    const pending=workflowProgress(countableWorkflowRows(rows)).pending,phase=workflow.querySelector('.draft-phase-label');if(phase){const group=pending?.key.split('/')[0];phase.textContent=!pending?'Validé':group==='writing'?'En écriture / relecture':group==='audio'?(pending.key.startsWith('audio/cover/')?'En dessin · pochette':'En production audio'):group==='book'?'En préparation du livre':group==='book_finish'?'En finalisation du livre':'En dessin / illustrations';phase.dataset.done=String(!pending);}
-   updateStats(rows,workflow.querySelector('.draft-workflow-percent'),workflow.querySelector('.draft-workflow-meter span'),workflow.querySelector('.draft-workflow-count'),workflow.querySelector('.draft-workflow-next-label'));
+   updateStats(audioHeader?rows.filter(row=>row.dataset.key.startsWith('audio/')):rows,workflow.querySelector('.draft-workflow-percent'),workflow.querySelector('.draft-workflow-meter span'),workflow.querySelector('.draft-workflow-count'),workflow.querySelector('.draft-workflow-next-label'));
    workflow.querySelectorAll('.draft-workflow-group').forEach(g=>updateStats([...g.querySelectorAll('.draft-workflow-row')],null,g.querySelector('.draft-group-meter span'),g.querySelector('.draft-group-count')));
    workflow.querySelectorAll('.draft-overview-card[data-enabled="1"]').forEach(card=>{const keys=JSON.parse(card.dataset.keys);updateStats(rows.filter(r=>keys.includes(r.dataset.key)),card.querySelector('.draft-overview-percent'),card.querySelector('.draft-overview-meter span'),card.querySelector('.draft-overview-count'),card.querySelector('.draft-overview-next'),card.querySelector('.draft-overview-done'));});
   };
@@ -2653,6 +2677,20 @@ final class Celestin_Drafts {
  if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;if(kind==='audio'){const settings=row.querySelector('.draft-audio-edit');if(settings?.open)settings.close();}let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(row.matches('.draft-activity-compact'))updateActivitySummary(row);if(kind==='image'&&slot.querySelector('input[name$="[reference]"]')){const link=slot.parentElement.querySelector('.draft-reference-download');if(link){link.href=a.url;link.hidden=false;}}if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}b.classList.remove('cel-media');b.classList.add('draft-audio-new-version');b.textContent='+ Ajouter une nouvelle version audio';slot.querySelector('.media-id').dispatchEvent(new Event('change',{bubbles:true}));}});f.open();}
  });
  root.addEventListener('input',e=>{let row=e.target.closest('.page-row');if(!row)return;if(e.target.matches('.page-text'))row.querySelector('.page-preview').textContent=e.target.value;if(e.target.matches('.page-layout'))row.querySelector('.spread').classList.toggle('single',e.target.value==='single');});
+ function activityProgressFromChains(chains,coverReady){
+  const states=chains.flat(),total=states.length+1,done=states.filter(state=>state==='validated').length+(coverReady?1:0);
+  return {pct:done===total?100:Math.min(99,Math.round(100*done/total)),created:(coverReady?1:0)+chains.filter(chain=>chain.length&&chain.every(state=>state==='validated')).length,count:chains.length+1};
+ }
+ function refreshActivityProgressIcon(){
+  const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="activities"]'),progress=root.querySelector('#cel-audio-progress-fields');
+  if(!icon||!progress)return;
+  const workspace=root.querySelector('.draft-cover-workspace:not([hidden])');
+  const coverReady=!!(Number(workspace?.querySelector('input[name$="[image]"]')?.value)&&Number(workspace?.querySelector('input[name$="[coloring_image]"]')?.value));
+  const chains=[...progress.querySelectorAll('.draft-activity-drawing')].map(group=>[...group.querySelectorAll('.draft-workflow-state')].map(field=>field.value));
+  const {pct,created,count}=activityProgressFromChains(chains,coverReady);
+  icon.querySelector('small').textContent=pct+'%';icon.querySelector('.draft-activity-icon-count').textContent=created+' / '+count+' activités créées';
+  icon.title='Activités : '+pct+' % · '+created+' / '+count+' activités créées';icon.setAttribute('aria-label',icon.title);
+ }
  function refreshPublication(){
   if(!root.querySelector('[name="audio_publication_present"]'))return;
   const workspace=root.querySelector('.draft-cover-workspace:not([hidden])');
@@ -2683,10 +2721,11 @@ final class Celestin_Drafts {
   });
   const steps=[...root.querySelectorAll('#cel-audio-progress-fields select.draft-workflow-state,#cel-audio-progress-fields select.draft-cover-substate')].filter(field=>!field.closest('.draft-cover-task-heading,.draft-activity-drawing'));
   const completed=steps.every(field=>field.value==='validated');
-  const checks=[['Étapes de production et dessin validées',completed],['Résumé écrit renseigné',!!root.querySelector('#draft-common-summary')?.value.trim()],['Narration validée',results.full],['Teaser validé',results.summary],['Illustration finale disponible',!!cover]];
+  const checks=[['Étapes de production et dessin validées',completed],['Résumé écrit renseigné',!!root.querySelector('#draft-common-summary')?.value.trim()],['Narration validée',results.full],['Teaser validé',results.summary],['Illustration finale disponible',!!cover],['Coloriage obligatoire prêt',!!cover&&!!coloring]];
   const checklist=root.querySelector('.draft-pub-checklist');
   if(checklist){const signature=JSON.stringify(checks);if(checklist.dataset.signature!==signature){checklist.dataset.signature=signature;checklist.replaceChildren();checks.forEach(([label,ok])=>{const line=document.createElement('div');line.className='draft-pub-check';line.dataset.ready=String(!!ok);line.textContent=(ok?'✓ ':'➜ ')+label;checklist.append(line);});}}
   const mode=root.querySelector('[name="audio_publish_mode"]');const date=root.querySelector('.draft-pub-date');if(date)date.hidden=mode?.value!=='schedule';
+  refreshActivityProgressIcon();
  }
  function refreshExistingActivities(){
   const panel=root.querySelector('.draft-existing-activities');if(!panel)return;

@@ -386,11 +386,10 @@ final class Celestin_Drafts {
  }
  static function activity_progress($d){
   $groups=self::activity_drawing_groups($d);$stats=self::workflow_stats($d,$groups);
-  $cover=self::adaptation_enabled($d,'audio');$coverReady=$cover&&self::cover_activity_ready($d);
-  $total=$stats['total']+($cover?1:0);$done=$stats['done']+($coverReady?1:0);
-  $created=$coverReady?1:0;
+  $total=$stats['total'];$done=$stats['done'];$created=0;$count=count($groups);
   foreach($groups as $key=>$info){$one=self::workflow_stats($d,[$key=>$info]);if($one['total']&&$one['total']===$one['done'])$created++;}
-  return ['pct'=>$total?($done===$total?100:min(99,(int)round(100*$done/$total))):0,'created'=>$created,'count'=>count($groups)+($cover?1:0)];
+  foreach(self::associated_activity_ids($d) as $pid){$snapshot=self::associated_activity_snapshot($pid);if(!$snapshot)continue;$steps=$snapshot['steps'];$n=count($steps);$valid=count(array_filter($steps,static fn($step)=>$step['state']==='validated'));$total+=$n;$done+=$valid;$count++;if($n&&$valid===$n)$created++;}
+  return ['pct'=>$total?($done===$total?100:min(99,(int)round(100*$done/$total))):0,'created'=>$created,'count'=>$count];
  }
  static function format_icons($d){
   $html='<span class="draft-format-icons">';
@@ -401,7 +400,7 @@ final class Celestin_Drafts {
    $html.='<span class="draft-format-icon" data-format="'.esc_attr($format).'" data-tone="'.esc_attr($tone).'" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'">'.($format==='audio'?'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/></svg>':'<span class="dashicons dashicons-'.esc_attr($info[0]).'" aria-hidden="true"></span>').'<small>'.esc_html($pct).'%</small></span>';
   }
   $activity=self::activity_progress($d);
-  if(self::adaptation_enabled($d,'audio')||$activity['count']){
+  if($activity['count']){
    $label='Activités : '.$activity['pct'].' % · '.$activity['created'].' / '.$activity['count'].' activités créées';
    $html.='<span class="draft-format-icon draft-format-activity" data-format="activities" data-tone="neutral" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'"><span class="dashicons dashicons-art" aria-hidden="true"></span><span class="draft-activity-icon-values"><small>'.esc_html($activity['pct']).'%</small><span class="draft-activity-icon-count">'.esc_html($activity['created'].' / '.$activity['count']).' activités créées</span></span></span>';
   }
@@ -810,7 +809,7 @@ final class Celestin_Drafts {
     $d['activity_destinations'][$key]=['audio'=>!empty($v['activity_destinations'][$key]['audio']),'book'=>!empty($v['activity_destinations'][$key]['book'])];
     if($d['activity_destinations'][$key]['audio'])$d['audio_activity_include'][]=$key;
    }
-   $d['audio_publication']['activities']=self::publication_relation_ids($v['audio_publish_activities']??[],'cel_coloriage');
+   $d['audio_publication']['activities']=array_values(array_filter(self::publication_relation_ids($v['audio_publish_activities']??[],'cel_coloriage'),static fn($pid)=>!self::is_cover_activity_post($pid)));
    $d['shared_activity_associations_saved']=true;
   }
   if($tab==='audio'&&self::adaptation_enabled($d,'audio')&&isset($v['audio_publication_present'])){
@@ -1346,6 +1345,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-story-card-progress{align-content:center}
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-card-more{margin-top:0}
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-date{margin-top:auto}
+.cel-drafts .draft-associated-workflow{margin:12px 0}.cel-drafts .draft-associated-workflow>strong{display:block;color:#75421f;margin:6px 0}.cel-drafts .draft-associated-step{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px}.cel-drafts .draft-associated-step strong{font-size:12px;color:#786354;white-space:nowrap}.cel-drafts .draft-associated-step[data-state=validated] strong{color:#35623c}.cel-drafts .draft-associated-step[data-state=validated]{background:#f1f8f2}.cel-drafts .draft-linked-activity .button{flex:none}
 </style>';
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
@@ -1471,9 +1471,9 @@ final class Celestin_Drafts {
    $notice=get_transient('cel_draft_publish_notice_'.get_current_user_id());if($notice){delete_transient('cel_draft_publish_notice_'.get_current_user_id());echo '<div class="notice notice-'.($notice[0]==='error'?'error':'success').' inline"><p>'.esc_html($notice[1]).'</p></div>';}
    echo '<div class="draft-shared-activities-layout"><div class="draft-audio-extra-fields draft-shared-activities-main">';
    self::audio_activities_panel($d,$id);
-   echo '</div><div class="draft-shared-activities-workflow draft-audio-progress" id="cel-activity-progress-fields" data-cover-planned="'.(self::adaptation_enabled($d,'audio')?'1':'0').'" data-cover-ready="'.(self::cover_activity_ready($d)?'1':'0').'"><section class="draft-pub-card"><h3>Atelier dessin · Activités</h3><div class="draft-workflow"><input type="hidden" name="workflow_present" value="1"><div class="draft-activity-drawing-list">';
+   echo '</div><div class="draft-shared-activities-workflow draft-audio-progress" id="cel-activity-progress-fields" data-cover-planned="0" data-cover-ready="0"><section class="draft-pub-card"><h3>Atelier dessin · Activités</h3><div class="draft-workflow"><input type="hidden" name="workflow_present" value="1"><div class="draft-activity-drawing-list">';
    foreach(self::activity_drawing_groups($d) as $group=>$info)self::activity_drawing_block($d,$group,$info);
-   echo '</div><template class="draft-activity-drawing-template">';self::activity_drawing_block([],'act-activity-placeholder',['Création de l’activité',self::activity_drawing_steps('Coloriage')]);echo '</template></div></section></div></div>';
+   echo '</div><div class="draft-associated-workflow-list"></div><template class="draft-activity-drawing-template">';self::activity_drawing_block([],'act-activity-placeholder',['Création de l’activité',self::activity_drawing_steps('Coloriage')]);echo '</template></div></section></div></div>';
   }
   if($tab==='original'){
    echo '<section id="draft-section-text" class="draft-subpanel">';
@@ -1543,37 +1543,34 @@ final class Celestin_Drafts {
   }
   echo '</div><a target="_blank" rel="noopener" href="'.esc_url(admin_url('post-new.php?post_type='.$type)).'">+ Créer un personnage</a><small>Les nouveaux personnages apparaissent après actualisation de cette histoire.</small></details>';
  }
- static function published_activity_picker($chosen){
+ static function published_activity_picker($chosen,$excluded=[]){
   $posts=get_posts(['post_type'=>'cel_coloriage','post_status'=>['publish','draft','pending','private','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']);
   $published=[];$private=[];
-  foreach($posts as $post){if(!current_user_can('read_post',$post->ID))continue;if($post->post_status==='publish')$published[]=$post;else $private[]=$post;}
-  echo '<dialog class="draft-file-dialog draft-existing-dialog" aria-label="Associer une activité"><div class="draft-file-dialog-head"><h3>Associer une activité</h3><button type="button" class="button draft-existing-cancel" aria-label="Fermer">×</button></div><section class="draft-pub-card draft-pub-picker draft-existing-activities"><div class="draft-existing-heading"><h3>Activités déjà publiées</h3><span class="draft-existing-count" aria-live="polite"></span></div><p class="description">Associe les activités qui existent déjà sur le site, sans les dupliquer.</p><input type="search" class="draft-pub-search" placeholder="Rechercher une activité…" aria-label="Rechercher une activité"><div class="draft-existing-filters" aria-label="Filtrer les activités"><button type="button" class="button" data-activity-filter="all" aria-pressed="true">Toutes</button><button type="button" class="button" data-activity-filter="linked" aria-pressed="false">Associées</button></div><div class="draft-pub-pick-list draft-existing-list">';
+  foreach($posts as $post){if(!current_user_can('read_post',$post->ID)||in_array((int)$post->ID,$excluded,true)||self::is_cover_activity_post($post->ID))continue;if($post->post_status==='publish')$published[]=$post;else $private[]=$post;}
+  echo '<dialog class="draft-file-dialog draft-existing-dialog" aria-label="Associer une activité"><div class="draft-file-dialog-head"><h3>Associer une activité</h3><button type="button" class="button draft-existing-cancel" aria-label="Fermer">×</button></div><section class="draft-pub-card draft-pub-picker draft-existing-activities"><div class="draft-existing-heading"><h3>Activités disponibles</h3><span class="draft-existing-count" aria-live="polite"></span></div><p class="description">Associe les activités de ton atelier, même celles encore en préparation.</p><input type="search" class="draft-pub-search" placeholder="Rechercher une activité…" aria-label="Rechercher une activité"><div class="draft-existing-filters" aria-label="Filtrer les activités"><button type="button" class="button" data-activity-filter="all" aria-pressed="true">Toutes</button><button type="button" class="button" data-activity-filter="linked" aria-pressed="false">Associées</button></div><div class="draft-pub-pick-list draft-existing-list">';
   foreach($published as $post)self::existing_activity_card($post,$chosen);
   echo '</div><p class="draft-existing-empty" hidden>Aucune activité trouvée.</p>';
   if($private){echo '<details class="draft-existing-private"><summary>Activités en préparation ('.count($private).')</summary><div class="draft-pub-pick-list">';foreach($private as $post)self::existing_activity_card($post,$chosen);echo '</div></details>';}
   echo '</section><div class="draft-dialog-actions"><button type="button" class="button draft-existing-cancel">Annuler</button><button type="button" class="button button-primary draft-existing-confirm">Appliquer les associations</button></div></dialog>';
  }
  static function existing_activity_card($post,$chosen){
-  $checked=in_array((int)$post->ID,$chosen,true);$image=get_post_thumbnail_id($post->ID)?:absint(get_post_meta($post->ID,'_cel_section_image_principal',true));$type=(string)get_post_meta($post->ID,'_cel_f_type',true);
-  echo '<label class="draft-pub-pick draft-existing-activity" data-linked="'.($checked?'true':'false').'"><span class="draft-existing-thumb">'.($image?wp_get_attachment_image($image,'thumbnail',false,['loading'=>'lazy']):'<span class="dashicons dashicons-format-image" aria-hidden="true"></span>').'</span><span class="draft-existing-copy"><strong>'.esc_html($post->post_title?:'Activité sans titre').'</strong><small>'.esc_html($type?:'Activité').' · '.esc_html($post->post_status==='publish'?'Publié':'En préparation').'</small></span><span class="draft-existing-select"><input type="checkbox" class="draft-existing-choice" value="'.esc_attr($post->ID).'" '.checked($checked,true,false).'><span class="draft-existing-select-text">'.($checked?'Associée':'Associer').'</span></span></label>';
+  $checked=in_array((int)$post->ID,$chosen,true);$image=get_post_thumbnail_id($post->ID)?:absint(get_post_meta($post->ID,'_cel_section_image_principal',true));$type=(string)get_post_meta($post->ID,'_cel_f_type',true);$snapshot=self::associated_activity_snapshot($post->ID);$state=$snapshot['state']??['label'=>'En préparation','pct'=>0];
+  echo '<label class="draft-pub-pick draft-existing-activity" data-activity-steps="'.esc_attr(wp_json_encode($snapshot['steps']??[])).'" data-activity-url="'.esc_url(self::activities_url(['activity'=>$post->ID])).'" data-linked="'.($checked?'true':'false').'"><span class="draft-existing-thumb">'.($image?wp_get_attachment_image($image,'thumbnail',false,['loading'=>'lazy']):'<span class="dashicons dashicons-format-image" aria-hidden="true"></span>').'</span><span class="draft-existing-copy"><strong>'.esc_html($post->post_title?:'Activité sans titre').'</strong><small>'.esc_html($type?:'Activité').' · '.esc_html($state['label'].' · '.$state['pct'].'%').'</small></span><span class="draft-existing-select"><input type="checkbox" class="draft-existing-choice" value="'.esc_attr($post->ID).'" '.checked($checked,true,false).'><span class="draft-existing-select-text">'.($checked?'Associée':'Associer').'</span></span></label>';
  }
  static function audio_activities_panel($d,$id){
   $cover=$d['covers']['audio_cover']??'';
   echo '<input type="hidden" name="shared_activities_present" value="1"><section class="draft-pub-card"><h3>Activités de l’histoire</h3>';
-  if(self::adaptation_enabled($d,'audio')){
-  echo '<div class="draft-pub-cover-activity"><strong>Coloriage de la pochette audio</strong><div class="draft-pub-cover-files"><div class="draft-pub-cover-file"><strong>Fichier à colorier</strong><div class="draft-pub-coloring-preview draft-pub-cover-file-preview">'.(!empty($d['activities'][$cover]['image'])?wp_get_attachment_image($d['activities'][$cover]['image'],'medium'):'Aucun fichier sélectionné').'</div><p class="draft-pub-coloring-state">'.(!empty($d['activities'][$cover]['image'])?'✓ Récupéré automatiquement':'Tracé noir à importer').'</p></div><div class="draft-pub-cover-file"><strong>Exemple colorié / solution</strong><div class="draft-pub-colored-preview draft-pub-cover-file-preview">'.(!empty($d['illustrations'][$cover]['image'])?wp_get_attachment_image($d['illustrations'][$cover]['image'],'medium'):'Aucun fichier sélectionné').'</div><p class="draft-pub-colored-state">'.(!empty($d['illustrations'][$cover]['image'])?'✓ Récupéré automatiquement':'Illustration finale à importer').'</p></div></div><a href="'.esc_url(self::url(['id'=>$id,'tab'=>'audio','section'=>'artwork'])).'">Voir la pochette</a></div>';
-  }
   echo '<div id="cel-activity-rows">';
   $keys=array_unique(array_merge(array_keys((array)($d['illustrations']??[])),array_keys((array)($d['activities']??[]))));
   foreach($keys as $key)if($key!==$cover)self::activity_row($d,$key,true);
-  echo '</div><div class="draft-linked-activity-list"></div><div class="draft-activity-action-bar"><button type="button" class="button button-primary" id="cel-add-activity">+ Créer une activité</button><button type="button" class="button draft-existing-open"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Associer une activité</button></div><dialog class="draft-file-dialog draft-activity-quick-create" aria-label="Nouvelle activité"><div class="draft-file-dialog-head"><h3>Nouvelle activité</h3><button type="button" class="button draft-quick-activity-cancel" aria-label="Fermer">×</button></div><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><label>Consigne / idée (facultatif)<textarea class="draft-quick-activity-note" rows="3" placeholder="Ce que l’enfant devra faire…"></textarea></label><div class="draft-quick-media-grid"><div class="draft-quick-media" data-quick-media="image"><strong class="draft-quick-media-label">Fichier de l’activité</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div><div class="draft-quick-media" data-quick-media="model"><strong class="draft-quick-media-label">Réponse / solution</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div></div><small>Classement et lien avec l’histoire automatiques. Les fichiers restent facultatifs.</small><div class="draft-dialog-actions"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></dialog><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
-  $chosen=self::publication_relation_ids(!empty($d['shared_activity_associations_saved'])?(array)($d['audio_publication']['activities']??[]):array_merge((array)($d['audio_publication']['activities']??[]),self::publication_linked_ids($d,'cel_coloriage')),'cel_coloriage');
+  echo '</div><div class="draft-linked-activity-list"></div><div class="draft-activity-action-bar"><a class="button button-primary" href="'.esc_url(self::activities_url(['new'=>1,'from_story'=>$id])).'">+ Créer une activité</a><button type="button" class="button draft-existing-open"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Associer une activité</button></div><dialog class="draft-file-dialog draft-activity-quick-create" aria-label="Nouvelle activité"><div class="draft-file-dialog-head"><h3>Nouvelle activité</h3><button type="button" class="button draft-quick-activity-cancel" aria-label="Fermer">×</button></div><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><label>Consigne / idée (facultatif)<textarea class="draft-quick-activity-note" rows="3" placeholder="Ce que l’enfant devra faire…"></textarea></label><div class="draft-quick-media-grid"><div class="draft-quick-media" data-quick-media="image"><strong class="draft-quick-media-label">Fichier de l’activité</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div><div class="draft-quick-media" data-quick-media="model"><strong class="draft-quick-media-label">Réponse / solution</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div></div><small>Classement et lien avec l’histoire automatiques. Les fichiers restent facultatifs.</small><div class="draft-dialog-actions"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></dialog><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
+  $chosen=self::associated_activity_ids($d);
   $owned=[];foreach((array)($d['activities']??[]) as $a)if(!empty($a['post_id']))$owned[]=absint($a['post_id']);
   $chosen=array_values(array_diff($chosen,$owned));
   echo '<div class="draft-linked-activity-values" hidden>';
   foreach($chosen as $linkedId)echo '<input type="hidden" name="audio_publish_activities[]" value="'.esc_attr($linkedId).'">';
   echo '</div><p class="description">Les activités non prêtes restent privées.</p></section>';
-  self::published_activity_picker($chosen);
+  self::published_activity_picker($chosen,$owned);
  }
  static function publication_activity_state($d,$key){
   $a=self::activity_defaults($d,$key);$pid=absint($a['post_id']??0);
@@ -1607,6 +1604,39 @@ final class Celestin_Drafts {
   if($title!==''&&!in_array(mb_strtolower($title),['pochette audio','illustration principale'],true))return $title;
   return $fallback?:'Illustration sans titre';
  }
+
+ static function is_cover_activity_post($pid){
+  $owner=absint(get_post_meta($pid,'_cel_draft_source',true));$key=(string)get_post_meta($pid,'_cel_draft_activity_key',true);
+  if(!$owner||!$key)return false;$source=(array)get_post_meta($owner,self::META,true);return $key===($source['covers']['audio_cover']??'')||str_starts_with($key,'audio-cover-');
+ }
+ static function associated_activity_ids($d){
+  $ids=(array)($d['audio_publication']['activities']??[]);
+  if(empty($d['shared_activity_associations_saved']))$ids=array_merge($ids,self::publication_linked_ids($d,'cel_coloriage'));
+  $owned=[];foreach((array)($d['activities']??[]) as $a)if(!empty($a['post_id']))$owned[]=absint($a['post_id']);
+  return array_values(array_filter(array_diff(self::publication_relation_ids($ids,'cel_coloriage'),$owned),static fn($pid)=>!self::is_cover_activity_post($pid)));
+ }
+ static function associated_activity_snapshot($pid){
+  $post=get_post($pid);if(!$post||$post->post_type!=='cel_coloriage'||!current_user_can('read_post',$pid)||self::is_cover_activity_post($pid))return null;
+  $owner=absint(get_post_meta($pid,'_cel_draft_source',true));$key=sanitize_key(get_post_meta($pid,'_cel_draft_activity_key',true));
+  if($owner&&$key&&self::get($owner)){
+   $d=(array)get_post_meta($owner,self::META,true);$a=self::activity_defaults($d,$key);$group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;
+  }else{$d=self::independent_activity_data($post);$key='activity-independent';$a=$d['activities'][$key];$group='act-'.$key;}
+  $steps=[];foreach(self::activity_drawing_steps($a['type']) as $step=>$label)$steps[]=['label'=>$label,'state'=>in_array($post->post_status,['publish','future'],true)?'validated':self::workflow_state($d,$group,$step)];
+  return ['activity'=>$a,'state'=>self::publication_activity_state($d,$key),'steps'=>$steps,'url'=>self::activities_url(['activity'=>$pid])];
+ }
+ static function activity_story_picker($pid,$preselect=0){
+  echo '<details class="draft-activity-details" open><summary>Histoires associées</summary><input type="hidden" name="activity_story_links_present" value="1"><p class="description">Association dans l’atelier, même si l’histoire n’est pas encore publiée.</p><div class="draft-tax-choices">';
+  foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $story){if(!current_user_can('edit_post',$story->ID))continue;$data=(array)get_post_meta($story->ID,self::META,true);$checked=($pid&&in_array($pid,self::associated_activity_ids($data),true))||(!$pid&&$preselect===$story->ID);echo '<label><input type="checkbox" name="activity_story_links[]" value="'.esc_attr($story->ID).'" '.checked($checked,true,false).'>'.esc_html($story->post_title).'</label>';}
+  echo '</div></details>';
+ }
+ static function save_activity_story_links($pid,$v){
+  if(empty($v['activity_story_links_present']))return;
+  $wanted=array_map('absint',(array)($v['activity_story_links']??[]));
+  foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'fields'=>'ids']) as $sid){
+   if(!current_user_can('edit_post',$sid))continue;$d=(array)get_post_meta($sid,self::META,true);$old=self::associated_activity_ids($d);$new=in_array((int)$sid,$wanted,true)?array_values(array_unique(array_merge($old,[$pid]))):array_values(array_diff($old,[$pid]));
+   if($new===$old)continue;$d['audio_publication']['activities']=$new;$d['shared_activity_associations_saved']=true;update_post_meta($sid,self::META,wp_slash($d));
+  }
+ }
  static function activity_catalog(){
   $rows=[];$owned=[];$associations=[];$publicStories=[];
   foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $story){
@@ -1617,16 +1647,17 @@ final class Celestin_Drafts {
     $a=self::activity_defaults($d,$key);$isCover=$cover!==''&&$key===$cover;if(!$isCover&&trim($a['title'])==='')continue;
     $pid=absint($a['post_id']);if($pid&&get_post_type($pid)==='cel_coloriage')$owned[$pid]=true;
     $state=self::publication_activity_state($d,$key);
+    if($isCover)continue;
     if($isCover){$state['ready']=self::cover_activity_ready($d);$state['pct']=50*((int)!empty($a['image'])+(int)!empty($d['illustrations'][$key]['image']));$state['label']=$state['ready']?'Prêt à publier':'En préparation';}
     $status=$state['post_status']==='publish'?'published':($state['ready']?'ready':(in_array($a['status'],['ready','published'],true)?'production':$a['status']));
     if($state['post_status']==='publish'){$state['pct']=100;$state['label']='Publié';}elseif($state['post_status']==='future')$state['label']='Programmé';
     $rows[]=['pid'=>$pid,'thumbnail'=>self::media($isCover?($d['illustrations'][$key]['image']??0):($a['model']??0),'image')?:self::media($a['image']??0,'image'),'title'=>$isCover?self::cover_activity_title($d,$story->post_title):$a['title'],'type'=>$a['type'],'resume'=>$a['resume'],'status'=>$status,'label'=>$state['label'],'pct'=>$state['pct'],'stories'=>[$story->post_title],'terms'=>!empty($a['custom_terms'])?$a['terms']:($d['terms']??[]),'automatic'=>$isCover,'url'=>self::activities_url(['story'=>$story->ID,'activity_key'=>$isCover?'__cover':$key]),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
    }
-   if(self::adaptation_enabled($d,'audio')&&$cover==='')$rows[]=['pid'=>0,'title'=>self::cover_activity_title($d,$story->post_title),'type'=>'Coloriage','resume'=>'','status'=>'idea','label'=>'En préparation','pct'=>0,'stories'=>[$story->post_title],'terms'=>$d['terms']??[],'automatic'=>true,'url'=>self::activities_url(['story'=>$story->ID,'activity_key'=>'__cover']),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
+
   }
   foreach($rows as &$row)if($row['pid']&&!empty($associations[$row['pid']]))$row['stories']=array_values(array_unique(array_merge($row['stories'],$associations[$row['pid']])));unset($row);
   foreach(get_posts(['post_type'=>'cel_coloriage','post_status'=>['draft','pending','private','publish','future'],'numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $post){
-   if(isset($owned[$post->ID])||!current_user_can('read_post',$post->ID))continue;
+   if(isset($owned[$post->ID])||!current_user_can('read_post',$post->ID)||self::is_cover_activity_post($post->ID))continue;
    $d=self::independent_activity_data($post);$a=$d['activities']['activity-independent'];$state=self::publication_activity_state($d,'activity-independent');$names=$associations[$post->ID]??[];
    foreach((array)($a['relations']['cel_histoire']??[]) as $sid)if(get_post_type($sid)==='cel_histoire')$names[]=$publicStories[$sid]??get_the_title($sid);
    $status=$post->post_status==='publish'?'published':($state['ready']?'ready':(in_array($a['status'],['ready','published'],true)?'production':$a['status']));
@@ -1706,6 +1737,7 @@ final class Celestin_Drafts {
   echo '<div class="draft-panel"><form class="draft-independent-form" data-cover="'.($cover?'true':'false').'" method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_independent_activity_save');echo '<input type="hidden" name="action" value="cel_independent_activity_save"><input type="hidden" name="activity_id" value="'.esc_attr($id).'"><input type="hidden" name="linked_story" value="'.esc_attr($storyId).'"><input type="hidden" name="linked_key" value="'.esc_attr($key).'"><div class="draft-shared-activities-layout"><div class="draft-shared-activities-main"><section class="draft-pub-card"><h3>Informations et fichiers</h3>';
   self::activity_row($d,'activity-independent',false);
+  if(!$story)self::activity_story_picker($id,absint($_GET['from_story']??0));
   if($cover)echo '<p class="description">Les fichiers sont partagés avec la pochette audio. Une modification des images crée une version à valider dans la pochette. Le coloriage est publié avec l’audio.</p>';
   echo '</section></div><div class="draft-shared-activities-workflow"><section class="draft-pub-card"><div class="draft-activity-workflow-heading"><h3>Atelier dessin · Activité</h3><strong class="draft-independent-percent">'.esc_html($stats['pct']).'%</strong></div><div class="draft-workflow"><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
   echo '<div class="draft-activity-drawing-list">';self::activity_drawing_block($d,'act-activity-independent',$info);
@@ -1772,6 +1804,7 @@ final class Celestin_Drafts {
   if($model)update_post_meta($id,'_cel_section_image_modele_colore',$model);else delete_post_meta($id,'_cel_section_image_modele_colore');
   foreach(self::taxonomies() as $tax=>$label)if(is_object_in_taxonomy('cel_coloriage',$tax))wp_set_object_terms($id,array_values(array_filter(array_map('absint',(array)($row['terms'][$tax]??[])),static fn($tid)=>term_exists($tid,$tax))),$tax);
   $relations=(array)get_post_meta($id,'_cel_relations',true);foreach(['cel_livre','cel_histoire','cel_personnage'] as $kind)$relations[$kind]=self::publication_relation_ids($row['relations'][$kind]??[],$kind);update_post_meta($id,'_cel_relations',$relations);
+  self::save_activity_story_links($id,$v);
   if($publish&&$complete){$result=wp_update_post(['ID'=>$id,'post_status'=>'publish'],true);if(is_wp_error($result))wp_die('Publication impossible.');update_post_meta($id,'_cel_independent_activity_status','published');}
   if($auto)wp_send_json_success(['id'=>$id]);
   wp_safe_redirect(self::activities_url(['activity'=>$id,'saved'=>1]+($publish&&!$complete?['error'=>1]:[])));exit;
@@ -3191,7 +3224,7 @@ final class Celestin_Drafts {
  function refreshActivityProgressIcon(){
   const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="activities"]'),progress=root.querySelector('#cel-activity-progress-fields');
   if(!icon||!progress)return;
-  const chains=[...progress.querySelectorAll('.draft-activity-drawing')].map(group=>[...group.querySelectorAll('.draft-workflow-state')].map(field=>field.value));
+  const chains=[...progress.querySelectorAll('.draft-activity-drawing')].map(group=>[...group.querySelectorAll('.draft-workflow-state,.draft-associated-step')].map(field=>field.dataset.state||field.value));
   const {pct,created,count}=activityProgressFromChains(chains,progress.dataset.coverReady==='1',progress.dataset.coverPlanned==='1');
   icon.querySelector('small').textContent=pct+'%';icon.querySelector('.draft-activity-icon-count').textContent=created+' / '+count+' activités créées';
   icon.title='Activités : '+pct+' % · '+created+' / '+count+' activités créées';icon.setAttribute('aria-label',icon.title);
@@ -3262,7 +3295,7 @@ final class Celestin_Drafts {
    row.querySelector('.draft-existing-select-text').textContent=linked?'Associée':'Associer';
    const match=row.querySelector('.draft-existing-copy').textContent.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr').includes(term);
    row.hidden=!match||(filter==='linked'&&!linked);
-   if(!row.hidden&&row.closest('.draft-existing-list'))visible++;
+   if(!row.hidden){visible++;if(term||filter==='linked')row.closest('.draft-existing-private')?.setAttribute('open','');}
   });
   panel.querySelector('.draft-existing-count').textContent=selected+' associée'+(selected>1?'s':'');
   panel.querySelector('.draft-existing-empty').hidden=visible!==0;
@@ -3274,18 +3307,19 @@ final class Celestin_Drafts {
  function selectedActivityIds(){return new Set([...linkedValues?.querySelectorAll('input')||[]].map(el=>el.value));}
  function renderLinkedActivities(){
   if(!existingDialog||!linkedList)return;
-  const ids=selectedActivityIds();linkedList.replaceChildren();
+  const ids=selectedActivityIds();linkedList.replaceChildren();const workflow=root.querySelector('.draft-associated-workflow-list');if(workflow)workflow.replaceChildren();
   existingDialog.querySelectorAll('.draft-existing-activity').forEach(source=>{
    const id=source.querySelector('.draft-existing-choice').value;if(!ids.has(id))return;
    const card=document.createElement('div');card.className='draft-existing-activity draft-linked-activity';card.dataset.linked='true';
-   card.append(source.querySelector('.draft-existing-thumb').cloneNode(true),source.querySelector('.draft-existing-copy').cloneNode(true));
+   card.append(source.querySelector('.draft-existing-thumb').cloneNode(true),source.querySelector('.draft-existing-copy').cloneNode(true));const edit=document.createElement('a');edit.className='button';edit.href=source.dataset.activityUrl;edit.textContent='Ouvrir';card.append(edit);
+   if(workflow){const block=document.createElement('div');block.className='draft-associated-workflow draft-activity-drawing';const title=document.createElement('strong');title.textContent=source.querySelector('strong').textContent;block.append(title);const steps=JSON.parse(source.dataset.activitySteps||'[]');steps.forEach(step=>{const line=document.createElement('div');line.className='draft-workflow-row draft-associated-step';line.dataset.state=step.state;const label=document.createElement('span');label.textContent=step.label;const value=document.createElement('strong');value.textContent=({validated:'✓ Validé',todo:'À faire',working:'En cours',review:'À valider',correction:'À corriger',paused:'En pause'})[step.state]||'À faire';line.append(label,value);block.append(line);});workflow.append(block);}
    const remove=document.createElement('button');remove.type='button';remove.className='button draft-linked-remove';remove.title='Dissocier cette activité';remove.setAttribute('aria-label','Dissocier '+source.querySelector('strong').textContent);remove.dataset.removeActivity=id;remove.textContent='×';card.append(remove);linkedList.append(card);
   });
  }
  function commitLinkedActivities(ids){
   if(!linkedValues)return;linkedValues.replaceChildren();
   for(const id of ids){const input=document.createElement('input');input.type='hidden';input.name='audio_publish_activities[]';input.value=id;linkedValues.append(input);}
-  renderLinkedActivities();linkedValues.dispatchEvent(new Event('change',{bubbles:true}));
+  renderLinkedActivities();refreshActivityProgressIcon();linkedValues.dispatchEvent(new Event('change',{bubbles:true}));
  }
  if(existingDialog){
   root.querySelector('.draft-existing-open')?.addEventListener('click',()=>{

@@ -1023,6 +1023,8 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-artwork-fields .draft-cover-workspace>h3,.cel-drafts .draft-audio-artwork-fields .draft-cover-drawing>div:first-child:not(.draft-cover-assets){display:none!important}
 .cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-meta>.draft-editorial-label,.cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-checks{display:none!important}
 .cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-download .dashicons,.cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-gear .dashicons{color:#75421f}
+@media(min-width:1200px){.cel-drafts .draft-audio-header.is-writing .draft-heading{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;align-items:start}}
+.cel-drafts .draft-audio-header .draft-audio-progress .draft-workflow-row>span:first-child{min-width:0;white-space:normal;overflow-wrap:break-word}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';

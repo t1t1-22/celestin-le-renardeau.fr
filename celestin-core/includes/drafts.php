@@ -943,6 +943,11 @@ final class Celestin_Drafts {
 .cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true],.cel-drafts .draft-cover-subtask[data-future=true]{background:#f2f2f2!important;border:1px solid #dedede!important;border-left-width:3px!important;border-left-color:#aaa!important;color:#777!important}
 .cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true]>span:first-child,.cel-drafts .draft-cover-subtask[data-future=true]>span:first-child{color:#777!important}
 .cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true]>span:first-child:before,.cel-drafts .draft-cover-subtask[data-future=true]>span:first-child:before{content:"➜";color:#999!important;display:inline-block!important;font-size:16px;margin-right:8px}
+.cel-drafts .draft-cover-task .draft-cover-task-children{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:4px 0 4px 14px}
+.cel-drafts .draft-cover-task .draft-cover-task-children>label.draft-cover-subtask{display:flex!important;flex-direction:row!important;flex-wrap:nowrap!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;width:100%!important;min-width:0;box-sizing:border-box;margin:0!important;padding:4px 8px!important;font-size:12px;line-height:1.45}
+.cel-drafts .draft-cover-task .draft-cover-subtask>span:first-child{display:block;flex:1 1 0%!important;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
+.cel-drafts .draft-cover-task .draft-cover-subtask>select.draft-editorial-status{display:block!important;flex:0 0 110px!important;width:110px!important;min-width:110px!important;max-width:110px!important;box-sizing:border-box;min-height:28px!important;height:28px!important;line-height:26px!important;padding:0 20px 0 8px!important;margin:0 0 0 auto!important;border-radius:6px!important;font-size:12px!important;font-weight:600}
+.cel-drafts .draft-cover-task:not([open])>.draft-cover-task-children{display:none!important}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';

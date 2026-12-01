@@ -8,6 +8,7 @@ final class Celestin_Town {
   add_action('admin_menu',[__CLASS__,'menu'],20);
   add_action('admin_enqueue_scripts',static function($hook){if(isset($_GET['page'])&&$_GET['page']==='cel-town')wp_enqueue_media();});
   add_action('admin_post_cel_town_settings',[__CLASS__,'save_settings']);
+  add_action('wp_ajax_cel_character_album_save',[__CLASS__,'save_album_ajax']);
  }
  static function menu(){add_submenu_page('celestin-core','Fleuriville','Fleuriville','manage_options','cel-town',[__CLASS__,'settings']);}
  static function settings(){
@@ -34,14 +35,49 @@ final class Celestin_Town {
   add_meta_box('cel_place_position','Position sur la carte de Fleuriville',[__CLASS__,'position_box'],'cel_lieu','normal','default');
  }
  static function album($id){$a=get_post_meta($id,'_cel_character_album',true);return is_array($a)?$a:[];}
- static function album_box($p){
+ static function album_draft($id){
+  if($id&&metadata_exists('post',$id,'_cel_character_album_draft'))return (array)get_post_meta($id,'_cel_character_album_draft',true);
+  return self::album($id);
+ }
+ static function clean_album($rows){
+  $out=[];foreach((array)$rows as $a){
+   if(!is_array($a))continue;$im=absint($a['image']??0);if(!$im||!wp_attachment_is_image($im))continue;
+   $row=['image'=>$im,'title'=>sanitize_text_field($a['title']??''),'description'=>sanitize_textarea_field($a['description']??'')];
+   foreach(['categorie','saison','mois','evenement'] as $key)$row[$key]=array_values(array_unique(array_filter(array_map('absint',(array)($a[$key]??[])),fn($tid)=>$tid&&term_exists($tid,Celestin_Library::TAX[$key]))));
+   $out[]=$row;
+  }return $out;
+ }
+ static function save_album_ajax(){
+  check_ajax_referer('cel_album_save','cel_album_nonce');
+  $id=absint($_POST['character_id']??0);$p=get_post($id);
+  if(!$id||!$p||$p->post_type!=='cel_personnage'||$p->post_status==='trash'||!current_user_can('edit_post',$id))wp_send_json_error('Enregistre d’abord la fiche personnage.',403);
+  $mode=sanitize_key($_POST['album_mode']??'save');
+  if(!in_array($mode,['save','publish'],true))wp_send_json_error('Action invalide.',400);
+  $type=get_post_type_object('cel_personnage');
+  if($mode==='publish'&&($p->post_status!=='publish'||!$type||!current_user_can($type->cap->publish_posts)))wp_send_json_error('Le personnage doit être publié avant de mettre son album en ligne.',400);
+  $raw=json_decode(wp_unslash($_POST['album_json']??''),true);
+  if(!is_array($raw))wp_send_json_error('Album invalide.',400);
+  $album=self::clean_album($raw);
+  update_post_meta($id,'_cel_character_album_draft',wp_slash($album));
+  if($mode==='publish'){update_post_meta($id,'_cel_character_album',wp_slash($album));clean_post_cache($id);}
+  wp_send_json_success(['draft_count'=>count($album),'public_count'=>count(self::album($id)),'changed'=>$album!==self::album($id)]);
+ }
+ static function album_box($p,$workshop=false){
   wp_enqueue_media();wp_nonce_field('cel_album_save','cel_album_nonce');
   $portrait=absint(get_post_meta($p->ID,'_cel_section_image_identite',true))?:($p->ID?get_post_thumbnail_id($p->ID):0);
   $portraitUrl=$portrait?wp_get_attachment_image_url($portrait,'medium_large'):'';
   echo '<div class="cel-album-main-portrait"'.(!$portraitUrl?' hidden':'').'><button type="button" class="cel-album-zoom" title="Voir en grand"><img class="cel-album-main-preview" src="'.esc_url($portraitUrl?:'').'" alt="Agrandir le portrait de référence"></button><div><strong>Portrait de référence</strong><small>Image principale · ajoutée automatiquement</small><button type="button" class="button cel-album-zoom-link">Voir en grand</button></div></div><dialog class="cel-album-zoom-dialog" aria-label="Portrait de référence"><div class="cel-album-zoom-head"><strong>Portrait de référence</strong><button type="button" class="button cel-album-zoom-close" aria-label="Fermer">×</button></div><img alt="Portrait de référence"></dialog>';
   echo '<p>Ajoute autant de photos que tu le souhaites, avec un titre, une description, des thèmes et des événements. Les photos apparaissent aussi dans la galerie de Fleuriville.</p><div id="cel-album-rows" data-term-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'">';
-  foreach(self::album($p->ID) as $i=>$a)self::album_row($i,$a);
-  echo '</div><button type="button" class="button button-primary" id="cel-album-add">+ Ajouter une photo</button><template id="cel-album-template">';
+  $photos=$workshop?self::album_draft($p->ID):self::album($p->ID);
+  foreach($photos as $i=>$a)self::album_row($i,$a);
+  echo '</div><button type="button" class="button button-primary" id="cel-album-add">+ Ajouter une photo</button>';
+  if($workshop){
+   echo '<input type="hidden" name="cel_album_workshop" value="1"><div class="cel-album-savebar"><span class="cel-album-save-state" role="status">'.($photos!==self::album($p->ID)?'Album enregistré · modifications privées':'Album photo').'</span><button type="button" class="button cel-album-save"'.(!$p->ID?' disabled':'').'>Enregistrer l’album</button>';
+   if($p->post_status==='publish')echo '<button type="button" class="button button-primary cel-album-publish">Publier uniquement l’album</button>';
+   if(!$p->ID)echo '<small>Enregistre d’abord le nouveau personnage.</small>';
+   echo '</div>';
+  }
+  echo '<template id="cel-album-template">';
   self::album_row('INDEX',[]);echo '</template>';
   ?><style>
   .cel-album-main-portrait{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #e8dfd3;border-radius:8px;background:#fffdfa;margin-bottom:12px;color:#75421f}
@@ -57,6 +93,12 @@ final class Celestin_Town {
   .cel-album-main-portrait small{display:block;color:#786354;margin-top:4px}
   .cel-album-main-portrait p{margin:5px 0 0;font-size:12px;color:#786354}
   @media(max-width:600px){.cel-album-main-portrait{gap:9px;padding:8px}.cel-album-main-portrait .cel-album-zoom{width:80px;height:80px;flex-basis:80px}}
+  .cel-album-savebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:15px 0;padding:10px;border-top:1px solid #e8dfd3}
+  .cel-album-save-state{flex:1;min-width:120px;color:#786354;font-size:12px}
+  .cel-album-savebar .cel-album-publish{background:#75421f!important;color:#fff!important;border-color:#75421f!important}
+  #cel-album-rows .cel-album-row>div{min-width:0}
+  #cel-album-rows .cel-album-row input.widefat,#cel-album-rows .cel-album-row textarea.widefat{display:block;width:100%;max-width:100%;box-sizing:border-box;border:1px solid #dfd5c9;border-radius:6px;padding:7px 9px;min-height:34px;margin-top:4px}
+  #cel-album-rows .cel-album-row input.widefat:focus,#cel-album-rows .cel-album-row textarea.widefat:focus{border-color:#a87750;box-shadow:0 0 0 1px #a87750;outline:none}
   #cel-album-rows .cel-album-tax-group{border:1px solid #e8dfd3;border-radius:7px;background:#fffdfa;padding:8px 10px}
   #cel-album-rows .cel-album-tax-group summary{cursor:pointer;color:#75421f}
   #cel-album-rows .cel-album-fixed-title{display:block;color:#75421f}
@@ -101,6 +143,28 @@ final class Celestin_Town {
     sourceInput.addEventListener('change',syncPortrait);syncPortrait();
    }
    document.getElementById('cel-album-add').onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)))};
+   const bar=rows.parentElement.querySelector('.cel-album-savebar');
+   if(bar){
+    const status=bar.querySelector('.cel-album-save-state'),buttons=[...bar.querySelectorAll('button')];let busy=false;
+    const collect=()=>[...rows.querySelectorAll('.cel-album-row')].map(row=>{
+     const image=Number(row.querySelector('input[type=hidden]').value||0),title=row.querySelector('input.widefat').value,description=row.querySelector('textarea').value;
+     const item={image,title,description};for(const key of ['categorie','saison','mois','evenement'])item[key]=[...row.querySelectorAll('input[type=checkbox]:checked')].filter(el=>el.name.endsWith('['+key+'][]')).map(el=>Number(el.value));return item;
+    });
+    async function saveAlbum(mode){
+     if(busy)return;const id=Number(editor.querySelector('[name=character_id]')?.value||0);if(!id)return;
+     const album=collect();if(album.some(a=>!a.image&&(a.title.trim()||a.description.trim()))){status.textContent='Choisis une image pour chaque photo renseignée.';return;}
+     if(mode==='publish'&&!confirm('Mettre en ligne uniquement les photos de cet album ? Le reste de la fiche ne sera pas modifié.'))return;
+     const snapshot=new URLSearchParams(new FormData(editor));busy=true;buttons.forEach(b=>b.disabled=true);status.textContent='Enregistrement…';
+     try{
+      const body=new URLSearchParams({action:'cel_character_album_save',character_id:String(id),cel_album_nonce:editor.querySelector('[name=cel_album_nonce]').value,album_mode:mode,album_json:JSON.stringify(album)});
+      const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body}),result=await response.json();if(!response.ok||!result.success)throw Error(typeof result.data==='string'?result.data:'Enregistrement impossible.');
+      status.textContent=mode==='publish'?'Album publié':(result.data.changed?'Album enregistré · modifications privées':'Album enregistré');
+      editor.dispatchEvent(new CustomEvent('cel:album-saved',{detail:{snapshot:[...snapshot].filter(([key])=>key.startsWith('cel_album[')),...result.data}}));
+     }catch(error){status.textContent=error.message;}finally{busy=false;buttons.forEach(b=>b.disabled=false);}
+    }
+    bar.querySelector('.cel-album-save')?.addEventListener('click',()=>saveAlbum('save'));
+    bar.querySelector('.cel-album-publish')?.addEventListener('click',()=>saveAlbum('publish'));
+   }
    async function addTerm(box){
     const input=box.querySelector('.cel-album-term-name'),button=box.querySelector('.cel-album-term-add'),message=box.querySelector('.cel-album-term-message'),name=input.value.trim();
     if(button.disabled)return;
@@ -161,7 +225,9 @@ final class Celestin_Town {
  static function save($id,$p){
   if(wp_is_post_revision($id)||wp_is_post_autosave($id)||!current_user_can('edit_post',$id))return;
   if($p->post_type==='cel_personnage'&&isset($_POST['cel_album_nonce'])&&wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cel_album_nonce'])),'cel_album_save')){
-   $out=[];foreach((array)wp_unslash($_POST['cel_album']??[]) as $a){$im=absint($a['image']??0);if($im&&wp_attachment_is_image($im)){$row=['image'=>$im,'title'=>sanitize_text_field($a['title']??''),'description'=>sanitize_textarea_field($a['description']??'')];foreach(['categorie','saison','mois','evenement'] as $key)$row[$key]=array_values(array_unique(array_filter(array_map('absint',(array)($a[$key]??[])),fn($tid)=>$tid&&term_exists($tid,Celestin_Library::TAX[$key]))));$out[]=$row;}}update_post_meta($id,'_cel_character_album',wp_slash($out));
+   $out=self::clean_album(wp_unslash($_POST['cel_album']??[]));
+   if(!empty($_POST['cel_album_workshop']))update_post_meta($id,'_cel_character_album_draft',wp_slash($out));
+   else update_post_meta($id,'_cel_character_album',wp_slash($out));
   }
   if($p->post_type==='cel_lieu'&&isset($_POST['cel_position_nonce'])&&wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cel_position_nonce'])),'cel_position_save'))foreach(['x','y'] as $k){$v=$_POST['cel_pos_'.$k]??'';if(is_numeric($v))update_post_meta($id,'_cel_map_'.$k,max(0,min(100,(float)$v)));else delete_post_meta($id,'_cel_map_'.$k);}
  }

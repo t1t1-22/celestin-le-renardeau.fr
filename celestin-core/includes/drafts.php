@@ -572,7 +572,8 @@ final class Celestin_Drafts {
    if(str_starts_with($key,'activity-')&&empty($row['title'])&&empty($row['resume'])&&empty($row['image'])&&empty($row['model'])&&empty($row['pdf'])&&!isset($d['activities'][$key]))continue;
    $status=sanitize_key($row['status']??'idea');if(!isset(self::statuses()[$status]))$status='idea';
    $a=['title'=>sanitize_text_field($row['title']??''),'resume'=>sanitize_textarea_field($row['resume']??''),'type'=>sanitize_text_field($row['type']??'Coloriage')?:'Coloriage','image'=>self::media($row['image']??0,'image'),'model'=>self::media($row['model']??0,'image'),'pdf'=>esc_url_raw($row['pdf']??''),'model_pdf'=>esc_url_raw($row['model_pdf']??($old['model_pdf']??'')),'status'=>$status,'terms'=>[],'relations'=>[],'post_id'=>absint($old['post_id']??0)];
-   $a['inherit_story_terms']=!empty($row['inherit_story_terms'])||!empty($old['inherit_story_terms']);
+   $a['custom_terms']=isset($row['classification_mode'])?$row['classification_mode']==='custom':(!empty($row['custom_terms'])||!empty($old['custom_terms']));
+   $a['inherit_story_terms']=!$a['custom_terms']&&(!empty($row['inherit_story_terms'])||!empty($old['inherit_story_terms']));
    if($a['inherit_story_terms'])$row['terms']=$d['terms']??[];
    foreach(self::taxonomies() as $tax=>$label){$a['terms'][$tax]=[];foreach((array)($row['terms'][$tax]??[]) as $tid){$tid=absint($tid);if($tid&&term_exists($tid,$tax))$a['terms'][$tax][]=$tid;}}
    foreach(['cel_livre','cel_histoire','cel_personnage'] as $type){$a['relations'][$type]=[];foreach((array)($row['relations'][$type]??[]) as $rid){$rid=absint($rid);if(get_post_type($rid)===$type&&current_user_can('read_post',$rid))$a['relations'][$type][]=$rid;}}
@@ -629,6 +630,20 @@ final class Celestin_Drafts {
   $pdfField=$kind==='image'?'pdf':'model_pdf';
   echo '<div class="draft-media-slot draft-activity-file-slot" data-activity-file="'.esc_attr($kind).'"><strong>'.esc_html($label).'</strong><div class="media-preview">'.($id?wp_get_attachment_image($id,'medium'):'').($pdf?'<span class="draft-activity-pdf-name"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> '.esc_html(wp_basename(rawurldecode((string)wp_parse_url($pdf,PHP_URL_PATH)))).'</span>':'').(!$id&&!$pdf?'Aucun fichier sélectionné':'').'</div><input type="hidden" class="media-id" name="'.esc_attr($n.'['.$kind.']').'" value="'.esc_attr($id).'"><input type="hidden" class="draft-activity-pdf-value" name="'.esc_attr($n.'['.$pdfField.']').'" value="'.esc_attr($pdf).'"><button type="button" class="button draft-activity-file-pick">Choisir un fichier</button> <button type="button" class="button draft-activity-file-clear">Retirer</button></div>';
  }
+
+ static function activity_classification($d,$key,$linked){
+  $a=self::activity_defaults($d,$key);$n='activities['.$key.']';$custom=!empty($a['custom_terms']);
+  $chosenTerms=$linked&&!$custom?($d['terms']??[]):($a['terms']??[]);
+  echo '<details class="draft-activity-details draft-activity-classification"><summary>Catégories et classement</summary>';
+  if($linked)echo '<label>Classement<select name="'.esc_attr($n.'[classification_mode]').'"><option value="inherit" '.selected(!$custom,true,false).'>Hériter du classement de l’histoire</option><option value="custom" '.selected($custom,true,false).'>Personnaliser le classement</option></select></label>';
+  echo '<div class="draft-activity-tax">';
+  foreach(self::taxonomies() as $tax=>$label){
+   $terms=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(is_wp_error($terms))continue;$chosen=array_map('absint',(array)($chosenTerms[$tax]??[]));
+   echo '<fieldset><legend>'.esc_html($label).'</legend><div class="draft-tax-choices">';
+   foreach($terms as $term)echo '<label><input type="checkbox" name="'.esc_attr($n.'[terms]['.$tax.'][]').'" value="'.esc_attr($term->term_id).'" '.checked(in_array((int)$term->term_id,$chosen,true),true,false).'>'.esc_html($term->name).'</label>';
+   echo '</div></fieldset>';
+  }echo '</div></details>';
+ }
  static function activity_row($d,$key,$audio=false){
   $a=self::activity_defaults($d,$key);$n='activities['.$key.']';$pid=absint($a['post_id']);
   $status=$pid&&get_post_type($pid)==='cel_coloriage'&&get_post_status($pid)==='publish'?'published':$a['status'];
@@ -642,20 +657,15 @@ final class Celestin_Drafts {
   foreach($types as $type)echo '<option value="'.esc_attr($type).'" '.selected($a['type'],$type,false).'>'.esc_html($type).'</option>';
   echo '</select></label>'.($audio?'<details class="draft-activity-optional"><summary>Créer un nouveau type d’activité</summary>':'').'<div class="draft-custom-type" data-nonce="'.esc_attr(wp_create_nonce('cel_activity_type')).'"><input type="text" class="draft-custom-type-name" placeholder="Nouveau type d’activité…" maxlength="150"><button type="button" class="button draft-add-type">+ Ajouter le type</button><span class="draft-type-message" role="status"></span></div>'.($audio?'</details>':'').'<label>Règle / consigne de l’activité<textarea class="draft-act-description-input" name="'.esc_attr($n.'[resume]').'" placeholder="Explique ce que l’enfant doit faire…">'.esc_textarea($a['resume']).'</textarea></label>'.'</div><div class="draft-activity-images">';
   self::activity_file_picker($n,'image',$a['image'],$a['pdf'],mb_strtolower($a['type'])==='coloriage'?'Fichier à colorier':'Fichier de l’activité');self::activity_file_picker($n,'model',$a['model'],$a['model_pdf'],mb_strtolower($a['type'])==='coloriage'?'Exemple colorié':'Réponse / solution');echo '</div></div>';
+  self::activity_classification($d,$key,$audio);
   if(!$audio){
-  echo '<details class="draft-activity-details"><summary>Catégories et classement</summary><div class="draft-activity-tax">';
-  foreach(self::taxonomies() as $tax=>$label){
-   $terms=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(is_wp_error($terms))continue;$chosen=array_map('absint',(array)($a['terms'][$tax]??[]));
-   echo '<fieldset><legend>'.esc_html($label).'</legend><div class="draft-tax-choices">';
-   foreach($terms as $term)echo '<label><input type="checkbox" name="'.esc_attr($n.'[terms]['.$tax.'][]').'" value="'.esc_attr($term->term_id).'" '.checked(in_array((int)$term->term_id,$chosen,true),true,false).'>'.esc_html($term->name).'</label>';
-   echo '</div></fieldset>';
-  }echo '</div></details><details class="draft-activity-details"><summary>Contenus associés</summary><div class="draft-activity-tax">';
+  echo '<details class="draft-activity-details"><summary>Contenus associés</summary><div class="draft-activity-tax">';
   foreach(['cel_livre'=>'Livres','cel_histoire'=>'Mini-histoires audio','cel_personnage'=>'Personnages'] as $type=>$label){
    $chosen=array_map('absint',(array)($a['relations'][$type]??[]));echo '<fieldset><legend>'.esc_html($label).'</legend><div class="draft-tax-choices">';
    foreach(get_posts(['post_type'=>$type,'post_status'=>['draft','publish','private','pending','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $item){if(!current_user_can('read_post',$item->ID))continue;echo '<label><input type="checkbox" name="'.esc_attr($n.'[relations]['.$type.'][]').'" value="'.esc_attr($item->ID).'" '.checked(in_array($item->ID,$chosen,true),true,false).'>'.esc_html($item->post_title).'</label>';}
    echo '</div></fieldset>';
   }echo '</div></details>';
-  }else echo '<p class="draft-activity-inherited"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Classement hérité de l’histoire · activité associée automatiquement</p>';
+  }else echo '<p class="draft-activity-inherited"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Activité associée automatiquement à l’histoire</p>';
   if($audio){
    echo '<div class="draft-activity-destinations"><small>Afficher sur :</small><label><input type="checkbox" name="'.esc_attr('activity_destinations['.$key.'][audio]').'" value="1" '.checked(self::activity_destination($d,$key,'audio'),true,false).'> Mini-histoire audio</label><label><input type="checkbox" name="'.esc_attr('activity_destinations['.$key.'][book]').'" value="1" '.checked(self::activity_destination($d,$key,'book'),true,false).'> Livre</label><span>✓ Rubrique Activités</span></div>';
    $ready=in_array($status,['ready','published'],true)&&(!empty($a['image'])||!empty($a['pdf']));
@@ -765,9 +775,9 @@ final class Celestin_Drafts {
    if(!empty($activityData['activities'])){
     foreach($activityData['activities'] as $key=>&$row){
      if(!is_array($row))continue;
-     $row['terms']=$d['terms']??[];
      $row['relations']=self::activity_defaults($d,sanitize_key($key))['relations'];
      $row['inherit_story_terms']=1;
+     if(($row['classification_mode']??'inherit')!=='custom')$row['terms']=$d['terms']??[];
     }unset($row);
     $d=self::save_activities($id,$activityData,$d,true);
    }
@@ -1309,7 +1319,7 @@ final class Celestin_Drafts {
    echo '</div>';return;
   }
   $d=self::shared_illustrations($p?(array)get_post_meta($id,self::META,true):[]);if(!$p)$tab='original';
-  echo '<p class="draft-story-back"><a class="draft-back" href="'.esc_url(self::url()).'">← Toutes mes histoires</a></p>';
+  echo '<p class="draft-story-back"><a class="draft-back" href="'.esc_url(!empty($_GET['focus_activity'])?self::activities_url():self::url()).'">'.(!empty($_GET['focus_activity'])?'← Toutes mes activités':'← Toutes mes histoires').'</a></p>';
   if($p)echo '<h2 class="draft-current-story">'.esc_html($p->post_title?:'Sans titre').'</h2>';
 
   if($p){
@@ -1546,7 +1556,7 @@ final class Celestin_Drafts {
     if($isCover){$state['ready']=self::cover_activity_ready($d);$state['pct']=50*((int)!empty($a['image'])+(int)!empty($d['illustrations'][$key]['image']));$state['label']=$state['ready']?'Prêt à publier':'En préparation';}
     $status=$state['post_status']==='publish'?'published':($state['ready']?'ready':(in_array($a['status'],['ready','published'],true)?'production':$a['status']));
     if($state['post_status']==='publish'){$state['pct']=100;$state['label']='Publié';}elseif($state['post_status']==='future')$state['label']='Programmé';
-    $rows[]=['pid'=>$pid,'title'=>$isCover?'Coloriage – '.$story->post_title:$a['title'],'type'=>$a['type'],'resume'=>$a['resume'],'status'=>$status,'label'=>$state['label'],'pct'=>$state['pct'],'stories'=>[$story->post_title],'terms'=>$d['terms']??[],'automatic'=>$isCover,'url'=>self::url(['id'=>$story->ID,'tab'=>'activities']),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
+    $rows[]=['pid'=>$pid,'title'=>$isCover?'Coloriage – '.$story->post_title:$a['title'],'type'=>$a['type'],'resume'=>$a['resume'],'status'=>$status,'label'=>$state['label'],'pct'=>$state['pct'],'stories'=>[$story->post_title],'terms'=>!empty($a['custom_terms'])?$a['terms']:($d['terms']??[]),'automatic'=>$isCover,'url'=>self::url($isCover?['id'=>$story->ID,'tab'=>'audio','section'=>'artwork']:['id'=>$story->ID,'tab'=>'activities','focus_activity'=>$key]),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
    }
    if(self::adaptation_enabled($d,'audio')&&$cover==='')$rows[]=['pid'=>0,'title'=>'Coloriage – '.$story->post_title,'type'=>'Coloriage','resume'=>'','status'=>'idea','label'=>'En préparation','pct'=>0,'stories'=>[$story->post_title],'terms'=>$d['terms']??[],'automatic'=>true,'url'=>self::url(['id'=>$story->ID,'tab'=>'audio','section'=>'artwork']),'modified'=>$story->post_modified,'date'=>get_the_modified_date('d/m/Y H:i',$story)];
   }
@@ -1742,7 +1752,7 @@ final class Celestin_Drafts {
    $links=array_map('intval',(array)($a['relations']['cel_histoire']??[]));
    $a['relations']['cel_histoire']=array_values(self::activity_destination($d,$key,'audio')?array_unique(array_merge($links,[$story])):array_diff($links,[$story]));
   }
-  $a['terms']=$d['terms']??[];$a['inherit_story_terms']=1;
+  if(empty($a['custom_terms'])){$a['terms']=$d['terms']??[];$a['inherit_story_terms']=1;}else $a['inherit_story_terms']=false;
   $d=self::save_activities($draftId,['activities'=>[$key=>$a]],$d,false);
   $pid=absint($d['activities'][$key]['post_id']??0);
   if(!$pid||get_post_type($pid)!=='cel_coloriage'||!current_user_can('edit_post',$pid)||(int)get_post_meta($pid,'_cel_draft_source',true)!==$draftId||get_post_meta($pid,'_cel_draft_activity_key',true)!==$key||get_post_status($pid)==='trash')return self::publication_notice($d,'error','Impossible de publier cette activité.');
@@ -1821,7 +1831,7 @@ final class Celestin_Drafts {
    $a=self::activity_defaults($d,$key);$isCover=$key===$coverKey;
    if(!$isCover&&!$preview&&!$coverPublished)continue;
    if($isCover&&!empty($a['image'])){$a['title']=$a['title']&&$a['title']!=='Pochette audio'?$a['title']:'Coloriage – '.$title;$a['status']='ready';$a['model']=self::media($d['illustrations'][$coverKey]['image']??0,'image');}
-   $a['terms']=$d['terms']??[];$a['inherit_story_terms']=1;
+   if(empty($a['custom_terms'])){$a['terms']=$d['terms']??[];$a['inherit_story_terms']=1;}else $a['inherit_story_terms']=false;
    if(!in_array($a['status'],['ready','published'],true)||(!$a['image']&&empty($a['pdf']))||!$a['title'])continue;
    $pid=absint($a['post_id']??0);
    if($preview){if($pid&&get_post_type($pid)==='cel_coloriage')$activities[]=$pid;continue;}
@@ -2237,6 +2247,12 @@ final class Celestin_Drafts {
    const beforeY=window.scrollY,beforeX=window.scrollX;refreshAdaptation();
    window.scrollTo({top:beforeY,left:beforeX,behavior:'instant'});
   });adaptationStatus.addEventListener('change',refreshAdaptation);
+  const focusedActivity=new URLSearchParams(location.search).get('focus_activity');
+  if(focusedActivity){const field=[...root.querySelectorAll('.draft-act-title-input')].find(el=>el.name==='activities['+focusedActivity+'][title]');const row=field?.closest('.draft-activity-compact');if(row){row.querySelector('.draft-act-settings')?.click();row.scrollIntoView({block:'nearest'});}}
+  function refreshActivityClassification(box){const mode=box.querySelector('select');if(mode){const terms=box.querySelector('.draft-activity-tax');terms.hidden=mode.value==='inherit';}}
+  root.querySelectorAll('.draft-activity-classification').forEach(refreshActivityClassification);
+  root.addEventListener('change',e=>{if(e.target.matches('.draft-activity-classification select'))refreshActivityClassification(e.target.closest('.draft-activity-classification'));});
+
   refreshAdaptation();
   const marker=root.querySelector('.cel-wordcount');
   const attach=()=>{const editor=marker&&window.tinymce&&tinymce.get(marker.dataset.editor);if(editor){editor.on('init',refreshAdaptation);refreshAdaptation();return true;}return false;};

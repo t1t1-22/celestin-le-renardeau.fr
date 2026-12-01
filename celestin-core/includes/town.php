@@ -111,7 +111,7 @@ final class Celestin_Town {
   if($workshop&&($shared=self::shared_album($p->ID,true))){
    echo '<section class="cel-album-shared"><h3>Illustrations associées</h3>';
    foreach($shared as $index=>$entry){$row=$entry['row'];$owner=$entry['owner'];$url=admin_url('admin.php?page=cel-organisation-characters&character='.$owner.'&album_photo='.rawurlencode($row['key']));$label=$row['title']?:'Illustration sans titre';$public=false;foreach(self::album($owner) as $published)if($published['key']===$row['key']&&in_array((int)$p->ID,array_map('intval',(array)($published['characters']??[])),true)){$public=true;break;}
-    echo '<article class="cel-album-shared-card"><div class="cel-album-card-thumb">'.(!empty($row['image'])?wp_get_attachment_image($row['image'],'thumbnail'):'<span class="dashicons dashicons-format-image"></span>').'</div><div><strong>'.esc_html($label).'</strong><small>Création de '.esc_html(get_the_title($owner)).' · '.($public?'Publiée':'Privée').'</small></div><button type="button" class="button cel-album-shared-open">Ouvrir</button><dialog class="cel-album-shared-dialog"><div class="cel-album-dialog-head"><strong>'.esc_html($label).'</strong><button type="button" class="button cel-album-shared-close" aria-label="Fermer">×</button></div>'.(!empty($row['image'])?wp_get_attachment_image($row['image'],'large'):'').'<p>'.esc_html($row['description']??'').'</p><a class="button button-primary" href="'.esc_url($url).'">Modifier la création d’origine</a></dialog></article>';
+    echo '<article class="cel-album-shared-card" data-shared-key="'.esc_attr($owner.'-'.$row['key']).'" data-shared-title="'.esc_attr($label).'" data-shared-workflow="'.esc_attr(wp_json_encode(self::album_workflow($row))).'"><div class="cel-album-card-thumb">'.(!empty($row['image'])?wp_get_attachment_image($row['image'],'thumbnail'):'<span class="dashicons dashicons-format-image"></span>').'</div><div><strong>'.esc_html($label).'</strong><small>Création de '.esc_html(get_the_title($owner)).' · '.($public?'Publiée':'Privée').'</small></div><button type="button" class="button cel-album-shared-open">Ouvrir</button><dialog class="cel-album-shared-dialog"><div class="cel-album-dialog-head"><strong>'.esc_html($label).'</strong><button type="button" class="button cel-album-shared-close" aria-label="Fermer">×</button></div>'.(!empty($row['image'])?wp_get_attachment_image($row['image'],'large'):'').'<p>'.esc_html($row['description']??'').'</p><a class="button button-primary" href="'.esc_url($url).'">Modifier la création d’origine</a></dialog></article>';
    }echo '</section>';
   }
   if($workshop){
@@ -245,6 +245,37 @@ final class Celestin_Town {
     const collect=()=>[...rows.querySelectorAll('.cel-album-row')].map(read);
     const comparable=a=>JSON.stringify([Number(a.image),a.title||'',a.description||'',...fieldKeys.map(key=>[...(a[key]||[])].map(Number).sort((a,b)=>a-b)),...stepKeys.map(key=>a.workflow?.[key]||'todo')]);
     const setText=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value;};
+    const stepLabels=<?php echo wp_json_encode(self::album_steps(),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
+    const stepStatuses=<?php echo wp_json_encode(self::album_statuses(),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
+    function syncSidebar(){
+     const host=editor.querySelector('.draft-character-album-workflows');if(!host)return;
+     const own=[...rows.querySelectorAll('.cel-album-row')].map(row=>({key:row.dataset.photoKey,row,data:read(row),shared:false}));
+     const shared=[...editor.querySelectorAll('.cel-album-shared-card')].map(row=>({key:'shared-'+row.dataset.sharedKey,row,data:{title:row.dataset.sharedTitle,workflow:JSON.parse(row.dataset.sharedWorkflow||'{}')},shared:true}));
+     const entries=[...own,...shared],keys=new Set(entries.map(entry=>entry.key));
+     let complete=0;
+     for(const details of [...host.children])if(!keys.has(details.dataset.key))details.remove();
+     for(const entry of entries){
+      const {key,row,data,shared}=entry;let details=[...host.children].find(el=>el.dataset.key===key);
+      if(!details){
+       details=document.createElement('details');details.dataset.key=key;
+       const summary=document.createElement('summary'),title=document.createElement('span'),count=document.createElement('small');title.className='cel-side-album-name';count.className='cel-side-album-summary-count';summary.append(title,count);details.append(summary);
+       const body=document.createElement('div');body.className='cel-side-album-body';
+       const progress=document.createElement('div'),meter=document.createElement('span'),fill=document.createElement('i'),pct=document.createElement('strong');progress.className='cel-side-album-progress';meter.className='cel-side-album-meter';pct.className='cel-side-album-pct';meter.append(fill);progress.append(meter,pct);body.append(progress);
+       for(const step of stepKeys){
+        const label=document.createElement('label'),name=document.createElement('span'),select=document.createElement('select');label.className='cel-side-album-step';name.textContent=stepLabels[step];select.dataset.sideStep=step;select.setAttribute('aria-label',stepLabels[step]);select.disabled=shared;
+        for(const [value,text] of Object.entries(stepStatuses)){const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option);}
+        if(!shared)select.addEventListener('change',()=>{const source=row.querySelector('[data-album-step='+step+']');if(source){source.value=select.value;source.dispatchEvent(new Event('change',{bubbles:true}));}});
+        label.append(name,select);body.append(label);
+       }
+       const open=document.createElement('button');open.type='button';open.className='button cel-side-album-open';open.textContent=shared?'Consulter la création associée':'Ouvrir l’illustration';open.addEventListener('click',()=>shared?row.querySelector('.cel-album-shared-open')?.click():openRow(row));body.append(open);details.append(body);host.append(details);
+      }
+      const done=stepKeys.filter(step=>data.workflow[step]==='validated').length,pct=Math.round(100*done/stepKeys.length);if(done===stepKeys.length)complete++;
+      details.dataset.complete=String(done===stepKeys.length);
+      setText(details.querySelector('.cel-side-album-name'),data.title?.trim()||'Illustration sans titre');setText(details.querySelector('.cel-side-album-summary-count'),done+'/'+stepKeys.length+' · '+pct+' %');setText(details.querySelector('.cel-side-album-pct'),pct+' %');details.querySelector('.cel-side-album-meter i').style.width=pct+'%';
+      let next=true;for(const select of details.querySelectorAll('[data-side-step]')){const state=data.workflow[select.dataset.sideStep]||'todo';if(select.value!==state)select.value=state;const label=select.closest('label');label.dataset.state=state;label.dataset.next=String(next&&state!=='validated');if(state!=='validated')next=false;}
+     }
+     const group=host.closest('[data-character-group=album]');setText(group.querySelector('.draft-character-group-head small'),complete+' / '+entries.length);group.querySelector('.draft-character-album-workflow-empty').hidden=!!entries.length;
+    }
     function syncRows(){
      const data=collect();
      for(const row of rows.querySelectorAll('.cel-album-row')){
@@ -265,6 +296,7 @@ final class Celestin_Town {
       for(const option of row.querySelectorAll('.cel-album-character-option')){const own=Number(option.dataset.characterId)===ownId();option.hidden=own;if(own)option.querySelector('input').checked=false;}
      }
      setText(rows.parentElement.querySelector('.cel-album-count'),data.length+' création(s) · '+publicRows.length+' publiée(s)');
+     syncSidebar();
     }
     function openRow(row){syncRows();const dialog=row.querySelector('.cel-album-editor-dialog');if(!dialog.open)dialog.showModal();}
     addButton.onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)));openRow(rows.lastElementChild);};
@@ -300,6 +332,7 @@ final class Celestin_Town {
     new MutationObserver(syncRows).observe(rows,{subtree:true,childList:true,attributes:true,attributeFilter:['value','src']});
     rows.parentElement.querySelectorAll('.cel-album-shared-open').forEach(btn=>{const dialog=btn.parentElement.querySelector('dialog');btn.addEventListener('click',()=>dialog.showModal());dialog.querySelector('.cel-album-shared-close').addEventListener('click',()=>dialog.close());});
     const requested=new URLSearchParams(location.search).get('album_photo');if(requested)document.addEventListener('DOMContentLoaded',()=>{editor.querySelector('[data-tab=album]')?.click();const row=[...rows.querySelectorAll('.cel-album-row')].find(row=>row.dataset.photoKey===requested);if(row)openRow(row);});
+    document.addEventListener('DOMContentLoaded',syncSidebar);
     syncRows();
    }else addButton.onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)))};
    async function addTerm(box){

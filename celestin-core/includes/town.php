@@ -139,6 +139,47 @@ final class Celestin_Town {
   .cel-album-savebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:15px 0;padding:10px;border-top:1px solid #e8dfd3}
   .cel-album-save-state{flex:1;min-width:120px;color:#786354;font-size:12px}
   .cel-album-photo-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}.cel-album-photo-status{color:#786354;flex:1;min-width:100px}.cel-album-photo-actions [hidden]{display:none!important}.cel-album-photo-publish{background:#75421f!important;color:#fff!important;border-color:#75421f!important}
+  .cel-album-list-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px 0 10px;flex-wrap:wrap}
+  .cel-album-list-head h3{margin:0 0 4px!important;color:#75421f}.cel-album-list-head small{color:#786354}
+  #cel-album-rows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:10px}
+  .cel-album-card,.cel-album-shared-card{background:#fff;border:1px solid #e8dfd3;border-radius:10px;padding:12px;box-shadow:0 2px 6px #56381909;min-width:0}
+  .cel-album-card-top,.cel-album-shared-card{display:flex;align-items:center;gap:10px}
+  .cel-album-card-thumb{width:64px;height:64px;flex:0 0 64px;border-radius:6px;background:#f4ede3;display:grid;place-items:center;overflow:hidden;color:#a1876b}
+  .cel-album-card-thumb img{width:100%;height:100%;object-fit:contain}
+  .cel-album-card-thumb .dashicons{font-size:25px;width:25px;height:25px}
+  .cel-album-card-copy,.cel-album-shared-card>div:nth-child(2){flex:1;min-width:0;overflow-wrap:anywhere}
+  .cel-album-card-copy strong,.cel-album-shared-card strong{display:block;color:#75421f;font-size:14px}
+  .cel-album-card-copy small,.cel-album-shared-card small{display:block;margin-top:3px;color:#786354;font-size:11px}
+  .cel-album-card[data-status=published] .cel-album-card-status,.cel-album-card[data-status=ready] .cel-album-card-status{color:#427348}
+  .cel-album-card-progress{display:flex;align-items:center;gap:8px;margin-top:10px;padding-top:9px;border-top:1px solid #eee6dc;color:#75421f;font-size:12px}
+  .cel-album-meter{display:block;flex:1;height:6px;min-width:20px;border-radius:8px;background:#eee5da;overflow:hidden}
+  .cel-album-meter i{display:block;background:#a85722;height:100%;width:0;border-radius:8px}
+  .cel-album-card-actions{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-top:7px}
+  .cel-album-card-actions .button{font-size:12px;min-height:28px}
+  .cel-album-card-delete{color:#9b7564!important;background:transparent!important;border:0!important;box-shadow:none!important}
+  .cel-album-card-delete .dashicons{font-size:16px;width:16px;height:16px}
+  #cel-album-rows [hidden],.cel-album-shared [hidden]{display:none!important}
+  .cel-album-editor-dialog,.cel-album-shared-dialog{width:min(1080px,94vw);max-height:90vh;overflow:auto;box-sizing:border-box;padding:18px;border:1px solid #e8dfd3;border-radius:14px;background:#fffdfa;color:#75421f}
+  .cel-album-editor-dialog:not([open]),.cel-album-shared-dialog:not([open]){display:none!important}
+  .cel-album-editor-dialog::backdrop,.cel-album-shared-dialog::backdrop{background:#30282088}
+  .cel-album-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid #e8dfd3;font-size:17px}
+  .cel-album-editor-grid{display:grid;grid-template-columns:minmax(0,130px) minmax(0,1.8fr) minmax(210px,1fr);gap:14px;align-items:start}
+  .cel-album-editor-grid>div,.cel-album-editor-grid>aside{min-width:0}
+  .cel-album-editor-media img{border:1px solid #e8dfd3;border-radius:7px;background:#fff}
+  .cel-album-editor-media .button{width:100%;white-space:normal;margin-top:6px}
+  .cel-album-editor-workflow{border:1px solid #e8dfd3;border-radius:9px;background:#fff;padding:10px}
+  .cel-album-editor-workflow h3{margin:0 0 6px!important}
+  .cel-album-editor-pct{display:block;font-size:21px;margin-bottom:7px}
+  .cel-album-editor-count{font-size:12px;margin:6px 0 10px;color:#786354}
+  .cel-album-workflow-row{display:flex;align-items:center;justify-content:space-between;gap:5px;border:1px solid #e8dfd3;border-radius:6px;padding:7px 5px;margin:5px 0;background:#f2f0ed;font-size:12px}
+  .cel-album-workflow-row[data-state=validated]{background:#e8f2e6;border-color:#dbe7d8;color:#427348}
+  .cel-album-workflow-row[data-state=working],.cel-album-workflow-row[data-next=true]{background:#fff1e2;border-color:#e7c4a4}
+  .cel-album-workflow-row select{flex:0 0 95px;max-width:48%;min-width:0;font-size:11px;margin:0;color:#75421f}
+  .cel-album-photo-actions{position:sticky;bottom:-18px;background:#fffdfa;padding:12px 0;border-top:1px solid #e8dfd3;z-index:2}
+  .cel-album-shared{margin-top:16px;display:grid;gap:8px}
+  .cel-album-shared-dialog{width:min(700px,94vw)}.cel-album-shared-dialog img{display:block;max-width:100%;max-height:62vh;object-fit:contain;margin:auto}
+  @media(max-width:900px){.cel-album-editor-grid{grid-template-columns:minmax(0,1fr) minmax(0,2fr)}.cel-album-editor-workflow{grid-column:1/-1}}
+  @media(max-width:520px){.cel-album-editor-grid{grid-template-columns:1fr}.cel-album-editor-media img{max-width:140px}.cel-album-editor-media .button{width:auto}.cel-album-editor-workflow{grid-column:auto}}
   #cel-album-rows .cel-album-row>div{min-width:0}
   #cel-album-rows .cel-album-row input.widefat,#cel-album-rows .cel-album-row textarea.widefat{display:block;width:100%;max-width:100%;box-sizing:border-box;border:1px solid #dfd5c9;border-radius:6px;padding:7px 9px;min-height:34px;margin-top:4px}
   #cel-album-rows .cel-album-row input.widefat:focus,#cel-album-rows .cel-album-row textarea.widefat:focus{border-color:#a87750;box-shadow:0 0 0 1px #a87750;outline:none}
@@ -185,37 +226,78 @@ final class Celestin_Town {
     observer.observe(sourceImage,{attributes:true,attributeFilter:['src','style']});
     sourceInput.addEventListener('change',syncPortrait);syncPortrait();
    }
-   document.getElementById('cel-album-add').onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)))};
    const bar=rows.parentElement.querySelector('.cel-album-savebar');
+   const addButton=document.getElementById('cel-album-add');
    if(bar){
     const status=bar.querySelector('.cel-album-save-state');let busy=false;
+    const stepKeys=<?php echo wp_json_encode(array_keys(self::album_steps())); ?>;
     let publicRows=<?php echo wp_json_encode($publicPhotos,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
-    const collect=()=>[...rows.querySelectorAll('.cel-album-row')].map(row=>{
+    const fieldKeys=['categorie','saison','mois','evenement','characters'];
+    const ownId=()=>Number(editor.querySelector('[name=character_id]')?.value||0);
+    const read=row=>{
      const image=Number(row.querySelector('input[type=hidden]').value||0),title=row.querySelector('input.widefat').value,description=row.querySelector('textarea').value;
-     const item={key:row.dataset.photoKey,image,title,description};for(const key of ['categorie','saison','mois','evenement'])item[key]=[...row.querySelectorAll('input[type=checkbox]:checked')].filter(el=>el.name.endsWith('['+key+'][]')).map(el=>Number(el.value)).sort((a,b)=>a-b);return item;
-    });
-    function comparable(a){return JSON.stringify([Number(a.image),a.title,a.description,...['categorie','saison','mois','evenement'].map(key=>[...(a[key]||[])].sort((a,b)=>a-b))]);}
-    function syncRows(){const data=collect();for(const row of rows.querySelectorAll('.cel-album-row')){const a=data.find(x=>x.key===row.dataset.photoKey),p=publicRows.find(x=>x.key===row.dataset.photoKey),same=p&&comparable(p)===comparable(a);const label=row.querySelector('.cel-album-photo-status'),publish=row.querySelector('.cel-album-photo-publish'),withdraw=row.querySelector('.cel-album-photo-unpublish');if(label){const text=p?(same?'Publiée':'Modifications privées'):'Brouillon';if(label.textContent!==text)label.textContent=text;}if(publish){const text=p?'Mettre à jour cette photo':'Publier cette photo';if(publish.textContent!==text)publish.textContent=text;publish.disabled=busy||!a.image||!!same;}if(withdraw){withdraw.hidden=!p;withdraw.disabled=busy;}const remove=row.querySelector('.cel-album-remove');if(remove)remove.disabled=!!p;}}
-    async function saveAlbum(mode,key=''){
-     if(busy)return;const id=Number(editor.querySelector('[name=character_id]')?.value||0);if(!id){status.textContent='Enregistre d’abord la fiche personnage.';return;}
-     if(mode==='publish_photo'&&!confirm('Mettre en ligne uniquement cette photo ?'))return;
-     if(mode==='unpublish_photo'&&!confirm('Retirer uniquement cette photo du site ? Elle reste dans l’atelier.'))return;
+     const item={key:row.dataset.photoKey,image,title,description,workflow:{}};
+     for(const key of fieldKeys)item[key]=[...row.querySelectorAll('input[type=checkbox]:checked')].filter(el=>el.name.endsWith('['+key+'][]')).map(el=>Number(el.value)).sort((a,b)=>a-b);
+     for(const key of stepKeys)item.workflow[key]=row.querySelector('[data-album-step='+key+']').value;
+     return item;
+    };
+    const collect=()=>[...rows.querySelectorAll('.cel-album-row')].map(read);
+    const comparable=a=>JSON.stringify([Number(a.image),a.title||'',a.description||'',...fieldKeys.map(key=>[...(a[key]||[])].map(Number).sort((a,b)=>a-b)),...stepKeys.map(key=>a.workflow?.[key]||'todo')]);
+    const setText=(el,value)=>{if(el&&el.textContent!==value)el.textContent=value;};
+    function syncRows(){
+     const data=collect();
+     for(const row of rows.querySelectorAll('.cel-album-row')){
+      const a=read(row),p=publicRows.find(x=>x.key===a.key),same=p&&comparable(p)===comparable(a),done=stepKeys.filter(k=>a.workflow[k]==='validated').length,pct=Math.round(100*done/stepKeys.length),ready=done===stepKeys.length&&!!a.image&&!!a.title.trim();
+      const state=p?(same?'published':'pending'):ready?'ready':stepKeys.every(k=>a.workflow[k]==='todo')?'idea':'working';
+      const text={published:'Publiée',pending:'Mise à jour nécessaire',ready:'Prête à publier',idea:'Idée / à développer',working:'En cours de création'}[state];
+      const card=row.querySelector('.cel-album-card');card.dataset.status=state;
+      setText(row.querySelector('.cel-album-card-title'),a.title.trim()||'Illustration sans titre');setText(row.querySelector('.cel-album-dialog-title'),a.title.trim()||'Nouvelle illustration');
+      setText(row.querySelector('.cel-album-card-status'),text);setText(row.querySelector('.cel-album-photo-status'),text);
+      setText(row.querySelector('.cel-album-card-count'),done+' / '+stepKeys.length+' étapes');setText(row.querySelector('.cel-album-card-pct'),pct+' %');setText(row.querySelector('.cel-album-editor-pct'),pct+' %');setText(row.querySelector('.cel-album-editor-count'),done+' / '+stepKeys.length+' étapes validées');
+      row.querySelectorAll('.cel-album-meter i').forEach(el=>{el.style.width=pct+'%';el.style.background=ready?'#62946a':'#a85722';});
+      const preview=row.querySelector('.cel-album-editor-media img'),thumb=row.querySelector('.cel-album-card-thumb img');if(thumb.getAttribute('src')!==preview.getAttribute('src'))thumb.setAttribute('src',preview.getAttribute('src')||'');thumb.hidden=!a.image;row.querySelector('.cel-album-card-thumb .dashicons').hidden=!!a.image;
+      let next=true;row.querySelectorAll('[data-album-step]').forEach(el=>{const label=el.closest('.cel-album-workflow-row');label.dataset.state=el.value;label.dataset.next=String(next&&el.value!=='validated');if(el.value!=='validated')next=false;});
+      for(const btn of row.querySelectorAll('.cel-album-photo-publish,.cel-album-card-publish')){btn.hidden=!ready||!!same||!row.querySelector('.cel-album-photo-publish');btn.disabled=busy;setText(btn,p?'Mettre à jour':'Publier');}
+      const withdraw=row.querySelector('.cel-album-photo-unpublish');if(withdraw){withdraw.hidden=!p;withdraw.disabled=busy;}
+      row.querySelector('.cel-album-card-delete').disabled=busy||!!p;
+      row.querySelector('.cel-album-dialog-save').disabled=busy;
+      for(const option of row.querySelectorAll('.cel-album-character-option')){const own=Number(option.dataset.characterId)===ownId();option.hidden=own;if(own)option.querySelector('input').checked=false;}
+     }
+     setText(rows.parentElement.querySelector('.cel-album-count'),data.length+' création(s) · '+publicRows.length+' publiée(s)');
+    }
+    function openRow(row){syncRows();const dialog=row.querySelector('.cel-album-editor-dialog');if(!dialog.open)dialog.showModal();}
+    addButton.onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)));openRow(rows.lastElementChild);};
+    async function saveAlbum(mode,key='',close=null){
+     if(busy)return false;
+     const id=ownId();if(!id){status.textContent='Enregistre d’abord la fiche personnage.';return false;}
+     if(mode==='publish_photo'&&!confirm('Mettre en ligne uniquement cette illustration ?'))return false;
+     if(mode==='unpublish_photo'&&!confirm('Retirer uniquement cette illustration du site ? Elle reste dans l’atelier.'))return false;
      const album=collect(),snapshot=new URLSearchParams(new FormData(editor));busy=true;syncRows();status.textContent='Enregistrement…';
      try{
       const body=new URLSearchParams({action:'cel_character_album_save',character_id:String(id),cel_album_nonce:editor.querySelector('[name=cel_album_nonce]').value,album_mode:mode,photo_key:key,album_json:JSON.stringify(album)});
       const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body}),result=await response.json();if(!response.ok||!result.success)throw Error(typeof result.data==='string'?result.data:'Enregistrement impossible.');
       publicRows=result.data.public_rows;
-      status.textContent=mode==='publish_photo'?'Photo publiée':mode==='unpublish_photo'?'Photo retirée du site':'Album enregistré en privé';
-      if(mode==='save')editor.dispatchEvent(new CustomEvent('cel:album-saved',{detail:{snapshot:[...snapshot].filter(([key])=>key.startsWith('cel_album[')),...result.data}}));
-      else {const count=editor.querySelector('[data-recap-public-album]');if(count)count.textContent=result.data.public_count;}
-     }catch(error){status.textContent=error.message;}finally{busy=false;syncRows();}
+      status.textContent=mode==='publish_photo'?'Illustration publiée':mode==='unpublish_photo'?'Illustration retirée du site':'Modifications enregistrées en privé';
+      editor.dispatchEvent(new CustomEvent('cel:album-saved',{detail:{snapshot:[...snapshot].filter(([key])=>key.startsWith('cel_album[')),...result.data}}));
+      if(close?.open)close.close();return true;
+     }catch(error){status.textContent=error.message;const dialog=rows.querySelector('dialog[open]');if(dialog)setText(dialog.querySelector('.cel-album-photo-status'),error.message);return false;}finally{busy=false;syncRows();}
     }
     bar.querySelector('.cel-album-save')?.addEventListener('click',()=>saveAlbum('save'));
-    rows.addEventListener('click',e=>{const btn=e.target.closest('.cel-album-photo-publish,.cel-album-photo-unpublish');if(btn)saveAlbum(btn.classList.contains('cel-album-photo-publish')?'publish_photo':'unpublish_photo',btn.closest('.cel-album-row').dataset.photoKey);});
+    rows.addEventListener('click',async e=>{
+     const row=e.target.closest('.cel-album-row');if(!row)return;
+     const dialog=row.querySelector('.cel-album-editor-dialog');
+     if(e.target.closest('.cel-album-open,.cel-album-card-publish')){openRow(row);return;}
+     if(e.target.closest('.cel-album-close')){dialog.close();return;}
+     if(e.target.closest('.cel-album-dialog-save')){await saveAlbum('save',row.dataset.photoKey,dialog);return;}
+     if(e.target.closest('.cel-album-photo-publish,.cel-album-photo-unpublish')){await saveAlbum(e.target.closest('.cel-album-photo-publish')?'publish_photo':'unpublish_photo',row.dataset.photoKey,dialog);return;}
+     if(e.target.closest('.cel-album-card-delete')){if(!confirm('Supprimer cette illustration privée ?'))return;const next=row.nextSibling;row.remove();if(!await saveAlbum('save'))rows.insertBefore(row,next);syncRows();}
+    });
     rows.addEventListener('input',syncRows);rows.addEventListener('change',syncRows);
-    new MutationObserver(syncRows).observe(rows,{subtree:true,childList:true,attributes:true,attributeFilter:['value']});
+    new MutationObserver(syncRows).observe(rows,{subtree:true,childList:true,attributes:true,attributeFilter:['value','src']});
+    rows.parentElement.querySelectorAll('.cel-album-shared-open').forEach(btn=>{const dialog=btn.parentElement.querySelector('dialog');btn.addEventListener('click',()=>dialog.showModal());dialog.querySelector('.cel-album-shared-close').addEventListener('click',()=>dialog.close());});
+    const requested=new URLSearchParams(location.search).get('album_photo');if(requested)document.addEventListener('DOMContentLoaded',()=>{editor.querySelector('[data-tab=album]')?.click();const row=[...rows.querySelectorAll('.cel-album-row')].find(row=>row.dataset.photoKey===requested);if(row)openRow(row);});
     syncRows();
-   }
+   }else addButton.onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)))};
    async function addTerm(box){
     const input=box.querySelector('.cel-album-term-name'),button=box.querySelector('.cel-album-term-add'),message=box.querySelector('.cel-album-term-message'),name=input.value.trim();
     if(button.disabled)return;
@@ -239,12 +321,12 @@ final class Celestin_Town {
      input.value='';message.textContent='✓ Ajouté et sélectionné';
     }catch(error){message.textContent=error.message||'Création impossible.';}finally{button.disabled=false;}
    }
-   rows.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.cel-album-term-name')){e.preventDefault();void addTerm(e.target.closest('.cel-album-term-create'));}});
+   rows.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.cel-album-term-name')){e.preventDefault();void addTerm(e.target.closest('.cel-album-term-create'));}else if(e.key==='Enter'&&e.target.matches('input:not([type=checkbox])')&&e.target.closest('.cel-album-editor-dialog'))e.preventDefault();});
    rows.addEventListener('click',e=>{
     const row=e.target.closest('.cel-album-row');if(!row)return;
     if(e.target.closest('.cel-album-term-add')){void addTerm(e.target.closest('.cel-album-term-create'));return;}
     if(e.target.matches('.cel-album-remove'))row.remove();
-    if(e.target.matches('.cel-album-pick')){const media=wp.media({title:'Choisir une illustration',library:{type:'image'},multiple:false});media.on('select',()=>{const a=media.state().get('selection').first().toJSON();row.querySelector('input[type=hidden]').value=a.id;const im=row.querySelector('img');im.src=a.url;im.hidden=false});media.open()}
+    if(e.target.matches('.cel-album-pick')){const dialog=row.querySelector('.cel-album-editor-dialog');if(dialog?.open)dialog.close();const media=wp.media({title:'Choisir une illustration',library:{type:'image'},multiple:false});media.on('select',()=>{const a=media.state().get('selection').first().toJSON();const input=row.querySelector('input[type=hidden]');input.value=a.id;const im=row.querySelector('.cel-album-editor-media img');im.src=a.url;im.hidden=false;input.dispatchEvent(new Event('change',{bubbles:true}));});if(dialog)media.on('close',()=>{if(!dialog.open)dialog.showModal();});media.open()}
    });
   })();
   </script><?php

@@ -82,10 +82,22 @@ final class Celestin_Drafts {
   }
   return $groups;
  }
- static function cover_steps(){return ['ai'=>'Création du croquis / Trouver la référence','line'=>'Tracé noir','flat'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Finalisation','coloring'=>'Export coloriage'];}
+ static function cover_default_steps(){return ['ai'=>'Création du croquis / Trouver la référence','line'=>'Tracé noir','flat'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Finalisation','coloring'=>'Export coloriage'];}
+ static function cover_steps($d=[]){
+  $defaults=self::cover_default_steps();$steps=[];
+  foreach((array)($d['audio_cover_steps_config']??[]) as $key=>$label){
+   if(!is_string($key)||(!isset($defaults[$key])&&!preg_match('/^custom_[a-z0-9_]{1,60}$/D',$key))||!is_string($label))continue;
+   $label=trim(sanitize_text_field($label));if($label==='')continue;
+   $steps[$key]=mb_substr($label,0,180);
+   if(count($steps)>=60)break;
+  }
+  foreach($defaults as $key=>$label)if(!isset($steps[$key]))$steps[$key]=$label;
+  return $steps;
+ }
  static function cover_step_state($d,$step){
   $manual=$d['audio_cover_steps'][$step]??null;
   if(isset(self::editorial_statuses()[$manual??'']))return $manual;
+  if(!isset(self::cover_default_steps()[$step]))return 'todo';
   $key=$d['covers']['audio_cover']??'';
   if($step==='coloring')return !empty($d['activities'][$key]['image'])?'validated':'todo';
   $item=$d['illustrations'][$key]??[];
@@ -94,7 +106,7 @@ final class Celestin_Drafts {
   return 'todo';
  }
  static function cover_parent_state($d){
-  $states=[];foreach(self::cover_steps() as $step=>$label)$states[]=self::cover_step_state($d,$step);
+  $states=[];foreach(self::cover_steps($d) as $step=>$label)$states[]=self::cover_step_state($d,$step);
   if(count(array_filter($states,static function($v){return $v==='validated';}))===count($states))return 'validated';
   foreach(['correction','review','working','paused'] as $state)if(in_array($state,$states,true))return $state;
   return in_array('validated',$states,true)?'working':'todo';
@@ -228,12 +240,12 @@ final class Celestin_Drafts {
     $state=self::workflow_state($d,$group,$step);
     $editableAudio=$compact&&$group==='audio';
     if($group==='audio'&&$step==='cover'){
-     $coverDone=0;foreach(self::cover_steps() as $sub=>$name)if(self::cover_step_state($d,$sub)==='validated')$coverDone++;
+     $coverDone=0;foreach(self::cover_steps($d) as $sub=>$name)if(self::cover_step_state($d,$sub)==='validated')$coverDone++;
      $coverStatic=$section==='drawing';
-     echo ($coverStatic?'<div class="draft-cover-task draft-cover-task-static"><div class="draft-workflow-row draft-cover-task-heading"':'<details class="draft-cover-task"'.($compact?' open':'').'><summary class="draft-workflow-row"').' data-label="'.esc_attr($label).'" data-key="audio/cover"><span>'.esc_html($label).'</span><small class="draft-cover-task-count">'.esc_html($coverDone.' / '.count(self::cover_steps())).'</small><select class="draft-editorial-status draft-workflow-state" data-status="'.esc_attr($state).'" disabled aria-label="Statut automatique de la pochette">';
+     echo ($coverStatic?'<div class="draft-cover-task draft-cover-task-static"><div class="draft-workflow-row draft-cover-task-heading"':'<details class="draft-cover-task"'.($compact?' open':'').'><summary class="draft-workflow-row"').' data-label="'.esc_attr($label).'" data-key="audio/cover"><span>'.esc_html($label).'</span><small class="draft-cover-task-count">'.esc_html($coverDone.' / '.count(self::cover_steps($d))).'</small><select class="draft-editorial-status draft-workflow-state" data-status="'.esc_attr($state).'" disabled aria-label="Statut automatique de la pochette">';
      foreach(self::editorial_statuses() as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
      echo '</select>'.($coverStatic?'</div>':'</summary>').'<div class="draft-cover-task-children">';
-     foreach(self::cover_steps() as $sub=>$name){
+     foreach(self::cover_steps($d) as $sub=>$name){
       $subState=self::cover_step_state($d,$sub);$manual=isset($d['audio_cover_steps'][$sub]);
       echo '<label class="draft-cover-subtask" data-step="'.esc_attr($sub).'" data-manual="'.($manual?'1':'0').'"><span>'.esc_html($name).'</span><select class="draft-editorial-status draft-cover-substate" data-status="'.esc_attr($subState).'"'.($editableAudio?' name="audio_cover_steps['.esc_attr($sub).']"':' disabled').' aria-label="'.esc_attr($name).'">';
       foreach(self::editorial_statuses() as $value=>$caption)echo '<option value="'.esc_attr($value).'" '.selected($subState,$value,false).'>'.esc_html($caption).'</option>';
@@ -597,7 +609,21 @@ final class Celestin_Drafts {
    }
   }
   if($tab==='audio'&&self::adaptation_enabled($d,'audio')){
-   foreach(self::cover_steps() as $step=>$label){
+   if(isset($v['audio_cover_steps_config'])){
+    $config=json_decode((string)$v['audio_cover_steps_config'],true);
+    if(is_array($config)&&count($config)<=60){
+     $ordered=[];$existing=self::cover_steps($d);
+     foreach($config as $item){
+      if(!is_array($item)||!is_string($item['id']??null)||!is_string($item['title']??null))continue;
+      $key=$item['id'];$label=trim(sanitize_text_field($item['title']));
+      if($label===''||(!isset($existing[$key])&&!preg_match('/^custom_[a-z0-9_]{1,60}$/D',$key)))continue;
+      $ordered[$key]=mb_substr($label,0,180);
+     }
+     foreach($existing as $key=>$label)if(!isset($ordered[$key]))$ordered[$key]=$label;
+     if(count($ordered)<=60)$d['audio_cover_steps_config']=$ordered;
+    }
+   }
+   foreach(self::cover_steps($d) as $step=>$label){
     if(empty($v['audio_cover_changed'][$step])||!isset($v['audio_cover_steps'][$step]))continue;
     $state=sanitize_key($v['audio_cover_steps'][$step]);
     if(isset(self::editorial_statuses()[$state]))$d['audio_cover_steps'][$step]=$state;
@@ -974,6 +1000,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-cover-task-static .draft-cover-task-heading>select{display:none!important}
 .cel-drafts .draft-cover-task-static .draft-cover-task-count{color:#786354;white-space:nowrap;font-size:11px}
 .cel-drafts .draft-cover-task-static .draft-cover-task-children{padding:2px 0 0}
+.cel-drafts .draft-workflow-edit-section{border:1px solid #e8dfd3;border-radius:9px;padding:12px;margin:12px 0;background:#fff}.cel-drafts .draft-workflow-edit-section h3{margin:0 0 6px;color:#75421f}.cel-drafts .draft-workflow-edit-section small{color:#786354}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1060,7 +1087,9 @@ final class Celestin_Drafts {
    echo '<fieldset id="cel-audio-progress-fields" class="draft-audio-progress draft-local-workflow" '.disabled(!$enabled,true,false).'><div hidden><select id="cel-adaptation-status" data-status="'.esc_attr(self::status($d,'audio')).'"><option value="'.esc_attr(self::status($d,'audio')).'"></option></select></div>';
    self::workflow_panel($audioDraft,'audio',true);
    $stepsConfig=[];foreach(self::audio_steps($audioDraft) as $key=>$title)$stepsConfig[]=['id'=>$key,'title'=>$title];
-   echo '<input type="hidden" name="audio_steps_config" value="'.esc_attr(wp_json_encode($stepsConfig)).'"><dialog class="draft-audio-steps-dialog" aria-labelledby="draft-audio-steps-title"><div class="draft-identity-dialog-head"><h2 id="draft-audio-steps-title">Modifier les étapes de production audio</h2><button type="button" class="button draft-audio-steps-cancel" aria-label="Fermer">×</button></div><p>Glisse les étapes pour changer leur ordre. Les statuts existants sont conservés.</p><div class="draft-audio-steps-list"></div><button type="button" class="button draft-audio-steps-add">+ Ajouter une étape</button><div class="draft-dialog-actions"><button type="button" class="button draft-audio-steps-cancel">Annuler</button><button type="button" class="button button-primary draft-audio-steps-apply">Appliquer</button></div></dialog>';
+   $coverConfig=[];foreach(self::cover_steps($audioDraft) as $key=>$title)$coverConfig[]=['id'=>$key,'title'=>$title];
+   echo '<input type="hidden" name="audio_cover_steps_config" value="'.esc_attr(wp_json_encode($coverConfig)).'">';
+   echo '<input type="hidden" name="audio_steps_config" value="'.esc_attr(wp_json_encode($stepsConfig)).'"><dialog class="draft-audio-steps-dialog" aria-labelledby="draft-audio-steps-title"><div class="draft-identity-dialog-head"><h2 id="draft-audio-steps-title">Modifier les étapes</h2><button type="button" class="button draft-audio-steps-cancel" aria-label="Fermer">×</button></div><p>Glisse les étapes pour changer leur ordre. Les statuts existants sont conservés.</p><section class="draft-workflow-edit-section"><h3>Production audio</h3><div class="draft-audio-steps-list"></div><button type="button" class="button draft-audio-steps-add">+ Ajouter une étape</button></section><section class="draft-workflow-edit-section"><h3>Atelier dessin</h3><small>Créer la pochette audio</small><div class="draft-cover-steps-list draft-audio-steps-list"></div><button type="button" class="button draft-cover-steps-add">+ Ajouter une étape</button></section><div class="draft-dialog-actions"><button type="button" class="button draft-audio-steps-cancel">Annuler</button><button type="button" class="button button-primary draft-audio-steps-apply">Appliquer</button></div></dialog>';
    echo '</fieldset></div></div>';
   }else echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div></div>';
   if($tab==='info')self::classification_panel($d);
@@ -1560,7 +1589,7 @@ final class Celestin_Drafts {
    if(!task||!root.querySelector('[name="covers[audio_cover]"]'))return;
    const levels={idea:0,sketch:1,line:1,line_done:2,color:2,finish:3,review:4,done:5},level=levels[selected?.querySelector('.draft-cover-drawing-status')?.value]??0;
    task.querySelectorAll('.draft-cover-subtask[data-manual="0"]').forEach(sub=>{
-    const i=['ai','line','flat','shade','final','coloring'].indexOf(sub.dataset.step);
+    const i=['ai','line','flat','shade','final','coloring'].indexOf(sub.dataset.step);if(i<0)return;
     const field=sub.querySelector('select');const value=sub.dataset.step==='coloring'?(Number(selected?.querySelector('input[name$="[coloring_image]"]')?.value)>0?'validated':'todo'):(i<level?'validated':i===level&&level>0?'working':'todo');
     field.value=value;field.dataset.status=value;decorateStatus(field);
    });refresh();
@@ -1572,31 +1601,34 @@ final class Celestin_Drafts {
  }
  const stepsDialog=root.querySelector('.draft-audio-steps-dialog'),stepsConfig=root.querySelector('[name="audio_steps_config"]');
  if(stepsDialog&&stepsConfig&&workflow){
-  const list=stepsDialog.querySelector('.draft-audio-steps-list'),group=workflow.querySelector('[data-audio-workflow-section="production"]')||workflow.querySelector('.draft-workflow-group'),addButton=stepsDialog.querySelector('.draft-audio-steps-add');
+  const list=stepsDialog.querySelector('.draft-audio-steps-list'),coverList=stepsDialog.querySelector('.draft-cover-steps-list'),coverConfig=root.querySelector('[name="audio_cover_steps_config"]'),group=workflow.querySelector('[data-audio-workflow-section="production"]')||workflow.querySelector('.draft-workflow-group'),addButton=stepsDialog.querySelector('.draft-audio-steps-add'),coverAdd=stepsDialog.querySelector('.draft-cover-steps-add');
   let dragging=null;
-  const getItems=()=>[...list.querySelectorAll('.draft-audio-step-edit')];
-  function renumberSteps(){const items=getItems();items.forEach((item,i)=>{item.querySelector('.draft-step-position').textContent=(i+1)+'.';item.querySelector('.draft-step-up').disabled=i===0;item.querySelector('.draft-step-down').disabled=i===items.length-1;});addButton.disabled=items.length>=59;}
-  function addStepItem(id,title){
+  const getItems=(target=list)=>[...target.querySelectorAll('.draft-audio-step-edit')];
+  function renumberSteps(target=list){const items=getItems(target);items.forEach((item,i)=>{item.querySelector('.draft-step-position').textContent=(i+1)+'.';item.querySelector('.draft-step-up').disabled=i===0;item.querySelector('.draft-step-down').disabled=i===items.length-1;});(target===coverList?coverAdd:addButton).disabled=items.length>=(target===coverList?60:59);}
+  function addStepItem(id,title,target=list){
    const item=document.createElement('div');item.className='draft-audio-step-edit';item.dataset.id=id;
    const handle=document.createElement('span');handle.className='dashicons dashicons-menu draft-audio-step-handle';handle.draggable=true;handle.title='Glisser pour déplacer';handle.setAttribute('aria-hidden','true');
    const number=document.createElement('span');number.className='draft-step-position';
    const input=document.createElement('input');input.type='text';input.value=title;input.maxLength=180;input.placeholder='Titre de la nouvelle étape';input.setAttribute('aria-label','Titre de l’étape');
    const up=document.createElement('button'),down=document.createElement('button');
    for(const [button,cls,symbol,label] of [[up,'draft-step-up','↑','Monter'],[down,'draft-step-down','↓','Descendre']]){button.type='button';button.className='button '+cls;button.textContent=symbol;button.setAttribute('aria-label',label);}
-   up.addEventListener('click',()=>{if(item.previousElementSibling)list.insertBefore(item,item.previousElementSibling);renumberSteps();});
-   down.addEventListener('click',()=>{if(item.nextElementSibling)list.insertBefore(item.nextElementSibling,item);renumberSteps();});
+   up.addEventListener('click',()=>{if(item.previousElementSibling)target.insertBefore(item,item.previousElementSibling);renumberSteps(target);});
+   down.addEventListener('click',()=>{if(item.nextElementSibling)target.insertBefore(item.nextElementSibling,item);renumberSteps(target);});
    handle.addEventListener('dragstart',e=>{dragging=item;item.classList.add('is-dragging');e.dataTransfer.effectAllowed='move';e.dataTransfer.setData('text/plain',id);});
-   handle.addEventListener('dragend',()=>{item.classList.remove('is-dragging');dragging=null;renumberSteps();});
-   item.addEventListener('dragover',e=>{if(!dragging||dragging===item)return;e.preventDefault();const rect=item.getBoundingClientRect();list.insertBefore(dragging,e.clientY<rect.top+rect.height/2?item:item.nextElementSibling);renumberSteps();});
-   item.addEventListener('drop',e=>{e.preventDefault();renumberSteps();});
-   item.append(handle,number,input,up,down);list.append(item);renumberSteps();return input;
+   handle.addEventListener('dragend',()=>{item.classList.remove('is-dragging');dragging=null;renumberSteps(target);});
+   item.addEventListener('dragover',e=>{if(!dragging||dragging===item||dragging.parentNode!==target)return;e.preventDefault();const rect=item.getBoundingClientRect();target.insertBefore(dragging,e.clientY<rect.top+rect.height/2?item:item.nextElementSibling);renumberSteps(target);});
+   item.addEventListener('drop',e=>{if(dragging?.parentNode!==target)return;e.preventDefault();renumberSteps(target);});
+   item.append(handle,number,input,up,down);target.append(item);renumberSteps(target);return input;
   }
-  root.querySelector('.draft-audio-steps-open')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();list.replaceChildren();JSON.parse(stepsConfig.value).filter(item=>item.id!=='cover').forEach(item=>addStepItem(item.id,item.title));stepsDialog.showModal();});
+  root.querySelector('.draft-audio-steps-open')?.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();list.replaceChildren();coverList.replaceChildren();JSON.parse(stepsConfig.value).filter(item=>item.id!=='cover').forEach(item=>addStepItem(item.id,item.title));JSON.parse(coverConfig.value).forEach(item=>addStepItem(item.id,item.title,coverList));stepsDialog.showModal();});
   stepsDialog.querySelectorAll('.draft-audio-steps-cancel').forEach(button=>button.addEventListener('click',()=>stepsDialog.close()));
   addButton.addEventListener('click',()=>{if(getItems().length>=59)return;const id='custom_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);addStepItem(id,'').focus();});
+  coverAdd.addEventListener('click',()=>{if(getItems(coverList).length>=60)return;const id='custom_'+Date.now().toString(36)+'_'+Math.random().toString(36).slice(2,10);addStepItem(id,'',coverList).focus();});
   stepsDialog.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input[type="text"]'))e.preventDefault();});
   stepsDialog.querySelector('.draft-audio-steps-apply').addEventListener('click',()=>{
-   const items=getItems(),config=[];for(const item of items){const input=item.querySelector('input'),title=input.value.trim();if(!title){input.setCustomValidity('Indique le titre de cette étape.');input.reportValidity();input.addEventListener('input',()=>input.setCustomValidity(''),{once:true});return;}config.push({id:item.dataset.id,title});}
+   const readConfig=target=>{const config=[];for(const item of getItems(target)){const input=item.querySelector('input'),title=input.value.trim();if(!title){input.setCustomValidity('Indique le titre de cette étape.');input.reportValidity();input.addEventListener('input',()=>input.setCustomValidity(''),{once:true});return null;}config.push({id:item.dataset.id,title});}return config;};
+   const config=readConfig(list);if(!config)return;
+   const drawingConfig=readConfig(coverList);if(!drawingConfig)return;
    const existing=new Map([...group.querySelectorAll('.draft-workflow-row')].map(row=>[row.dataset.key.split('/')[1],row]));
    for(const step of config){
     let row=existing.get(step.id);
@@ -1611,6 +1643,23 @@ final class Celestin_Drafts {
     row.dataset.label=step.title;row.querySelector('span').textContent=step.title;group.append(row.closest('.draft-cover-task')||row);
    }
    const cover=JSON.parse(stepsConfig.value).find(item=>item.id==='cover');if(cover)config.push(cover);
+   const coverRows=workflow.querySelector('.draft-cover-task-children');
+   if(coverRows){
+    const existingCover=new Map([...coverRows.querySelectorAll('.draft-cover-subtask')].map(row=>[row.dataset.step,row]));
+    for(const step of drawingConfig){
+     let row=existingCover.get(step.id);
+     if(!row){
+      row=document.createElement('label');row.className='draft-cover-subtask';row.dataset.step=step.id;row.dataset.manual='0';
+      const span=document.createElement('span'),select=document.createElement('select'),flag=document.createElement('input');
+      select.className='draft-editorial-status draft-cover-substate';select.name='audio_cover_steps['+step.id+']';select.dataset.status='todo';
+      for(const [value,title] of [['todo','À faire'],['working','En cours'],['review','À valider'],['correction','À corriger'],['validated','Validé'],['paused','En pause']])select.add(new Option(title,value));
+      flag.type='hidden';flag.name='audio_cover_changed['+step.id+']';flag.value='0';
+      row.append(span,select,flag);decorateStatus(select);
+     }
+     row.querySelector('span').textContent=step.title;row.querySelector('select').setAttribute('aria-label',step.title);coverRows.append(row);
+    }
+   }
+   coverConfig.value=JSON.stringify(drawingConfig);
    stepsConfig.value=JSON.stringify(config);stepsDialog.close();workflow.dispatchEvent(new Event('change'));
   });
  }

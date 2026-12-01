@@ -1401,6 +1401,30 @@ final class Celestin_Drafts {
 .cel-drafts .draft-writing-identity{margin-top:0}
 .cel-drafts .draft-writing-identity #draft-common-summary{display:block;width:100%;height:auto;min-height:72px;max-height:none;box-sizing:border-box;overflow-y:hidden;resize:none;line-height:1.5}
 @media(max-width:600px){.cel-drafts .draft-story-title-card{padding:10px 12px;gap:8px}.cel-drafts .draft-story-title-card .draft-title-with-play{flex-basis:100%}.cel-drafts .draft-story-title-card .draft-story-top-progress{margin-left:0}.cel-drafts .draft-story-title-card .draft-format-icons{justify-content:flex-start}}
+
+.cel-drafts .draft-writing-identity .draft-identity-classification-box{background:#fffdfa;border:1px solid #e8dfd3;border-radius:9px;padding:11px 13px;box-shadow:none;margin-top:3px}
+.cel-drafts .draft-identity-classification-box .draft-identity-summary-head{margin:0 0 7px;padding:0 0 8px;border-bottom:1px solid #eee6dc;font-size:13px;font-weight:600}
+.cel-drafts .draft-identity-classification-box .draft-identity-open.button{border-color:transparent;background:#f5ece1;border-radius:6px;min-height:26px;padding:0 8px;font-size:11px;line-height:24px}
+.cel-drafts .draft-identity-classification-box .draft-writing-tags{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 14px;margin:0}
+.cel-drafts .draft-identity-classification-box .draft-tag-group{display:flex;flex-direction:column;gap:4px;padding:7px 0;min-width:0;border-bottom:1px solid #f1eae2}
+.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_book_event]{order:1}
+.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_book_season]{order:2}
+.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_book_month]{order:3}
+.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_book_age]{order:4}
+.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_book_collection]{order:5;grid-column:1/-1}
+.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_collection]{order:6;grid-column:1/-1;border-bottom:0;padding-bottom:0}
+.cel-drafts .draft-identity-classification-box .draft-tag-group>strong{font-size:10px;line-height:1.3;font-weight:600;color:#938272}
+.cel-drafts .draft-identity-classification-box .draft-tag-values{display:flex;align-items:center;flex-wrap:wrap;gap:4px;min-width:0}
+.cel-drafts .draft-classification-chip{display:inline-flex;align-items:center;max-width:100%;min-width:0;box-sizing:border-box;gap:4px;padding:3px 7px;border-radius:5px;background:#f3ece3;color:#75421f;font-size:11px;line-height:1.35;font-weight:500;overflow-wrap:anywhere;white-space:normal}
+.cel-drafts .draft-classification-chip>span{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.cel-drafts .draft-classification-chip .draft-tax-emoji{font-size:12px;width:auto;height:auto;line-height:1.2;flex:none}
+.cel-drafts .draft-classification-chip[data-tone=winter]{background:#e8f4fc;color:#285d7e}
+.cel-drafts .draft-classification-chip[data-tone=autumn]{background:#fff0df;color:#8b451d}
+.cel-drafts .draft-classification-chip[data-tone=family]{background:#fcebf0;color:#8b4762}
+.cel-drafts .draft-classification-chip[data-tone=nature]{background:#edf6e7;color:#426438}
+.cel-drafts .draft-classification-chip[data-tone=sun]{background:#fff6d8;color:#805a17}
+.cel-drafts .draft-identity-classification-box .draft-tag-empty{font-size:11px;color:#938272;font-style:italic;line-height:1.4;padding:3px 0}
+@container(min-width:650px){.cel-drafts .draft-identity-classification-box .draft-writing-tags{grid-template-columns:repeat(3,minmax(0,1fr))}.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_book_collection]{grid-column:auto}.cel-drafts .draft-identity-classification-box .draft-tag-group[data-tax=cel_collection]{grid-column:auto;padding-bottom:7px;border-bottom:1px solid #f1eae2}}
 </style>';
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
@@ -2927,8 +2951,8 @@ final class Celestin_Drafts {
   const groups=[...root.querySelectorAll('.draft-tax-picker')];const count=root.querySelector('.draft-classification-count');
   if(count)count.textContent=groups.filter(g=>g.dataset.tax==='cel_book_event'||g.querySelector('.draft-tax-token')).length+' / '+groups.length+' rubriques renseignées';
   const tags=root.querySelector('.draft-writing-tags');if(tags){
-   tags.replaceChildren();groups.forEach(g=>{const item=document.createElement('div'),heading=document.createElement('strong'),chips=document.createElement('div');item.className='draft-tag-group';heading.textContent=g.dataset.label;chips.className='draft-tag-values';
-    g.querySelectorAll('.draft-tax-token>span').forEach(label=>{const chip=document.createElement('span');chip.className='draft-tax-token';chip.dataset.tone=themeTone(label.textContent,g.dataset.tax);chip.append(label.cloneNode(true));chips.append(chip);});
+   tags.replaceChildren();groups.forEach(g=>{const item=document.createElement('div'),heading=document.createElement('strong'),chips=document.createElement('div');item.className='draft-tag-group';item.dataset.tax=g.dataset.tax;heading.textContent=g.dataset.label;chips.className='draft-tag-values';
+    g.querySelectorAll('.draft-tax-token>span').forEach(label=>{const copy=label.cloneNode(true);const plain=copy.cloneNode(true);plain.querySelectorAll('.draft-tax-emoji').forEach(icon=>icon.remove());const name=plain.textContent.trim();if(g.dataset.tax==='cel_book_event'&&/^\(?aucun\)?$/i.test(name))return;const chip=document.createElement('span');chip.className='draft-classification-chip';if(g.dataset.tax==='cel_book_event'||g.dataset.tax==='cel_book_season'){chip.dataset.tone=themeTone(name,g.dataset.tax);chip.append(copy);}else chip.textContent=name;chips.append(chip);});
     if(!chips.children.length){const empty=document.createElement('span');empty.className='draft-tag-empty';empty.textContent=g.dataset.tax==='cel_book_event'?'Aucun':'Non renseigné';chips.append(empty);}
     item.append(heading,chips);tags.append(item);
    });

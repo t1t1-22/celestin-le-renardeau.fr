@@ -1147,6 +1147,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-activity-quick-create[hidden],.cel-drafts #cel-add-activity[hidden]{display:none!important}.cel-drafts .draft-activity-quick-create{border:1px solid #e8dfd3;border-radius:9px;background:#fff;padding:14px;margin:10px 0}.cel-drafts .draft-activity-quick-create label{display:block;font-size:12px;font-weight:600;color:#75421f;margin:10px 0}.cel-drafts .draft-activity-quick-create input,.cel-drafts .draft-activity-quick-create select{display:block;width:100%;max-width:100%;box-sizing:border-box;font-size:14px!important;font-weight:400!important;min-height:36px;margin-top:5px;border:1px solid #dfd5c9!important;border-radius:6px;background:#fff;padding:6px 9px!important}.cel-drafts .draft-audio-extra-fields .draft-act-title-input,.cel-drafts .draft-audio-extra-fields .draft-custom-type-name{font-size:14px!important;font-weight:400!important;border:1px solid #dfd5c9!important;border-radius:6px;padding:7px 9px!important;min-height:36px}.cel-drafts .draft-audio-extra-fields .draft-activity-grid{gap:12px}.cel-drafts .draft-audio-extra-fields .draft-asset-fields{gap:8px}.cel-drafts .draft-audio-extra-fields .draft-activity-optional{border:1px solid #e8dfd3;border-radius:7px;padding:8px;background:#fff}.cel-drafts .draft-audio-extra-fields .draft-activity-optional summary{cursor:pointer;color:#75421f;font-size:12px;font-weight:500}.cel-drafts .draft-audio-extra-fields .draft-activity-optional[open]>summary{margin-bottom:8px}.cel-drafts .draft-audio-extra-fields .draft-activity-inherited{font-size:11px;color:#786354;margin:12px 0 8px}.cel-drafts .draft-audio-extra-fields .draft-activity-inherited .dashicons{font-size:14px;width:14px;height:14px}.cel-drafts .draft-audio-extra-fields .draft-act-settings .dashicons{color:#75421f}.cel-drafts .draft-audio-extra-fields .draft-activity-compact{background:#fff;margin:8px 0;border-radius:8px}.cel-drafts .draft-audio-extra-fields .draft-activity-compact .draft-ill-description{max-height:2.8em;overflow:hidden}.cel-drafts .draft-audio-extra-fields .draft-activity-compact .draft-ill-status-label select{font-size:12px;min-height:28px}.cel-drafts .draft-audio-extra-fields .draft-pub-card .button-primary{background:#75421f;color:#fff;border-color:#75421f}
 .cel-drafts .draft-existing-activities{background:#faf7f1;border:1px solid #e8dfd3;border-radius:10px;padding:13px;margin:12px 0}.cel-drafts .draft-existing-heading{display:flex;justify-content:space-between;align-items:center;gap:8px}.cel-drafts .draft-existing-heading h3{margin:0;color:#75421f}.cel-drafts .draft-existing-count{font-size:12px;color:#786354;white-space:nowrap}.cel-drafts .draft-existing-activities .draft-pub-search{width:100%;min-height:36px;border:1px solid #ded5c9;border-radius:7px;background:#fff;padding:6px 10px}.cel-drafts .draft-existing-filters{display:flex;gap:6px;margin:0 0 10px}.cel-drafts .draft-existing-filters .button{color:#75421f;border-color:#e2d3c4;background:#fffaf3;border-radius:7px}.cel-drafts .draft-existing-filters .button[aria-pressed=true]{background:#e98932;border-color:#e98932;color:#fff}.cel-drafts .draft-existing-activities .draft-pub-pick-list{display:grid;gap:7px;max-height:350px;overflow:auto;padding:1px}.cel-drafts .draft-existing-activities .draft-existing-activity{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e4d9ca;border-radius:8px;padding:8px;cursor:pointer;min-width:0}.cel-drafts .draft-existing-activities .draft-existing-activity[data-linked=true]{border-color:#b9d1bc;background:#f3f8f2}.cel-drafts .draft-existing-activity[hidden],.cel-drafts .draft-existing-empty[hidden]{display:none!important}.cel-drafts .draft-existing-thumb{width:56px;height:56px;display:grid;place-items:center;flex:none;border-radius:7px;overflow:hidden;background:#f2e9dc;color:#a96b38}.cel-drafts .draft-existing-thumb img{width:100%;height:100%;object-fit:cover}.cel-drafts .draft-existing-copy{flex:1;min-width:0;overflow-wrap:anywhere}.cel-drafts .draft-existing-copy strong{font-size:13px;color:#5d4433}.cel-drafts .draft-existing-select{display:flex;align-items:center;gap:5px;font-size:12px;color:#75421f;white-space:nowrap}.cel-drafts .draft-existing-activity[data-linked=true] .draft-existing-select{color:#2f6a3b}.cel-drafts .draft-existing-select input{margin:0}.cel-drafts .draft-existing-empty{padding:10px;text-align:center;color:#897a6d}.cel-drafts .draft-existing-private{margin-top:12px;color:#75421f}.cel-drafts .draft-existing-private summary{cursor:pointer;padding:7px 0}.cel-drafts .draft-existing-private .draft-pub-pick-list{margin-top:6px}
 .cel-drafts .draft-activity-drawing{border-top:1px solid #e6d9cc;margin-top:12px;padding-top:10px}.cel-drafts .draft-activity-drawing-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#75421f;padding:3px 4px 8px;font-size:13px}.cel-drafts .draft-activity-drawing-heading strong{min-width:0;overflow-wrap:anywhere}.cel-drafts .draft-activity-drawing-count{white-space:nowrap;font-weight:600}.cel-drafts .draft-activity-drawing .draft-workflow-row{margin-bottom:4px}
+.cel-drafts .draft-activity-action-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:12px 0}.cel-drafts .draft-activity-action-bar .button{border-radius:7px}.cel-drafts .draft-activity-action-bar .dashicons{font-size:15px;width:15px;height:15px;vertical-align:middle}.cel-drafts .draft-linked-activity-list{display:grid;gap:8px;margin:10px 0}.cel-drafts .draft-linked-activity-list:empty{display:none}.cel-drafts .draft-linked-activity{display:flex;align-items:center;gap:10px;border:1px solid #e4d9ca;background:#fff;border-radius:8px;padding:8px}.cel-drafts .draft-linked-remove{color:#75421f;border-color:#e4d9ca;font-size:18px;line-height:24px;padding:0 9px}.cel-drafts dialog.draft-existing-dialog{width:min(720px,92vw)}.cel-drafts dialog.draft-activity-quick-create{width:min(520px,92vw);margin:auto}.cel-drafts dialog.draft-activity-quick-create textarea{display:block;width:100%;margin-top:5px;border:1px solid #dfd5c9;border-radius:6px;padding:8px;font-weight:400}.cel-drafts .draft-existing-dialog .draft-existing-activities{margin:8px 0 0}.cel-drafts .draft-file-dialog .draft-dialog-actions .button-primary{background:#75421f;border-color:#75421f;color:#fff}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1352,24 +1353,26 @@ final class Celestin_Drafts {
   $posts=get_posts(['post_type'=>'cel_coloriage','post_status'=>['publish','draft','pending','private','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']);
   $published=[];$private=[];
   foreach($posts as $post){if(!current_user_can('read_post',$post->ID))continue;if($post->post_status==='publish')$published[]=$post;else $private[]=$post;}
-  echo '<section class="draft-pub-card draft-pub-picker draft-existing-activities"><div class="draft-existing-heading"><h3>Activités déjà publiées</h3><span class="draft-existing-count" aria-live="polite"></span></div><p class="description">Associe les activités qui existent déjà sur le site, sans les dupliquer.</p><input type="search" class="draft-pub-search" placeholder="Rechercher une activité…" aria-label="Rechercher une activité"><div class="draft-existing-filters" aria-label="Filtrer les activités"><button type="button" class="button" data-activity-filter="all" aria-pressed="true">Toutes</button><button type="button" class="button" data-activity-filter="linked" aria-pressed="false">Associées</button></div><div class="draft-pub-pick-list draft-existing-list">';
+  echo '<dialog class="draft-file-dialog draft-existing-dialog" aria-label="Associer une activité"><div class="draft-file-dialog-head"><h3>Associer une activité</h3><button type="button" class="button draft-existing-cancel" aria-label="Fermer">×</button></div><section class="draft-pub-card draft-pub-picker draft-existing-activities"><div class="draft-existing-heading"><h3>Activités déjà publiées</h3><span class="draft-existing-count" aria-live="polite"></span></div><p class="description">Associe les activités qui existent déjà sur le site, sans les dupliquer.</p><input type="search" class="draft-pub-search" placeholder="Rechercher une activité…" aria-label="Rechercher une activité"><div class="draft-existing-filters" aria-label="Filtrer les activités"><button type="button" class="button" data-activity-filter="all" aria-pressed="true">Toutes</button><button type="button" class="button" data-activity-filter="linked" aria-pressed="false">Associées</button></div><div class="draft-pub-pick-list draft-existing-list">';
   foreach($published as $post)self::existing_activity_card($post,$chosen);
   echo '</div><p class="draft-existing-empty" hidden>Aucune activité trouvée.</p>';
   if($private){echo '<details class="draft-existing-private"><summary>Activités en préparation ('.count($private).')</summary><div class="draft-pub-pick-list">';foreach($private as $post)self::existing_activity_card($post,$chosen);echo '</div></details>';}
-  echo '</section>';
+  echo '</section><div class="draft-dialog-actions"><button type="button" class="button draft-existing-cancel">Annuler</button><button type="button" class="button button-primary draft-existing-confirm">Appliquer les associations</button></div></dialog>';
  }
  static function existing_activity_card($post,$chosen){
   $checked=in_array((int)$post->ID,$chosen,true);$image=get_post_thumbnail_id($post->ID)?:absint(get_post_meta($post->ID,'_cel_section_image_principal',true));$type=(string)get_post_meta($post->ID,'_cel_f_type',true);
-  echo '<label class="draft-pub-pick draft-existing-activity" data-linked="'.($checked?'true':'false').'"><span class="draft-existing-thumb">'.($image?wp_get_attachment_image($image,'thumbnail',false,['loading'=>'lazy']):'<span class="dashicons dashicons-format-image" aria-hidden="true"></span>').'</span><span class="draft-existing-copy"><strong>'.esc_html($post->post_title?:'Activité sans titre').'</strong><small>'.esc_html($type?:'Activité').' · '.esc_html($post->post_status==='publish'?'Publié':'En préparation').'</small></span><span class="draft-existing-select"><input type="checkbox" name="audio_publish_activities[]" value="'.esc_attr($post->ID).'" '.checked($checked,true,false).'><span class="draft-existing-select-text">'.($checked?'Associée':'Associer').'</span></span></label>';
+  echo '<label class="draft-pub-pick draft-existing-activity" data-linked="'.($checked?'true':'false').'"><span class="draft-existing-thumb">'.($image?wp_get_attachment_image($image,'thumbnail',false,['loading'=>'lazy']):'<span class="dashicons dashicons-format-image" aria-hidden="true"></span>').'</span><span class="draft-existing-copy"><strong>'.esc_html($post->post_title?:'Activité sans titre').'</strong><small>'.esc_html($type?:'Activité').' · '.esc_html($post->post_status==='publish'?'Publié':'En préparation').'</small></span><span class="draft-existing-select"><input type="checkbox" class="draft-existing-choice" value="'.esc_attr($post->ID).'" '.checked($checked,true,false).'><span class="draft-existing-select-text">'.($checked?'Associée':'Associer').'</span></span></label>';
  }
  static function audio_activities_panel($d,$id){
   $cover=$d['covers']['audio_cover']??'';
   echo '<section class="draft-pub-card"><h3>Activités de l’histoire</h3><div class="draft-pub-cover-activity"><strong>Coloriage de la pochette audio</strong><div class="draft-pub-coloring-preview"></div><p class="draft-pub-coloring-state" aria-live="polite"></p><label><input type="checkbox" name="audio_cover_include" value="1" '.checked($d['audio_cover_include']??true,true,false).'> Inclure le coloriage dans la mini-histoire</label><small>Récupéré automatiquement depuis le tracé noir de l’onglet 3.</small></div><div id="cel-activity-rows">';
   $keys=array_unique(array_merge(array_keys((array)($d['illustrations']??[])),array_keys((array)($d['activities']??[]))));
   foreach($keys as $key)if($key!==$cover)self::activity_row($d,$key,true);
-  echo '</div><button type="button" class="button button-primary" id="cel-add-activity">+ Créer une activité</button><div class="draft-activity-quick-create" hidden><h3>Nouvelle activité</h3><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><small>Classement et lien avec l’histoire automatiques. Tu pourras compléter les images et les consignes ensuite.</small><div class="draft-pub-buttons"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></div><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
+  echo '</div><div class="draft-linked-activity-list"></div><div class="draft-activity-action-bar"><button type="button" class="button button-primary" id="cel-add-activity">+ Créer une activité</button><button type="button" class="button draft-existing-open"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Associer une activité</button></div><dialog class="draft-file-dialog draft-activity-quick-create" aria-label="Nouvelle activité"><div class="draft-file-dialog-head"><h3>Nouvelle activité</h3><button type="button" class="button draft-quick-activity-cancel" aria-label="Fermer">×</button></div><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><label>Consigne / idée (facultatif)<textarea class="draft-quick-activity-note" rows="3" placeholder="Ce que l’enfant devra faire…"></textarea></label><small>Classement et lien avec l’histoire automatiques. Tu pourras ajouter les images et les fichiers ensuite.</small><div class="draft-dialog-actions"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></dialog><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
   $chosen=self::publication_relation_ids(array_merge((array)($d['audio_publication']['activities']??[]),self::publication_linked_ids($d,'cel_coloriage')),'cel_coloriage');
-  echo '<p class="description">Les activités non prêtes restent privées.</p></section>';
+  echo '<div class="draft-linked-activity-values" hidden>';
+  foreach($chosen as $linkedId)echo '<input type="hidden" name="audio_publish_activities[]" value="'.esc_attr($linkedId).'">';
+  echo '</div><p class="description">Les activités non prêtes restent privées.</p></section>';
   self::published_activity_picker($chosen);
  }
  static function audio_publication_panel($d,$p){
@@ -1598,7 +1601,7 @@ final class Celestin_Drafts {
   const pdf=e.target.closest('.cel-pdf-media');if(pdf&&window.wp?.media){const picker=wp.media({title:'Choisir un PDF',library:{type:'application/pdf'},multiple:false});picker.on('select',()=>{pdf.closest('.draft-pdf-slot').querySelector('.draft-pdf-url').value=picker.state().get('selection').first().toJSON().url;});picker.open();}
  });
  root.addEventListener('change',e=>{if(e.target.matches('.draft-illustration-status'))e.target.dataset.status=e.target.value;});
- function createDraftActivity(title='',type='',quick=false){
+ function createDraftActivity(title='',type='',quick=false,note=''){
   const template=document.getElementById('cel-activity-template');const target=document.getElementById('cel-activity-rows');
   if(!template||!target)return;
   const key='activity-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
@@ -1607,6 +1610,7 @@ final class Celestin_Drafts {
   if(quick){
    row.querySelector('.draft-act-title-input').value=title;
    row.querySelector('.draft-activity-type').value=type;
+   row.querySelector('.draft-act-description-input').value=note;
    const include=row.querySelector('.draft-pub-activity-choice input');if(include)include.checked=true;
    activityLabels(row);updateActivitySummary(row);
    row.querySelector('.draft-act-title-input').dispatchEvent(new Event('change',{bubbles:true}));
@@ -1616,21 +1620,22 @@ final class Celestin_Drafts {
   return row;
  }
  const quickActivity=root.querySelector('.draft-activity-quick-create'),addActivity=document.getElementById('cel-add-activity');
- function closeQuickActivity(){if(!quickActivity)return;quickActivity.hidden=true;addActivity.hidden=false;quickActivity.querySelector('.draft-quick-activity-title').value='';}
+ function closeQuickActivity(){if(quickActivity?.open)quickActivity.close();}
+ quickActivity?.addEventListener('close',()=>{quickActivity.querySelector('.draft-quick-activity-title').value='';quickActivity.querySelector('.draft-quick-activity-note').value='';});
  addActivity?.addEventListener('click',()=>{
   if(!quickActivity){createDraftActivity();return;}
   const select=quickActivity.querySelector('.draft-quick-activity-type'),source=document.getElementById('cel-activity-template').content.querySelector('.draft-activity-type');
   select.replaceChildren(new Option('Choisir un type…',''),...Array.from(source.options).map(option=>new Option(option.textContent,option.value)));
-  quickActivity.hidden=false;addActivity.hidden=true;quickActivity.querySelector('.draft-quick-activity-title').focus();
+  if(!quickActivity.open)quickActivity.showModal();quickActivity.querySelector('.draft-quick-activity-title').focus();
  });
- quickActivity?.querySelector('.draft-quick-activity-cancel').addEventListener('click',closeQuickActivity);
+ quickActivity?.querySelectorAll('.draft-quick-activity-cancel').forEach(button=>button.addEventListener('click',closeQuickActivity));
  function confirmQuickActivity(){
   const title=quickActivity.querySelector('.draft-quick-activity-title'),type=quickActivity.querySelector('.draft-quick-activity-type');
   if(!title.value.trim()){title.focus();return;}if(!type.value){type.focus();return;}
-  createDraftActivity(title.value.trim(),type.value,true);closeQuickActivity();addActivity.focus();
+  createDraftActivity(title.value.trim(),type.value,true,quickActivity.querySelector('.draft-quick-activity-note').value.trim());closeQuickActivity();addActivity.focus();
  }
  quickActivity?.querySelector('.draft-quick-activity-confirm').addEventListener('click',confirmQuickActivity);
- quickActivity?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();confirmQuickActivity();}if(e.key==='Escape'){e.preventDefault();closeQuickActivity();addActivity.focus();}});
+ quickActivity?.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input,select')){e.preventDefault();confirmQuickActivity();}if(e.key==='Escape'){e.preventDefault();closeQuickActivity();addActivity.focus();}});
  function activityLabels(row){
   const type=row.querySelector('.draft-activity-type');const slots=row.querySelectorAll('.draft-activity-images .draft-media-slot strong');
   const coloring=type?.value.toLowerCase()==='coloriage';
@@ -2605,6 +2610,37 @@ final class Celestin_Drafts {
  root.addEventListener('click',e=>{const b=e.target.closest('[data-activity-filter]');if(!b)return;const panel=b.closest('.draft-existing-activities');panel.querySelectorAll('[data-activity-filter]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));refreshExistingActivities();});
  root.addEventListener('change',e=>{if(e.target.closest('.draft-existing-activities'))refreshExistingActivities();});
  root.addEventListener('input',e=>{if(e.target.matches('.draft-existing-activities .draft-pub-search'))refreshExistingActivities();});
+ const existingDialog=root.querySelector('.draft-existing-dialog'),linkedValues=root.querySelector('.draft-linked-activity-values'),linkedList=root.querySelector('.draft-linked-activity-list');
+ function selectedActivityIds(){return new Set([...linkedValues?.querySelectorAll('input')||[]].map(el=>el.value));}
+ function renderLinkedActivities(){
+  if(!existingDialog||!linkedList)return;
+  const ids=selectedActivityIds();linkedList.replaceChildren();
+  existingDialog.querySelectorAll('.draft-existing-activity').forEach(source=>{
+   const id=source.querySelector('.draft-existing-choice').value;if(!ids.has(id))return;
+   const card=document.createElement('div');card.className='draft-existing-activity draft-linked-activity';card.dataset.linked='true';
+   card.append(source.querySelector('.draft-existing-thumb').cloneNode(true),source.querySelector('.draft-existing-copy').cloneNode(true));
+   const remove=document.createElement('button');remove.type='button';remove.className='button draft-linked-remove';remove.title='Dissocier cette activité';remove.setAttribute('aria-label','Dissocier '+source.querySelector('strong').textContent);remove.dataset.removeActivity=id;remove.textContent='×';card.append(remove);linkedList.append(card);
+  });
+ }
+ function commitLinkedActivities(ids){
+  if(!linkedValues)return;linkedValues.replaceChildren();
+  for(const id of ids){const input=document.createElement('input');input.type='hidden';input.name='audio_publish_activities[]';input.value=id;linkedValues.append(input);}
+  renderLinkedActivities();linkedValues.dispatchEvent(new Event('change',{bubbles:true}));
+ }
+ if(existingDialog){
+  root.querySelector('.draft-existing-open')?.addEventListener('click',()=>{
+   const ids=selectedActivityIds();existingDialog.querySelectorAll('.draft-existing-choice').forEach(input=>input.checked=ids.has(input.value));
+   existingDialog.querySelector('.draft-pub-search').value='';
+   existingDialog.querySelectorAll('[data-activity-filter]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.activityFilter==='all')));
+   refreshExistingActivities();if(!existingDialog.open)existingDialog.showModal();existingDialog.querySelector('.draft-pub-search').focus();
+  });
+  existingDialog.querySelectorAll('.draft-existing-cancel').forEach(button=>button.addEventListener('click',()=>existingDialog.close()));
+  existingDialog.querySelector('.draft-existing-confirm').addEventListener('click',()=>{
+   commitLinkedActivities(new Set([...existingDialog.querySelectorAll('.draft-existing-choice:checked')].map(input=>input.value)));existingDialog.close();
+  });
+  linkedList?.addEventListener('click',e=>{const b=e.target.closest('[data-remove-activity]');if(!b)return;const ids=selectedActivityIds();ids.delete(b.dataset.removeActivity);commitLinkedActivities(ids);});
+  renderLinkedActivities();
+ }
  refreshExistingActivities();
  root.addEventListener('cel-publication-refresh',refreshPublication);
  root.addEventListener('change',()=>refreshPublication());

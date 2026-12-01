@@ -1269,6 +1269,7 @@ final class Celestin_Drafts {
 @media(max-width:850px){.cel-drafts .draft-shared-activities-layout{grid-template-columns:1fr}}
 .cel-drafts .draft-cover-version-list{display:grid;gap:10px}.cel-drafts .draft-cover-version-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.cel-drafts .draft-cover-version-toggle{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:#75421f;padding:4px 0;cursor:pointer;text-align:left}.cel-drafts .draft-cover-version[data-version-expanded=false] .draft-cover-version-toggle .dashicons{transform:rotate(-90deg)}.cel-drafts .draft-cover-version-body{margin-top:10px}.cel-drafts .draft-cover-version-body[hidden]{display:none!important}.cel-drafts .draft-cover-version-approved{display:flex;align-items:center;gap:6px;color:#75421f;font-size:12px;white-space:nowrap}.cel-drafts .draft-cover-version-approved input{margin:0;accent-color:#75421f;border-color:#ad937a}.cel-drafts .draft-cover-version-approved input:checked{background:#75421f;border-color:#75421f}.cel-drafts .draft-cover-version-approved input:checked:before{filter:brightness(0) invert(1)}.cel-drafts .draft-cover-version-approved input:focus{box-shadow:0 0 0 1px #75421f;outline:0}.cel-drafts .draft-cover-version[data-version-approved=true]{border-color:#b9a18b}.cel-drafts .draft-cover-add-version{margin-top:10px;color:#75421f;border-color:#d6c6b6}
 .cel-drafts .draft-story-back{margin-bottom:5px}.cel-drafts .draft-current-story{font-size:18px;line-height:1.3;font-weight:600;color:#75421f;margin:0 0 12px}.cel-drafts .draft-audio-header.is-artwork-section .draft-title-field>label[for="cel-draft-title"],.cel-drafts .draft-audio-header.is-artwork-section .draft-title-with-play>#cel-draft-title,.cel-drafts .draft-audio-header.is-artwork-section .draft-title-with-play>.draft-quick-play{display:none!important}.cel-drafts .draft-audio-header.is-artwork-section .draft-title-with-play{justify-content:flex-end;margin-bottom:8px;flex-wrap:wrap}
+.cel-drafts .draft-pub-audio-file{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:5px 0 7px}.cel-drafts .draft-pub-audio-filename{font-size:13px;font-weight:500;overflow-wrap:anywhere;min-width:0;color:#5d4433}.cel-drafts .draft-pub-audio-valid{display:inline-flex;align-items:center;gap:3px;color:#397447;font-size:11px;font-weight:600;white-space:nowrap}.cel-drafts .draft-pub-audio-valid .dashicons{font-size:15px;width:15px;height:15px}.cel-drafts .draft-pub-audio-valid[hidden],.cel-drafts .draft-pub-audio-player[hidden]{display:none!important}.cel-drafts .draft-pub-audio-player{display:block;width:100%;height:34px;max-width:380px;margin-top:3px}.cel-drafts .draft-pub-audio-item{align-items:flex-start}.cel-drafts .draft-pub-audio-item>.draft-pub-tile{margin-top:5px}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1534,7 +1535,12 @@ final class Celestin_Drafts {
   foreach(self::taxonomies() as $tax=>$label)foreach((array)($d['terms'][$tax]??[]) as $tid){$term=get_term((int)$tid,$tax);if($term&&!is_wp_error($term))echo self::category_chip($term->name,$tax);}
   echo '</div></div><span class="draft-pub-linked">✓ Lié</span></div><button type="button" class="button" data-pub-section="text">Modifier les informations</button></section>';
   echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Fichiers à publier</h3><small>Depuis les onglets 2 et 3</small></div>';
-  foreach(['narration'=>'Narration complète','teaser'=>'Résumé audio / teaser'] as $key=>$label)echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-format-audio"></span><label class="draft-pub-content-copy"><strong>'.esc_html($label).'</strong><small>Version validée à publier</small><select class="draft-pub-audio-select" data-role="'.($key==='narration'?'full':'summary').'" data-selected="'.esc_attr($settings[$key]??0).'" name="audio_publish_'.esc_attr($key).'"><option value="0">Dernière version validée</option></select></label><button type="button" class="button" data-pub-section="files">Voir</button></div>';
+  foreach(['narration'=>'Narration complète','teaser'=>'Résumé audio / teaser'] as $key=>$label){
+   $role=$key==='narration'?'full':'summary';
+   $url=self::publication_audio_url($d,$role,0,true);
+   $filename=$url?rawurldecode(wp_basename((string)wp_parse_url($url,PHP_URL_PATH))):'';
+   echo '<div class="draft-pub-content-item draft-pub-audio-item" data-role="'.esc_attr($role).'"><span class="draft-pub-tile dashicons dashicons-format-audio"></span><div class="draft-pub-content-copy"><strong>'.esc_html($label).'</strong><div class="draft-pub-audio-file"><span class="draft-pub-audio-filename">'.esc_html($filename?:'Aucune version validée').'</span><span class="draft-pub-audio-valid"'.($url?'':' hidden').'><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> Version validée</span></div><input type="hidden" name="audio_publish_'.esc_attr($key).'" value="0"><audio class="draft-pub-audio-player" controls preload="none" aria-label="'.esc_attr('Écouter : '.$label).'"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio></div></div>';
+  }
   echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-format-image"></span><div class="draft-pub-content-copy"><strong>Pochette audio</strong><small class="draft-pub-cover-state">Onglet 3</small></div><button type="button" class="button" data-pub-section="artwork">Voir</button></div><div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-edit-page"></span><div class="draft-pub-content-copy"><strong>Lecture du texte intégral</strong><small>Récupéré depuis le texte original</small></div><label><input type="checkbox" name="audio_publish_read_text" value="1" '.checked($settings['read_text']??true,true,false).'> Afficher</label></div><div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-art"></span><div class="draft-pub-content-copy"><strong>Coloriage de la pochette</strong><small>Publié obligatoirement avec l’audio</small></div><a class="button" href="'.esc_url(self::url(['id'=>$p?$p->ID:0,'tab'=>'activities'])).'">Voir</a></div></section>';
   echo '<section class="draft-pub-card"><h3>Personnages de l’histoire</h3>';
   $chosen=self::publication_relation_ids(array_merge((array)($settings['characters']??[]),self::publication_linked_ids($d,'cel_personnage')),'cel_personnage');
@@ -2913,12 +2919,17 @@ final class Celestin_Drafts {
   const chips=root.querySelector('.draft-pub-tax-chips'),source=root.querySelector('.draft-writing-tags');
   if(chips&&source&&source.children.length){const html=source.innerHTML;if(chips.innerHTML!==html)chips.innerHTML=html;}
   const results={};
-  root.querySelectorAll('.draft-pub-audio-select').forEach(select=>{
-   const selected=select.dataset.initialized?select.value:select.dataset.selected||'0';
-   const files=[...root.querySelectorAll('.draft-audio-compact')].filter(row=>row.querySelector('select[name$="[role]"]')?.value===select.dataset.role&&['validated','done'].includes(row.querySelector('select[name$="[status]"]')?.value)&&Number(row.querySelector('.media-id')?.value)>0).map(row=>({id:row.querySelector('.media-id').value,title:row.querySelector('.draft-audio-label')?.textContent||'Version validée'}));
-   const signature=JSON.stringify(files);
-   if(select.dataset.signature!==signature){select.replaceChildren(new Option('Dernière version validée','0'));files.forEach(file=>select.add(new Option(file.title,file.id)));if(selected!=='0'&&!files.some(file=>file.id===selected)){const option=new Option('Version choisie non disponible',selected);select.add(option);}select.value=selected;select.dataset.signature=signature;}
-   select.dataset.initialized='1';results[select.dataset.role]=select.value==='0'?files.length>0:files.some(file=>file.id===select.value);
+  root.querySelectorAll('.draft-pub-audio-item').forEach(item=>{
+   const role=item.dataset.role;
+   const files=[...root.querySelectorAll('.draft-audio-compact')].filter(row=>row.querySelector('select[name$="[role]"]')?.value===role&&['validated','done'].includes(row.querySelector('select[name$="[status]"]')?.value)&&Number(row.querySelector('.media-id')?.value)>0&&row.querySelector('.draft-file-player')?.getAttribute('src'));
+   const file=files[files.length-1],url=file?.querySelector('.draft-file-player')?.getAttribute('src')||'';
+   let filename='Aucune version validée';
+   if(url){try{filename=decodeURIComponent(new URL(url,window.location.href).pathname.split('/').pop())||'Fichier audio';}catch(e){filename=file.querySelector('.media-name')?.textContent||'Fichier audio';}}
+   item.querySelector('.draft-pub-audio-filename').textContent=filename;
+   item.querySelector('.draft-pub-audio-valid').hidden=!url;
+   const player=item.querySelector('.draft-pub-audio-player');
+   if((player.getAttribute('src')||'')!==url){player.pause();if(url)player.setAttribute('src',url);else player.removeAttribute('src');player.load();}
+   player.hidden=!url;results[role]=!!url;
   });
   const steps=[...root.querySelectorAll('#cel-audio-progress-fields select.draft-workflow-state,#cel-audio-progress-fields select.draft-cover-substate')].filter(field=>!field.closest('.draft-cover-task-heading,.draft-activity-drawing'));
   const completed=steps.every(field=>field.value==='validated');
@@ -2987,6 +2998,7 @@ final class Celestin_Drafts {
   renderLinkedActivities();
  }
  refreshExistingActivities();
+ root.addEventListener('play',e=>{if(e.target.matches?.('.draft-pub-audio-player'))root.querySelectorAll('audio').forEach(player=>{if(player!==e.target)player.pause();});},true);
  root.addEventListener('cel-publication-refresh',refreshPublication);
  root.addEventListener('change',()=>refreshPublication());
  root.addEventListener('input',e=>{if(e.target.matches('.draft-pub-search')&&!e.target.closest('.draft-existing-activities')){const term=e.target.value.toLocaleLowerCase('fr');e.target.closest('.draft-pub-picker').querySelectorAll('.draft-pub-pick').forEach(label=>label.hidden=!label.textContent.toLocaleLowerCase('fr').includes(term));}else if(e.target.matches('#draft-common-summary,.draft-audio-note'))refreshPublication();});

@@ -1281,12 +1281,23 @@ final class Celestin_Drafts {
   const query=group.querySelector('.draft-tax-query'),results=group.querySelector('.draft-tax-results'),selected=group.querySelector('.draft-tax-selected'),message=group.querySelector('.draft-tax-message');
   const options=JSON.parse(group.dataset.options||'[]');
   const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase().trim();
+  const emojiMaps={
+   cel_book_event:[[/carnaval/,'🎭'],[/chandeleur/,'🥞'],[/epiphanie/,'👑'],[/fete de la musique/,'🎵'],[/fete des meres/,'🌷'],[/fete des peres/,'👔'],[/grands.meres/,'💐'],[/grands.peres/,'👴'],[/halloween/,'🎃'],[/noel/,'🎄'],[/nouvel an|saint.sylvestre/,'🎆'],[/paques/,'🐣'],[/rentree/,'🎒'],[/saint.nicolas/,'🎁'],[/vacances.*hiver/,'❄️'],[/vacances.*ete/,'☀️'],[/vacances.*printemps/,'🌸'],[/vacances.*automne|toussaint/,'🍂'],[/1er mai|premier mai|muguet/,'🌼'],[/fontaine/,'⛲'],[/anniversaire/,'🎂'],[/saint.valentin/,'💌'],[/14 juillet/,'🎇'],[/vacances/,'🧳']],
+   cel_book_season:[[/printemps/,'🌸'],[/ete/,'☀️'],[/automne/,'🍂'],[/hiver/,'❄️']],
+   cel_collection:[[/amitie/,'🤝'],[/famille/,'🏡'],[/emotion/,'💛'],[/aventure/,'🧭'],[/nature|environnement/,'🌿'],[/animaux/,'🐾'],[/ecole/,'🎒'],[/peur/,'😨'],[/joie/,'😊'],[/tristesse/,'💧'],[/colere/,'😠'],[/entraide|solidarite/,'🤝'],[/decouverte/,'🔎'],[/humour/,'😄'],[/tradition/,'🎉'],[/difference/,'🌈'],[/quotidien/,'🏠'],[/courage/,'💪'],[/partage/,'🤲']]
+  };
+  function decorateTerm(name){
+   const rules=emojiMaps[group.dataset.tax];if(!rules||/^\p{Extended_Pictographic}/u.test(name))return name;
+   const hit=rules.find(([pattern])=>pattern.test(normalize(name)));
+   return (hit?.[1]||(group.dataset.tax==='cel_book_event'?'🎉':group.dataset.tax==='cel_collection'?'🏷️':'🍃'))+' '+name;
+  }
+  selected.querySelectorAll('.draft-tax-token').forEach(chip=>{const label=chip.querySelector('span');if(label)label.textContent=decorateTerm(label.textContent);});
   const chosen=()=>new Set([...selected.querySelectorAll('input')].map(i=>Number(i.value)));
   function choose(term){
    if(!chosen().has(Number(term.id))){
     const chip=document.createElement('span');chip.className='draft-tax-token';
     const input=document.createElement('input');input.type='hidden';input.name='terms['+group.dataset.tax+'][]';input.value=term.id;
-    const label=document.createElement('span');label.textContent=term.name;
+    const label=document.createElement('span');label.textContent=decorateTerm(term.name);
     const remove=document.createElement('button');remove.type='button';remove.className='draft-tax-remove';remove.textContent='×';remove.setAttribute('aria-label','Retirer '+term.name);
     chip.append(input,label,remove);selected.append(chip);
    }
@@ -1306,9 +1317,9 @@ final class Celestin_Drafts {
   }
   function show(){
    const q=normalize(query.value);results.replaceChildren();
-   if(group.dataset.tax==='cel_book_event'&&!q)suggestion('Aucun',()=>{selected.querySelectorAll('.draft-tax-token').forEach(t=>t.remove());query.value='';query.placeholder='Aucun';results.hidden=true;refreshClassification();});
+   if(group.dataset.tax==='cel_book_event'&&!q)suggestion('➖ Aucun',()=>{selected.querySelectorAll('.draft-tax-token').forEach(t=>t.remove());query.value='';query.placeholder='Aucun';results.hidden=true;refreshClassification();});
    const ids=chosen();const matches=options.filter(t=>!ids.has(Number(t.id))&&(!q||normalize(t.name).includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'fr'));
-   matches.forEach(t=>suggestion(t.name,()=>choose(t)));
+   matches.forEach(t=>suggestion(decorateTerm(t.name),()=>choose(t)));
    if(q&&!options.some(t=>normalize(t.name)===q))suggestion('+ Ajouter « '+query.value.trim()+' »',create);
    if(!results.children.length){const empty=document.createElement('div');empty.className='draft-tax-no-results';empty.textContent=q?'Déjà sélectionné ou aucun résultat.':'Aucune autre catégorie. Saisis un nom pour en ajouter une.';results.append(empty);}
    results.hidden=false;

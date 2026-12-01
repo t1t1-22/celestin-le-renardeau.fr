@@ -186,13 +186,26 @@ final class Celestin_Drafts {
   }
   return $out;
  }
- static function workflow_stats($d,$groups){
-  $total=0;$done=0;$next='';$nextGroup='';
-  foreach($groups as $group=>$info)foreach($info[1] as $step=>$label){
-   $total++;if(self::workflow_state($d,$group,$step)==='validated')$done++;
-   elseif($next===''){$next=$label;$nextGroup=$info[0];}
+ static function workflow_countable_steps($d,$groups){
+  $entries=[];$coverKey=$d['covers']['audio_cover']??'';
+  $includesCover=isset($groups['audio'][1]['cover']);
+  foreach($groups as $group=>$info){
+   if($includesCover&&$coverKey!==''&&$group==='ill-'.$coverKey)continue;
+   foreach($info[1] as $step=>$label){
+    if($group==='audio'&&$step==='cover'){
+     foreach(self::cover_steps($d) as $sub=>$name)$entries[]=['label'=>$name,'state'=>self::cover_step_state($d,$sub),'phase'=>'Atelier dessin'];
+    }else $entries[]=['label'=>$label,'state'=>self::workflow_state($d,$group,$step),'phase'=>$info[0]];
+   }
   }
-  return ['total'=>$total,'done'=>$done,'pct'=>$total?(int)floor(100*$done/$total):0,'next'=>$next,'phase'=>$nextGroup];
+  return $entries;
+ }
+ static function workflow_stats($d,$groups){
+  $entries=self::workflow_countable_steps($d,$groups);$total=count($entries);$done=0;$next='';$nextGroup='';
+  foreach($entries as $entry){
+   if($entry['state']==='validated')$done++;
+   elseif($next===''){$next=$entry['label'];$nextGroup=$entry['phase'];}
+  }
+  return ['total'=>$total,'done'=>$done,'pct'=>$total?($done===$total?100:min(99,(int)round(100*$done/$total))):0,'next'=>$next,'phase'=>$nextGroup];
  }
  static function workflow_percent($d){
   return self::workflow_stats($d,self::workflow_groups($d))['pct'];
@@ -209,7 +222,7 @@ final class Celestin_Drafts {
  static function workflow_panel($d,$format='all',$compact=false){
   $groups=self::workflow_scope($d,$format);$stats=self::workflow_stats($d,$groups);
   $titles=['all'=>'Avancement global de l’histoire','original'=>'Avancement du texte original','audio'=>'Avancement de l’adaptation audio','book'=>'Avancement de l’adaptation livre'];
-  echo '<div class="draft-workflow"><input type="hidden" name="workflow_present" value="1"><div class="draft-workflow-top"><div class="draft-workflow-heading"><h2>'.esc_html($titles[$format]).'</h2><span class="draft-phase-label">'.esc_html(self::phase_label($stats)).'</span></div><div class="draft-workflow-next"><strong>Prochaine étape :</strong><span class="draft-workflow-next-label">'.esc_html($stats['next']?:'Toutes les étapes sont validées').'</span></div><div class="draft-workflow-totals"><strong class="draft-workflow-percent">'.esc_html($stats['pct']).'%</strong><small class="draft-workflow-count">'.esc_html($stats['done'].' / '.$stats['total'].' étapes validées').'</small></div></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
+  echo '<div class="draft-workflow" data-cover-illustration="'.esc_attr(!empty($d['covers']['audio_cover'])?'ill-'.$d['covers']['audio_cover']:'').'"><input type="hidden" name="workflow_present" value="1"><div class="draft-workflow-top"><div class="draft-workflow-heading"><h2>'.esc_html($titles[$format]).'</h2><span class="draft-phase-label">'.esc_html(self::phase_label($stats)).'</span></div><div class="draft-workflow-next"><strong>Prochaine étape :</strong><span class="draft-workflow-next-label">'.esc_html($stats['next']?:'Toutes les étapes sont validées').'</span></div><div class="draft-workflow-totals"><strong class="draft-workflow-percent">'.esc_html($stats['pct']).'%</strong><small class="draft-workflow-count">'.esc_html($stats['done'].' / '.$stats['total'].' étapes validées').'</small></div></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
   if($format==='all'){
    echo '<div class="draft-overview-grid">';
    foreach(['original'=>'Texte original','audio'=>'Adaptation audio','book'=>'Adaptation livre'] as $kind=>$label){
@@ -218,7 +231,7 @@ final class Celestin_Drafts {
     echo '<article class="draft-overview-card" data-keys="'.esc_attr(wp_json_encode($keys)).'" data-enabled="'.($enabled?'1':'0').'"><h3>'.esc_html($label).'</h3>';
     if(!$enabled){echo '<p>Non prévue</p></article>';continue;}
     echo '<strong class="draft-overview-percent">'.esc_html($stats['pct']).'%</strong><div class="draft-overview-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div><small class="draft-overview-count">'.esc_html($stats['done'].' / '.$stats['total'].' étapes validées').'</small><p>Prochaine étape : <strong class="draft-overview-next">'.esc_html($stats['next']?:'Terminée').'</strong></p><details><summary>Étapes réalisées</summary><ul class="draft-overview-done">';
-    foreach($scope as $group=>$info)foreach($info[1] as $step=>$name)if(self::workflow_state($d,$group,$step)==='validated')echo '<li>'.esc_html($name).'</li>';
+    foreach(self::workflow_countable_steps($d,$scope) as $entry)if($entry['state']==='validated')echo '<li>'.esc_html($entry['label']).'</li>';
     echo '</ul></details></article>';
    }
    echo '</div>';
@@ -1660,20 +1673,32 @@ final class Celestin_Drafts {
    if(!workflow.closest('.draft-audio-progress')&&workflow.closest('.draft-local-workflow')){
     let unlocked=true;rows.forEach(row=>{const state=row.querySelector('select').value;row.hidden=!unlocked&&state==='todo';if(state!=='validated')unlocked=false;});
    }
+   function countableWorkflowRows(rows){
+    const hasCover=rows.some(row=>row.dataset.key==='audio/cover'),coverIllustration=workflow.dataset.coverIllustration;
+    return rows.flatMap(row=>{
+     if(hasCover&&coverIllustration&&row.dataset.key.startsWith(coverIllustration+'/'))return [];
+     if(row.dataset.key==='audio/cover')return [...row.closest('.draft-cover-task').querySelectorAll('.draft-cover-subtask')].map(sub=>({state:sub.querySelector('select').value,label:sub.querySelector('span').textContent,key:'audio/cover/'+sub.dataset.step}));
+     return [{state:row.querySelector('select').value,label:row.dataset.label,key:row.dataset.key}];
+    });
+   }
+   function workflowProgress(entries){
+    const done=entries.filter(entry=>entry.state==='validated'),total=entries.length;
+    return {done,total,pending:entries.find(entry=>entry.state!=='validated'),pct:total?(done.length===total?100:Math.min(99,Math.round(100*done.length/total))):0};
+   }
    function updateStats(rows,pctEl,meter,count,next,doneList){
-    const done=rows.filter(r=>r.querySelector('select').value==='validated');const pending=rows.find(r=>r.querySelector('select').value!=='validated');const pct=Math.floor(100*done.length/Math.max(1,rows.length));
-    if(pctEl)pctEl.textContent=pct+'%';if(meter){meter.style.width=pct+'%';meter.style.background=pct===100?'#42965b':'#e98932';}if(count)count.textContent=done.length+' / '+rows.length+' étapes validées';if(next)next.textContent=pending?pending.dataset.label:'Toutes les étapes sont validées';
-    if(doneList){doneList.replaceChildren();done.forEach(r=>{const li=document.createElement('li');li.textContent=r.dataset.label;doneList.append(li);});if(!done.length){const li=document.createElement('li');li.textContent='Aucune étape validée';doneList.append(li);}}
+    const {done,total,pending,pct}=workflowProgress(countableWorkflowRows(rows));
+    if(pctEl)pctEl.textContent=pct+'%';if(meter){meter.style.width=pct+'%';meter.style.background=pct===100?'#42965b':'#e98932';}if(count)count.textContent=done.length+' / '+total+' étapes validées';if(next)next.textContent=pending?pending.label:'Toutes les étapes sont validées';
+    if(doneList){doneList.replaceChildren();done.forEach(entry=>{const li=document.createElement('li');li.textContent=entry.label;doneList.append(li);});if(!done.length){const li=document.createElement('li');li.textContent='Aucune étape validée';doneList.append(li);}}
    }
    const audioHeader=workflow.closest('#cel-audio-progress-fields');
    if(audioHeader){
-    const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length)),next=rows.find(r=>r.querySelector('select').value!=='validated');
-    const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="audio"]');if(icon){icon.querySelector('small').textContent=pct+'%';}
+    const {done,total,pct}=workflowProgress(countableWorkflowRows(rows));
+    const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="audio"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Audio : '+done.length+' / '+total+' étapes validées · '+pct+' %';icon.setAttribute('aria-label',icon.title);}
 
    }
    const writingHeader=workflow.closest('#draft-writing-inline');
    if(writingHeader){const done=rows.filter(r=>r.querySelector('select').value==='validated').length,pct=Math.floor(100*done/Math.max(1,rows.length));writingHeader.querySelector('.draft-writing-next-actions').hidden=pct!==100;const icon=root.querySelector('.draft-heading .draft-format-icon[data-format="original"]');if(icon){icon.querySelector('small').textContent=pct+'%';icon.title='Texte original : '+(pct===100?'Prêt pour adaptation · ':'')+pct+' %';icon.setAttribute('aria-label',icon.title);}}
-   const pending=rows.find(r=>r.querySelector('select').value!=='validated'),phase=workflow.querySelector('.draft-phase-label');if(phase){const group=pending?.dataset.key.split('/')[0];phase.textContent=!pending?'Validé':group==='writing'?'En écriture / relecture':group==='audio'?(pending.dataset.key.endsWith('/cover')?'En dessin · pochette':'En production audio'):group==='book'?'En préparation du livre':group==='book_finish'?'En finalisation du livre':'En dessin / illustrations';phase.dataset.done=String(!pending);}
+   const pending=workflowProgress(countableWorkflowRows(rows)).pending,phase=workflow.querySelector('.draft-phase-label');if(phase){const group=pending?.key.split('/')[0];phase.textContent=!pending?'Validé':group==='writing'?'En écriture / relecture':group==='audio'?(pending.key.startsWith('audio/cover/')?'En dessin · pochette':'En production audio'):group==='book'?'En préparation du livre':group==='book_finish'?'En finalisation du livre':'En dessin / illustrations';phase.dataset.done=String(!pending);}
    updateStats(rows,workflow.querySelector('.draft-workflow-percent'),workflow.querySelector('.draft-workflow-meter span'),workflow.querySelector('.draft-workflow-count'),workflow.querySelector('.draft-workflow-next-label'));
    workflow.querySelectorAll('.draft-workflow-group').forEach(g=>updateStats([...g.querySelectorAll('.draft-workflow-row')],null,g.querySelector('.draft-group-meter span'),g.querySelector('.draft-group-count')));
    workflow.querySelectorAll('.draft-overview-card[data-enabled="1"]').forEach(card=>{const keys=JSON.parse(card.dataset.keys);updateStats(rows.filter(r=>keys.includes(r.dataset.key)),card.querySelector('.draft-overview-percent'),card.querySelector('.draft-overview-meter span'),card.querySelector('.draft-overview-count'),card.querySelector('.draft-overview-next'),card.querySelector('.draft-overview-done'));});

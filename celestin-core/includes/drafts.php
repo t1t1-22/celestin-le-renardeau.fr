@@ -41,7 +41,7 @@ final class Celestin_Drafts {
   return strpos($note,'resume')!==false||strpos($note,'extrait')!==false?'summary':(strpos($note,'narration')!==false?'full':'other');
  }
  static function workflow_groups($d){
-  $groups=['writing'=>['Rédaction de l’histoire',['write'=>'Écrire l’histoire','summary'=>'Écrire le résumé','proof'=>'Vérifier et corriger le texte','reader'=>'Faire lire à un proche et intégrer ses retours']]];
+  $groups=['writing'=>['Étapes de rédaction de l’histoire',['write'=>'Écrire l’histoire','summary'=>'Écrire le résumé','proof'=>'Vérifier et corriger le texte','reader'=>'Faire lire à un proche et intégrer ses retours']]];
   if(self::adaptation_enabled($d,'audio'))$groups['audio']=['Production audio',['adapt'=>'Adapter le texte pour la narration','record'=>'Générer ou enregistrer la narration','listen'=>'Écouter, modifier et corriger','listener'=>'Faire écouter à un proche et intégrer ses retours','edit'=>'Monter l’intro, l’outro et les bruitages si nécessaire','summary_record'=>'Enregistrer le résumé audio','summary_listen'=>'Écouter et corriger le résumé','summary_listener'=>'Faire écouter le résumé à un proche et intégrer ses retours','summary'=>'Valider le résumé audio','cover'=>'Pochette audio finalisée']];
   if(self::adaptation_enabled($d,'book')){
    $groups['book']=['Livre · Préparation des scènes',['adapt'=>'Reprendre le texte existant et l’adapter au livre','scenes'=>'Découper le texte en scènes à illustrer','references'=>'Imaginer et générer les références de chaque scène','layout'=>'Construire le chemin de fer : pages, doubles pages et placement du texte','inventory'=>'Établir la liste complète des illustrations à dessiner']];
@@ -137,7 +137,7 @@ final class Celestin_Drafts {
  static function phase_label($stats){
   if($stats['pct']===100)return 'Validé';
   $phase=$stats['phase']??'';
-  if($phase==='Rédaction de l’histoire')return 'En écriture / relecture';
+  if($phase==='Étapes de rédaction de l’histoire')return 'En écriture / relecture';
   if($phase==='Production audio')return 'En production audio';
   if(strpos($phase,'Livre · Préparation')===0)return 'En préparation du livre';
   if(strpos($phase,'Livre · Finalisation')===0)return 'En finalisation du livre';
@@ -890,7 +890,7 @@ final class Celestin_Drafts {
     $tone=!$enabled?'gray':($stats['pct']===100?'green':'orange');
     echo '<div class="draft-title-track" data-tone="'.esc_attr($tone).'"><small><span class="dashicons dashicons-'.esc_attr($icon).'" aria-hidden="true"></span> '.esc_html($label).($enabled?' · '.esc_html($stats['done'].'/'.$stats['total']):'').'</small><strong>'.esc_html(!$enabled?'Non prévue':($stats['next']?:'Validé')).'</strong></div>';
    }
-   echo '</div><div class="draft-local-workflow draft-writing-inline" id="draft-writing-inline"><div class="draft-writing-progress-head"><strong>Avancement de la rédaction</strong></div>';
+   echo '</div><div class="draft-local-workflow draft-writing-inline" id="draft-writing-inline">';
    self::workflow_panel($d,'original');
    echo '<div class="draft-writing-next-actions" '.($writingStats['pct']===100?'':'hidden').'><span><span class="dashicons dashicons-star-filled" aria-hidden="true"></span> Prêt pour adaptation · passer à une adaptation</span><div><button type="submit" class="button" name="operation" value="go_audio"><span class="dashicons dashicons-headphones" aria-hidden="true"></span> Adaptation audio</button> <button type="submit" class="button" name="operation" value="go_book"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span> Adaptation livre</button></div></div></div></div></div>';
   }elseif($tab==='audio'){

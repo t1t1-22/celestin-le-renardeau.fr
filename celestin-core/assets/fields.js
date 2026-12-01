@@ -89,8 +89,14 @@ document.addEventListener('DOMContentLoaded',()=>{
   const parse=value=>value.split(/\r\n|\n|\r/).map(line=>line.replace(/^\s*[-–—•]\s+/u,'').trim()).filter(Boolean);
   for(const picker of document.querySelectorAll('.cel-character-choice')){
     const field=picker.querySelector('.cel-character-choice-value'), selected=picker.querySelector('.cel-character-selected'), list=picker.querySelector('.cel-character-choice-options'), search=picker.querySelector('.cel-character-choice-search'), input=picker.querySelector('.cel-character-choice-name'), add=picker.querySelector('.cel-character-choice-add'), message=picker.querySelector('.cel-character-choice-message');
+    const menu=picker.querySelector('.cel-character-choice-menu'),summary=menu.querySelector('summary'),menuText=summary.querySelector('span');
+    const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
+    menu.addEventListener('toggle',()=>{if(menu.open){document.querySelectorAll('.cel-character-choice-menu[open]').forEach(other=>{if(other!==menu)other.open=false;});search.focus();}});
+    document.addEventListener('click',e=>{if(menu.open&&!picker.contains(e.target))menu.open=false;});
+    picker.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){e.preventDefault();menu.open=false;summary.focus();}});
     let values=parse(field.value);
     function render(){
+      menuText.textContent=values.length?'Modifier la sélection ('+new Set(values).size+')':'Choisir des éléments…';
       selected.replaceChildren();
       for(const value of [...new Set(values)]){
         const chip=document.createElement('span');chip.className='cel-character-chip';const label=document.createElement('span');label.textContent=value;
@@ -102,7 +108,7 @@ document.addEventListener('DOMContentLoaded',()=>{
     }
     function save(){field.value=values.map(value=>'- '+value).join('\n');render();field.dispatchEvent(new Event('input',{bubbles:true}));}
     list.addEventListener('change',e=>{const box=e.target;if(!box.matches('input[type=checkbox]'))return;if(box.checked&&!values.includes(box.value))values.push(box.value);if(!box.checked)values=values.filter(v=>v!==box.value);save();});
-    function filter(){const q=search.value.trim().toLocaleLowerCase('fr');for(const label of list.querySelectorAll('label'))label.hidden=!label.textContent.toLocaleLowerCase('fr').includes(q);}
+    function filter(){const q=normalize(search.value.trim());let count=0;for(const label of list.querySelectorAll('label')){label.hidden=!normalize(label.textContent).includes(q);if(!label.hidden)count++;}let empty=list.querySelector('.cel-character-no-results');if(!empty){empty=document.createElement('small');empty.className='cel-character-no-results';empty.textContent='Aucun résultat. Tu peux créer un nouvel élément ci-dessous.';list.append(empty);}empty.hidden=!!count;if(!count&&!input.value)input.value=search.value.trim();}
     search.addEventListener('input',filter);
     async function create(){const name=input.value.trim();if(!name||add.disabled)return;add.disabled=true;message.textContent='Création…';try{
       const body=new URLSearchParams({action:'cel_character_choice_add',nonce:picker.dataset.nonce,field:picker.dataset.field,name});

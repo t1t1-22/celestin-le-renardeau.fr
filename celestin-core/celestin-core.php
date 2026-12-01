@@ -257,14 +257,15 @@ final class Celestin_Core {
         add_submenu_page('cel-site-appearance','Apparence de la page d’accueil','Apparence de la page d’accueil','manage_options','celestin-design',['Celestin_Home','settings']);
         foreach(['celestin-design','cel-town','celestin-news'] as $slug)remove_submenu_page('celestin-core',$slug);
 
-        add_menu_page('Les contenus publiés','Les contenus publiés','edit_posts','cel-universe',[__CLASS__,'universe_dashboard'],'dashicons-book-alt',3);
+        $universeLabel=current_user_can('manage_options')?'Livres et Fleuriville':'Les contenus publiés';
+        add_menu_page($universeLabel,$universeLabel,'edit_posts','cel-universe',[__CLASS__,'universe_dashboard'],'dashicons-book-alt',3);
         foreach(['cel_livre','cel_histoire','cel_coloriage','cel_personnage','cel_lieu'] as $type){
             $object=get_post_type_object($type);
             if(!$object)continue;
             if($type==='cel_lieu'){
                 add_submenu_page('cel-universe','Fleuriville','Fleuriville','manage_options','cel-town',['Celestin_Town','settings']);
                 add_submenu_page('cel-universe','Lieux de Fleuriville','↳ Les lieux',$object->cap->edit_posts,'edit.php?post_type='.$type);
-            }elseif($type!=='cel_personnage')add_submenu_page('cel-universe',self::TYPES[$type][0],self::TYPES[$type][0],$object->cap->edit_posts,'edit.php?post_type='.$type);
+            }elseif($type!=='cel_personnage'&&(!current_user_can('manage_options')||!in_array($type,['cel_histoire','cel_coloriage'],true)))add_submenu_page('cel-universe',self::TYPES[$type][0],self::TYPES[$type][0],$object->cap->edit_posts,'edit.php?post_type='.$type);
             remove_menu_page('edit.php?post_type='.$type);
         }
         add_menu_page('Catégories et classement','Catégories et classement','manage_categories','cel-classification',[__CLASS__,'classification_dashboard'],'dashicons-tag',4);
@@ -285,7 +286,7 @@ final class Celestin_Core {
     static function custom_menu_order($enabled){return true;}
     static function daily_menu_order($order){
         if(!is_array($order))return $order;
-        $daily=['celestin-core','cel-site-appearance','cel-universe','cel-organisation','cel-classification','upload.php','edit.php?post_type=page'];
+        $daily=['celestin-core','cel-site-appearance','cel-organisation','cel-universe','cel-classification','upload.php','edit.php?post_type=page'];
         $first=array_values(array_intersect($daily,$order));
         $rest=array_values(array_diff($order,$first));
         $rest=array_values(array_filter($rest,static fn($slug)=>$slug!=='separator1'));
@@ -368,6 +369,7 @@ final class Celestin_Core {
     static function universe_parent($parent){
         if(in_array($_GET['page']??'',['cel-organisation-drafts','cel-organisation-activities','cel-organisation-characters'],true))return 'cel-organisation';
         if((get_current_screen()->post_type??'')==='cel_personnage')return 'cel-organisation';
+        if(current_user_can('manage_options')&&empty(get_current_screen()->taxonomy)&&in_array(get_current_screen()->post_type??'',['cel_histoire','cel_coloriage'],true))return 'cel-organisation';
         if(($_GET['page']??'')==='cel-town')return 'cel-universe';
         if(in_array($_GET['page']??'',['celestin-design','celestin-news'],true))return 'cel-site-appearance';
         $screen=get_current_screen();
@@ -379,6 +381,7 @@ final class Celestin_Core {
     static function universe_submenu($submenu){
         if(in_array($_GET['page']??'',['cel-organisation-drafts','cel-organisation-activities','cel-organisation-characters'],true))return sanitize_key($_GET['page']);
         if((get_current_screen()->post_type??'')==='cel_personnage')return 'cel-organisation-characters';
+        if(current_user_can('manage_options')&&empty(get_current_screen()->taxonomy)){if((get_current_screen()->post_type??'')==='cel_histoire')return 'cel-organisation-drafts';if((get_current_screen()->post_type??'')==='cel_coloriage')return 'cel-organisation-activities';}
         if(in_array($_GET['page']??'',['celestin-design','cel-town','celestin-news'],true))return sanitize_key($_GET['page']);
         $screen=get_current_screen();
         if(!$screen)return $submenu;
@@ -391,7 +394,7 @@ final class Celestin_Core {
         foreach(['cel_livre','cel_histoire','cel_coloriage','cel_personnage','cel_lieu'] as $type){
             $object=get_post_type_object($type);if(!$object||!current_user_can($object->cap->edit_posts))continue;
             $count=wp_count_posts($type);
-            if($type==='cel_personnage')continue;
+            if($type==='cel_personnage'||(current_user_can('manage_options')&&in_array($type,['cel_histoire','cel_coloriage'],true)))continue;
             if($type==='cel_lieu'&&current_user_can('manage_options'))echo '<section style="background:#fffdfa;border:1px solid #ead5bb;border-radius:16px;padding:22px;color:#633619"><h2>Fleuriville</h2><p>Présentation et carte de la ville</p><a class="button" href="'.esc_url(admin_url('admin.php?page=cel-town')).'">Gérer la carte</a> <a class="button" href="'.esc_url(admin_url('edit.php?post_type=cel_lieu')).'">Les lieux</a></section>';
             echo '<section style="background:#fffdfa;border:1px solid #ead5bb;border-radius:16px;padding:22px;color:#633619"><span class="dashicons '.esc_attr(self::TYPES[$type][2]).'" style="color:#e98932;font-size:28px;width:28px;height:28px"></span><h2>'.esc_html(self::TYPES[$type][0]).'</h2><p>'.absint($count->publish??0).' publié(s)</p><a class="button" href="'.esc_url(admin_url('edit.php?post_type='.$type)).'">Gérer</a> <a class="button" href="'.esc_url(admin_url('post-new.php?post_type='.$type)).'">Ajouter</a></section>';
         }

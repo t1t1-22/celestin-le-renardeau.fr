@@ -36,11 +36,20 @@ final class Celestin_Town {
  static function album($id){$a=get_post_meta($id,'_cel_character_album',true);return is_array($a)?$a:[];}
  static function album_box($p){
   wp_enqueue_media();wp_nonce_field('cel_album_save','cel_album_nonce');
+  $portrait=absint(get_post_meta($p->ID,'_cel_section_image_identite',true))?:($p->ID?get_post_thumbnail_id($p->ID):0);
+  $portraitUrl=$portrait?wp_get_attachment_image_url($portrait,'medium'):'';
+  echo '<div class="cel-album-main-portrait"'.(!$portraitUrl?' hidden':'').'><img class="cel-album-main-preview" src="'.esc_url($portraitUrl?:'').'" alt="Portrait de référence"><div><strong>Portrait de référence</strong><small>Image principale · ajoutée automatiquement</small><p>Pour la remplacer, utilise le portrait principal de la fiche.</p></div></div>';
   echo '<p>Ajoute autant de photos que tu le souhaites, avec un titre, une description, des thèmes et des événements. Les photos apparaissent aussi dans la galerie de Fleuriville.</p><div id="cel-album-rows" data-term-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'">';
   foreach(self::album($p->ID) as $i=>$a)self::album_row($i,$a);
   echo '</div><button type="button" class="button button-primary" id="cel-album-add">+ Ajouter une photo</button><template id="cel-album-template">';
   self::album_row('INDEX',[]);echo '</template>';
   ?><style>
+  .cel-album-main-portrait{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #e8dfd3;border-radius:8px;background:#fffdfa;margin-bottom:12px;color:#75421f}
+  .cel-album-main-portrait[hidden]{display:none!important}
+  .cel-album-main-portrait .cel-album-main-preview{display:block;width:120px;height:120px;aspect-ratio:1/1;object-fit:contain;flex:0 0 120px;border-radius:6px;background:#fff}
+  .cel-album-main-portrait small{display:block;color:#786354;margin-top:4px}
+  .cel-album-main-portrait p{margin:5px 0 0;font-size:12px;color:#786354}
+  @media(max-width:480px){.cel-album-main-portrait .cel-album-main-preview{width:88px;height:88px;flex-basis:88px}}
   #cel-album-rows .cel-album-tax-group{border:1px solid #e8dfd3;border-radius:7px;background:#fffdfa;padding:8px 10px}
   #cel-album-rows .cel-album-tax-group summary{cursor:pointer;color:#75421f}
   #cel-album-rows .cel-album-term-choices{display:flex;gap:6px;flex-wrap:wrap;padding:9px 0}
@@ -56,6 +65,23 @@ final class Celestin_Town {
   (()=>{
    const rows=document.getElementById('cel-album-rows'),template=document.getElementById('cel-album-template');
    let i=Date.now();
+   const mainCard=rows.parentElement.querySelector('.cel-album-main-portrait'),mainPreview=mainCard?.querySelector('img');
+   const editor=rows.closest('form')||document;
+   const sourceInput=editor.querySelector('input[name="cel_section_images[identite]"]');
+   const sourceImage=sourceInput?.closest('.cel-section-image')?.querySelector('.cel-section-image-preview');
+   if(mainCard&&mainPreview&&sourceInput&&sourceImage){
+    function syncPortrait(){
+     const url=sourceImage.getAttribute('src')||'';
+     const visible=Number(sourceInput.value)>0&&!!url;
+     if(visible&&mainPreview.getAttribute('src')!==url)mainPreview.setAttribute('src',url);
+     if(!visible)mainPreview.removeAttribute('src');
+     mainCard.hidden=!visible;
+    }
+    const observer=new MutationObserver(syncPortrait);
+    observer.observe(sourceInput,{attributes:true,attributeFilter:['value']});
+    observer.observe(sourceImage,{attributes:true,attributeFilter:['src','style']});
+    sourceInput.addEventListener('change',syncPortrait);syncPortrait();
+   }
    document.getElementById('cel-album-add').onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)))};
    async function addTerm(box){
     const input=box.querySelector('.cel-album-term-name'),button=box.querySelector('.cel-album-term-add'),message=box.querySelector('.cel-album-term-message'),name=input.value.trim();

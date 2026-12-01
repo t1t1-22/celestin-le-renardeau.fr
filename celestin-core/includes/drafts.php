@@ -948,6 +948,8 @@ final class Celestin_Drafts {
 .cel-drafts .draft-cover-task .draft-cover-subtask>span:first-child{display:block;flex:1 1 0%!important;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.45}
 .cel-drafts .draft-cover-task .draft-cover-subtask>select.draft-editorial-status{display:block!important;flex:0 0 110px!important;width:110px!important;min-width:110px!important;max-width:110px!important;box-sizing:border-box;min-height:28px!important;height:28px!important;line-height:26px!important;padding:0 20px 0 8px!important;margin:0 0 0 auto!important;border-radius:6px!important;font-size:12px!important;font-weight:600}
 .cel-drafts .draft-cover-task:not([open])>.draft-cover-task-children{display:none!important}
+.cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=false]:has(>select[data-status]:not([data-status=validated])),.cel-drafts .draft-cover-subtask[data-future=false]:has(>select[data-status]:not([data-status=validated])){border-left-width:1px!important}
+.cel-drafts .draft-workflow-row[data-key^="audio/"][data-future=true],.cel-drafts .draft-cover-subtask[data-future=true]{border:1px solid #dedede!important;border-left-color:#dedede!important;border-left-width:1px!important}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';

@@ -159,3 +159,19 @@ body.cel-book-custom-editor #wpcontent{background:#fcf7ef}
 .draft-character-form .cel-field input:not([type=checkbox]),.draft-character-form .cel-field textarea,.draft-character-form .cel-field select{box-sizing:border-box;max-width:100%;width:100%;min-width:0}
 .draft-character-form .cel-field input:focus,.draft-character-form .cel-field textarea:focus,.draft-character-form .cel-field select:focus{border-color:#a87750!important;box-shadow:0 0 0 1px #a87750!important;outline:none}
 .draft-character-form textarea#cel_f_description,.draft-character-form textarea#cel_f_anecdote,.draft-character-form .cel-album-row textarea{overflow:hidden;resize:vertical;max-height:none!important;line-height:1.55;box-sizing:border-box}
+
+/* Searchable character multiselect: compact trigger and floating list. */
+.cel-character-choice{padding:0;border:0;background:transparent}
+.cel-character-selected{min-height:0;margin:0 0 6px}
+.cel-character-choice-menu{position:relative;border:0;padding:0}
+.cel-character-choice-menu[open]{z-index:25}
+.cel-character-choice-menu summary{display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none;padding:9px 11px;background:#fff;border:1px solid #dfd5c9;border-radius:7px;min-height:20px;font-size:13px;font-weight:400}
+.cel-character-choice-menu summary::-webkit-details-marker{display:none}
+.cel-character-choice-menu[open] summary{border-color:#a87750}
+.cel-character-choice-menu[open] summary .dashicons{transform:rotate(180deg)}
+.cel-character-choice-dropdown{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:26;padding:9px;background:#fff;border:1px solid #dfd5c9;border-radius:9px;box-shadow:0 8px 26px #54362026}
+.cel-character-choice-dropdown .cel-character-choice-search{margin:0 0 7px!important;min-height:34px}
+.cel-character-choice-options{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:2px;max-height:210px;overflow:auto;padding:2px}
+.cel-field .cel-character-choice-options label{display:flex;flex:none;border:0;border-radius:4px;padding:7px 8px;font-size:13px;gap:8px}
+.cel-field .cel-character-choice-options label:hover{background:#f7f0e7}
+.cel-character-choice-no-results{padding:8px;color:#786354}

@@ -1026,6 +1026,9 @@ final class Celestin_Drafts {
 @media(min-width:1200px){.cel-drafts .draft-audio-header.is-writing .draft-heading{grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:22px;align-items:start}}
 .cel-drafts .draft-audio-header .draft-audio-progress .draft-workflow-row>span:first-child{min-width:0;white-space:normal;overflow-wrap:break-word}
 .cel-drafts .draft-quick-play[hidden],.cel-drafts .draft-quick-player[hidden]{display:none!important}
+.cel-drafts .draft-audio-library .draft-audio-role-head{margin-bottom:8px}.cel-drafts .draft-audio-library .draft-audio-role-head>strong{font-size:14px;font-weight:700}.cel-drafts .draft-audio-library .draft-audio-role-group{padding:10px 12px}.cel-drafts .draft-audio-library .draft-audio-role-empty{text-align:center;border:1px dashed #ded4c8;border-radius:7px;padding:8px;margin:0}
+.cel-drafts .draft-audio-library .draft-audio-compact .draft-audio-annotations{border:0;background:transparent;padding:0;margin:6px 0 0}.cel-drafts .draft-audio-note-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.cel-drafts .draft-audio-note-actions .button{display:inline-flex;align-items:center;gap:5px;font-size:12px;min-height:28px;line-height:24px;padding:0 8px;color:#75421f}.cel-drafts .draft-audio-note-actions .draft-annotation-open{background:transparent;border-color:transparent;padding-left:0}.cel-drafts .draft-annotation-count{font-size:11px;background:#f0e8dd;padding:0 6px;border-radius:10px;line-height:20px;white-space:nowrap}.cel-drafts .draft-audio-note-actions .dashicons{font-size:15px;width:15px;height:15px;color:#75421f}
+.cel-drafts dialog.draft-file-dialog{position:fixed;inset:0;width:min(640px,92vw);max-width:92vw;max-height:86vh;overflow:auto;box-sizing:border-box;margin:auto;padding:20px;background:#fffaf6;border:1px solid #e8dfd3;border-radius:12px;color:#75421f;box-shadow:0 14px 40px #392a2033;z-index:100001}.cel-drafts dialog.draft-file-dialog:not([open]){display:none!important}.cel-drafts dialog.draft-file-dialog::backdrop{background:#30282066}.cel-drafts .draft-file-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}.cel-drafts .draft-file-dialog-head h3{margin:0;font-size:17px;color:#75421f}.cel-drafts .draft-file-dialog-head .button{font-size:19px;min-height:28px;line-height:24px;padding:0 8px}.cel-drafts .draft-file-dialog .button-primary{background:#75421f;border-color:#75421f;color:#fff}.cel-drafts .draft-file-dialog .dashicons{color:inherit}.cel-drafts .draft-file-dialog .draft-dialog-file-name{font-size:12px;color:#786354;margin:0 0 12px}.cel-drafts .draft-dialog-audio-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f2ece4;border-radius:8px;padding:10px}.cel-drafts .draft-dialog-audio-controls input[type=range]{flex:1;min-width:80px;accent-color:#75421f}.cel-drafts .draft-dialog-audio-controls .draft-audio-time{margin:0;font-variant-numeric:tabular-nums}.cel-drafts .draft-dialog-audio-controls .button{font-size:12px;min-height:28px}.cel-drafts .draft-file-dialog .draft-annotation-remaining{font-weight:600;margin:12px 0 6px}.cel-drafts .draft-file-dialog .draft-annotation-empty{color:#786354;font-size:12px;text-align:center;padding:12px}.cel-drafts .draft-file-dialog .draft-annotation-empty[hidden]{display:none!important}.cel-drafts .draft-file-dialog .draft-annotation{display:grid;grid-template-columns:1fr auto auto;gap:7px;border:1px solid #e8dfd3;background:#fff;border-radius:8px;padding:10px;margin-top:8px}.cel-drafts .draft-file-dialog .draft-annotation textarea{grid-column:1/-1;grid-row:2;min-height:65px!important;width:100%;margin:0!important}.cel-drafts .draft-file-dialog .draft-annotation-seek{justify-self:start;color:#a85722}.cel-drafts .draft-file-dialog .draft-annotation-done{font-size:12px}.cel-drafts .draft-file-dialog .draft-annotation:has(.draft-annotation-done input:checked){background:#e5f5e8;opacity:1}.cel-drafts .draft-file-dialog .draft-annotation:has(.draft-annotation-done input:checked) textarea{color:#507456}.cel-drafts .draft-file-dialog .draft-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:15px}.cel-drafts .draft-file-dialog .draft-audio-meta{display:block;margin:0 0 12px}.cel-drafts .draft-file-dialog .draft-audio-note{width:100%;min-height:70px}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1212,17 +1215,18 @@ final class Celestin_Drafts {
  }
  static function audio_annotations($i,$a){
   $n='audio_files['.$i.'][annotations]';
-  echo '<div class="draft-audio-annotations" data-prefix="'.esc_attr($n).'"><div class="draft-annotation-head"><strong>Annotations audio</strong><span class="draft-audio-time">00:00</span><button type="button" class="button draft-annotation-add"><span class="dashicons dashicons-plus-alt2" aria-hidden="true"></span> Annoter à cet instant</button></div><div class="draft-annotation-list">';
+  $pending=count(array_filter((array)($a['annotations']??[]),static fn($item)=>empty($item['done'])&&trim((string)($item['comment']??''))!==''));
+  echo '<div class="draft-audio-annotations" data-prefix="'.esc_attr($n).'"><div class="draft-audio-note-actions"><button type="button" class="button draft-annotation-open"><span class="dashicons dashicons-admin-comments" aria-hidden="true"></span> Annotations <span class="draft-annotation-count">'.esc_html($pending.' à corriger').'</span></button><button type="button" class="button draft-annotation-add">+ Annoter à <span class="draft-audio-time">00:00</span></button></div><dialog class="draft-annotation-dialog draft-file-dialog" aria-label="Annotations audio"><div class="draft-file-dialog-head"><h3>Annotations audio</h3><button type="button" class="button draft-file-dialog-close" aria-label="Fermer">×</button></div><p class="draft-dialog-file-name"></p><div class="draft-dialog-audio-controls"><button type="button" class="button draft-annotation-play">▶ Écouter</button><span class="draft-audio-time">00:00</span><input type="range" class="draft-annotation-position" min="0" max="0" step="0.1" value="0" aria-label="Position de lecture"><button type="button" class="button draft-annotation-add">+ Annoter à cet instant</button></div><p class="draft-annotation-remaining">'.esc_html($pending.' correction(s) restante(s)').'</p><div class="draft-annotation-list">';
   foreach((array)($a['annotations']??[]) as $j=>$item){
    $key=$n.'['.$j.']';$time=max(0,(float)($item['time']??0));$display=sprintf('%02d:%02d',floor($time/60),floor($time)%60);
    echo '<div class="draft-annotation"><input type="hidden" name="'.esc_attr($key.'[time]').'" value="'.esc_attr($time).'"><button type="button" class="button draft-annotation-seek" data-time="'.esc_attr($time).'" title="Écouter à cet instant">'.esc_html($display).'</button><textarea rows="2" name="'.esc_attr($key.'[comment]').'" placeholder="Correction à apporter…">'.esc_textarea($item['comment']??'').'</textarea><label class="draft-annotation-done"><input type="checkbox" name="'.esc_attr($key.'[done]').'" value="1" '.checked(!empty($item['done']),true,false).'> Corrigé</label><button type="button" class="button draft-annotation-remove" aria-label="Supprimer l’annotation">×</button></div>';
   }
-  echo '</div></div>';
+  echo '</div><p class="draft-annotation-empty"'.(!empty($a['annotations'])?' hidden':'').'>Aucune annotation pour le moment.</p><div class="draft-dialog-actions"><button type="button" class="button button-primary draft-file-dialog-close">Fermer</button></div></dialog></div>';
  }
  static function audio_row($i,$a){
   $n='audio_files['.$i.']';$url=!empty($a['id'])?wp_get_attachment_url($a['id']):'';
   echo '<div class="page-row draft-audio-compact"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
-  echo '<div class="draft-audio-meta"><label>Type <select name="'.esc_attr($n.'[role]').'">';
+  echo '<dialog class="draft-audio-edit draft-file-dialog" aria-label="Paramètres du fichier audio"><div class="draft-file-dialog-head"><h3>Paramètres du fichier</h3><button type="button" class="button draft-audio-close" aria-label="Fermer">×</button></div><div class="draft-audio-meta"><label>Type <select name="'.esc_attr($n.'[role]').'">';
   foreach(['full'=>'Audio monté complet','summary'=>'Résumé audio','other'=>'Autre version'] as $role=>$label)echo '<option value="'.esc_attr($role).'" '.selected(self::audio_role($a),$role,false).'>'.esc_html($label).'</option>';
   echo '</select></label>';self::editorial_select($n.'[status]',$a['status']??'todo','Statut du fichier');echo '</div>';
   echo '<div class="draft-audio-checks"'.(in_array(self::audio_role($a),['full','summary'],true)?'':' hidden').'>';
@@ -1231,8 +1235,8 @@ final class Celestin_Drafts {
    self::editorial_select($n.'[checks]['.$step.']',$value,$label);
   }
   echo '</div>';
-  self::audio_annotations($i,$a);
-  echo '<div class="draft-audio-edit" hidden><button type="button" class="button '.($url?'draft-audio-new-version':'cel-media').'" data-kind="audio">'.($url?'+ Ajouter une nouvelle version audio':'Choisir le fichier audio').'</button><label>Nom / notes du fichier<textarea class="draft-audio-note" name="'.esc_attr($n.'[note]').'" placeholder="Commentaires, corrections, version…">'.esc_textarea($a['note']??'').'</textarea></label><button type="button" class="button draft-audio-close">Fermer</button> <button type="button" class="button cel-remove">Retirer</button></div></div>';
+  echo '<label>Nom / notes du fichier<textarea class="draft-audio-note" name="'.esc_attr($n.'[note]').'" placeholder="Commentaires, corrections, version…">'.esc_textarea($a['note']??'').'</textarea></label><button type="button" class="button '.($url?'draft-audio-new-version':'cel-media').'" data-kind="audio">'.($url?'+ Ajouter une nouvelle version audio':'Choisir le fichier audio').'</button><div class="draft-dialog-actions"><button type="button" class="button cel-remove">Retirer le fichier</button><button type="button" class="button button-primary draft-audio-close">Fermer</button></div></dialog>';
+  self::audio_annotations($i,$a);echo '</div>';
  }
  static function page_row($i,$r){$n='pages['.$i.']';echo '<div class="page-row"><strong class="page-label">Section '.esc_html($i+1).'</strong> <select class="page-layout" name="'.esc_attr($n.'[layout]').'"><option value="single" '.selected($r['layout'],'single',false).'>Page simple</option><option value="double" '.selected($r['layout'],'double',false).'>Double page</option></select><textarea class="page-text" name="'.esc_attr($n.'[text]').'" placeholder="Passage du texte">'.esc_textarea(wp_strip_all_tags($r['text'])).'</textarea><input type="hidden" class="media-id" name="'.esc_attr($n.'[image]').'" value="'.esc_attr($r['image']).'"><button type="button" class="button cel-media" data-kind="image">Associer une illustration</button><textarea name="'.esc_attr($n.'[note]').'" placeholder="Consignes illustration">'.esc_textarea($r['note']).'</textarea><div class="spread '.($r['layout']==='single'?'single':'').'"><div class="page-preview">'.esc_html(wp_strip_all_tags($r['text'])).'</div><div class="media-preview">'.($r['image']?wp_get_attachment_image($r['image'],'medium'):'Illustration à ajouter').'</div></div><button type="button" class="button cel-remove">Retirer</button> <button type="button" class="button cel-up">↑</button> <button type="button" class="button cel-down">↓</button></div>';}
  static function script(){?>
@@ -1364,19 +1368,43 @@ final class Celestin_Drafts {
   quickPlayer.addEventListener('error',()=>{quickPlay.hidden=true;});
  }
  function formatAudioTime(t){t=Math.max(0,Math.floor(t||0));return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}
- root.addEventListener('timeupdate',e=>{
-  if(!e.target.matches?.('.draft-file-player'))return;
-  const time=e.target.closest('.page-row')?.querySelector('.draft-audio-time');if(time)time.textContent=formatAudioTime(e.target.currentTime);
- },true);
+ function refreshAnnotationCount(panel){
+  const items=[...panel.querySelectorAll('.draft-annotation')],pending=items.filter(item=>item.querySelector('textarea').value.trim()&&!item.querySelector('.draft-annotation-done input').checked).length;
+  panel.querySelector('.draft-annotation-count').textContent=pending+' à corriger';
+  panel.querySelector('.draft-annotation-remaining').textContent=pending+' correction(s) restante(s)';
+  panel.querySelector('.draft-annotation-empty').hidden=items.length>0;
+ }
+ function syncAnnotationPlayer(row){
+  const player=row?.querySelector('.draft-file-player'),panel=row?.querySelector('.draft-audio-annotations');if(!player||!panel)return;
+  panel.querySelectorAll('.draft-audio-time').forEach(el=>{el.textContent=formatAudioTime(player.currentTime);});
+  const position=panel.querySelector('.draft-annotation-position'),duration=Number.isFinite(player.duration)?player.duration:0;
+  position.max=duration;position.value=Math.min(duration,player.currentTime||0);position.disabled=!duration;
+  panel.querySelector('.draft-annotation-play').textContent=player.paused?'▶ Écouter':'Ⅱ Pause';
+ }
+ for(const event of ['timeupdate','loadedmetadata','play','pause','ended'])root.addEventListener(event,e=>{if(e.target.matches?.('.draft-file-player'))syncAnnotationPlayer(e.target.closest('.page-row'));},true);
+ root.addEventListener('input',e=>{
+  const panel=e.target.closest('.draft-audio-annotations');if(!panel)return;
+  if(e.target.matches('.draft-annotation-position')){const player=panel.closest('.page-row').querySelector('.draft-file-player');if(player.readyState>=1)player.currentTime=Number(e.target.value);}
+  if(e.target.matches('.draft-annotation textarea'))refreshAnnotationCount(panel);
+ });
+ root.addEventListener('change',e=>{const panel=e.target.closest('.draft-audio-annotations');if(panel&&e.target.matches('.draft-annotation-done input'))refreshAnnotationCount(panel);});
  root.addEventListener('click',e=>{
-  const button=e.target.closest('.draft-annotation-add,.draft-annotation-seek,.draft-annotation-remove');if(!button)return;
-  const row=button.closest('.page-row'),player=row?.querySelector('.draft-file-player'),panel=button.closest('.draft-audio-annotations');
-  if(!panel||!player)return;
-  if(button.matches('.draft-annotation-remove')){button.closest('.draft-annotation').remove();return;}
+  const button=e.target.closest('.draft-annotation-open,.draft-annotation-add,.draft-annotation-seek,.draft-annotation-remove,.draft-annotation-play,.draft-file-dialog-close');if(!button)return;
+  const row=button.closest('.draft-audio-compact'),player=row?.querySelector('.draft-file-player'),panel=button.closest('.draft-audio-annotations');if(!panel||!player)return;
+  const dialog=panel.querySelector('dialog');
+  if(button.matches('.draft-file-dialog-close')){dialog.close();return;}
+  if(button.matches('.draft-annotation-remove')){button.closest('.draft-annotation').remove();refreshAnnotationCount(panel);panel.dispatchEvent(new Event('change',{bubbles:true}));return;}
+  if(button.matches('.draft-annotation-open,.draft-annotation-add')){
+   if(button.matches('.draft-annotation-add')&&!player.getAttribute('src')){alert('Choisis d’abord un fichier audio.');return;}
+   dialog.querySelector('.draft-dialog-file-name').textContent=row.querySelector('.draft-audio-label').textContent+' · '+row.querySelector('.media-name').textContent;
+   if(!dialog.open)dialog.showModal();syncAnnotationPlayer(row);refreshAnnotationCount(panel);
+   if(button.matches('.draft-annotation-open'))return;
+  }
   if(!player.getAttribute('src')){alert('Choisis d’abord un fichier audio.');return;}
+  if(button.matches('.draft-annotation-play')){if(player.paused){root.querySelectorAll('audio').forEach(a=>{if(a!==player)a.pause();});player.play().catch(()=>{});}else player.pause();return;}
   if(button.matches('.draft-annotation-seek')){
    const time=Number(button.dataset.time)||0;
-   const seek=()=>{player.currentTime=Math.min(time,Number.isFinite(player.duration)?player.duration:time);player.play().catch(()=>{});};
+   const seek=()=>{player.currentTime=Math.min(time,Number.isFinite(player.duration)?player.duration:time);root.querySelectorAll('audio').forEach(a=>{if(a!==player)a.pause();});player.play().catch(()=>{});};
    if(player.readyState>=1)seek();else{player.addEventListener('loadedmetadata',seek,{once:true});player.load();}return;
   }
   const time=player.currentTime||0;player.pause();
@@ -1384,10 +1412,11 @@ final class Celestin_Drafts {
   const item=document.createElement('div');item.className='draft-annotation';
   const hidden=document.createElement('input');hidden.type='hidden';hidden.name=key+'[time]';hidden.value=time;
   const seek=document.createElement('button');seek.type='button';seek.className='button draft-annotation-seek';seek.dataset.time=time;seek.textContent=formatAudioTime(time);
-  const comment=document.createElement('textarea');comment.name=key+'[comment]';comment.rows=2;comment.placeholder='Correction à apporter…';
+  const comment=document.createElement('textarea');comment.name=key+'[comment]';comment.rows=3;comment.placeholder='Correction à apporter…';
   const label=document.createElement('label');label.className='draft-annotation-done';const check=document.createElement('input');check.type='checkbox';check.name=key+'[done]';check.value='1';label.append(check,' Corrigé');
   const remove=document.createElement('button');remove.type='button';remove.className='button draft-annotation-remove';remove.textContent='×';remove.setAttribute('aria-label','Supprimer l’annotation');
-  item.append(hidden,seek,comment,label,remove);panel.querySelector('.draft-annotation-list').append(item);comment.focus();
+  item.append(hidden,seek,comment,label,remove);
+  const list=panel.querySelector('.draft-annotation-list'),after=[...list.children].find(el=>Number(el.querySelector('input[type="hidden"]').value)>time);list.insertBefore(item,after||null);refreshAnnotationCount(panel);comment.focus();
  });
  function updateActivitySummary(row){
   row.querySelector('.draft-act-title').textContent=row.querySelector('.draft-act-title-input').value.trim()||'Nouvelle activité';
@@ -1462,8 +1491,9 @@ final class Celestin_Drafts {
  root.addEventListener('click',e=>{
   const b=e.target.closest('.draft-audio-gear,.draft-audio-close');if(!b)return;
   const row=b.closest('.draft-audio-compact'),edit=row.querySelector('.draft-audio-edit'),gear=row.querySelector('.draft-audio-gear');
-  edit.hidden=b.matches('.draft-audio-close')||!edit.hidden;gear.setAttribute('aria-expanded',String(!edit.hidden));
+  if(b.matches('.draft-audio-close')){if(edit.open)edit.close();}else if(!edit.open)edit.showModal();gear.setAttribute('aria-expanded',String(edit.open));
  });
+ root.addEventListener('close',e=>{if(e.target.matches('.draft-audio-edit'))e.target.closest('.draft-audio-compact')?.querySelector('.draft-audio-gear')?.setAttribute('aria-expanded','false');},true);
  root.addEventListener('input',e=>{if(e.target.matches('.draft-audio-note'))e.target.closest('.draft-audio-compact').querySelector('.draft-audio-label').textContent=e.target.value.trim()||'Fichier audio';});
  root.addEventListener('change',e=>{if(e.target.matches('.draft-editorial-status'))e.target.dataset.status=e.target.value;});
  function refreshCoverChoices(){
@@ -2046,7 +2076,7 @@ final class Celestin_Drafts {
   fragment.querySelectorAll('[name]').forEach(el=>el.name=el.name.replace('[audio-placeholder]','['+key+']'));
   fragment.querySelectorAll('[data-prefix]').forEach(el=>el.dataset.prefix=el.dataset.prefix.replace('[audio-placeholder]','['+key+']'));
   const row=fragment.querySelector('.draft-audio-compact');row.querySelector('select[name$="[role]"]').value=role;row.querySelector('.draft-audio-note').value=note;row.querySelector('.draft-audio-label').textContent=note||'Fichier audio';
-  const group=audio.querySelector('[data-audio-role="'+role+'"] .draft-audio-role-rows');(group||audio).append(fragment);refreshAudioRoleGroups();refreshAudioChecks(row);row.querySelector('.draft-audio-gear').click();return row;
+  const group=audio.querySelector('[data-audio-role="'+role+'"] .draft-audio-role-rows');(group||audio).append(fragment);refreshAudioRoleGroups();refreshAudioChecks(row);return row;
  }
  function refreshAudioRoleGroups(){
   if(!audio)return;
@@ -2069,7 +2099,7 @@ final class Celestin_Drafts {
  document.getElementById('cel-add-audio')?.addEventListener('click',()=>{const row=appendAudioVersion();row.querySelector('.cel-media')?.click();});
  root.addEventListener('click',e=>{
   const button=e.target.closest('.draft-audio-new-version');if(!button)return;
-  const source=button.closest('.draft-audio-compact'),role=source.querySelector('select[name$="[role]"]').value;
+  const source=button.closest('.draft-audio-compact'),role=source.querySelector('select[name$="[role]"]').value;const settings=source.querySelector('.draft-audio-edit');if(settings.open)settings.close();
   const count=[...audio.querySelectorAll('.draft-audio-compact')].filter(row=>row.querySelector('select[name$="[role]"]').value===role).length;
   const title=role==='full'?'Narration audio':role==='summary'?'Résumé audio':'Audio';
   const row=appendAudioVersion(role,title+' — V'+(count+1));row.querySelector('.cel-media').click();
@@ -2081,7 +2111,7 @@ final class Celestin_Drafts {
  if(b.classList.contains('cel-remove')){row.remove();return}
  if(b.classList.contains('cel-up')&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
  if(b.classList.contains('cel-down')&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
- if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(row.matches('.draft-activity-compact'))updateActivitySummary(row);if(kind==='image'&&slot.querySelector('input[name$="[reference]"]')){const link=slot.parentElement.querySelector('.draft-reference-download');if(link){link.href=a.url;link.hidden=false;}}if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}b.classList.remove('cel-media');b.classList.add('draft-audio-new-version');b.textContent='+ Ajouter une nouvelle version audio';slot.querySelector('.media-id').dispatchEvent(new Event('change',{bubbles:true}));}});f.open();}
+ if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;if(kind==='audio'){const settings=row.querySelector('.draft-audio-edit');if(settings?.open)settings.close();}let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(row.matches('.draft-activity-compact'))updateActivitySummary(row);if(kind==='image'&&slot.querySelector('input[name$="[reference]"]')){const link=slot.parentElement.querySelector('.draft-reference-download');if(link){link.href=a.url;link.hidden=false;}}if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}b.classList.remove('cel-media');b.classList.add('draft-audio-new-version');b.textContent='+ Ajouter une nouvelle version audio';slot.querySelector('.media-id').dispatchEvent(new Event('change',{bubbles:true}));}});f.open();}
  });
  root.addEventListener('input',e=>{let row=e.target.closest('.page-row');if(!row)return;if(e.target.matches('.page-text'))row.querySelector('.page-preview').textContent=e.target.value;if(e.target.matches('.page-layout'))row.querySelector('.spread').classList.toggle('single',e.target.value==='single');});
  const autoForm=root.querySelector('.draft-panel>form'),autoIndicator=root.querySelector('.draft-autosave-indicator');

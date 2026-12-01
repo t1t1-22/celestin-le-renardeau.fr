@@ -1268,6 +1268,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-activation #cel-adaptation-enabled{accent-color:#75421f;border-color:#ad937a}.cel-drafts .draft-audio-activation #cel-adaptation-enabled:checked{background:#75421f;border-color:#75421f}.cel-drafts .draft-audio-activation #cel-adaptation-enabled:checked:before{filter:brightness(0) invert(1)}.cel-drafts .draft-audio-activation #cel-adaptation-enabled:focus{box-shadow:0 0 0 1px #75421f;outline:0}.cel-drafts .draft-audio-activation strong{color:#75421f}.cel-drafts .draft-shared-activities-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:18px;margin-top:16px;align-items:start}.cel-drafts .draft-shared-activities-main{margin:0}.cel-drafts .draft-shared-activities-layout .draft-pub-card,.cel-drafts .draft-shared-activities-layout .draft-activity-compact{box-shadow:0 2px 6px rgba(80,52,30,.09)}.cel-drafts .draft-activity-destinations{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:12px;padding:8px 0;color:#75421f}.cel-drafts .draft-activity-destinations label{display:flex;align-items:center;gap:4px}.cel-drafts .draft-activity-destinations input{accent-color:#75421f}.cel-drafts .draft-activity-publish-actions{display:flex;align-items:center;gap:10px;margin:6px 0 12px}.cel-drafts .draft-shared-activities-workflow .draft-activity-drawing:first-child{border-top:0;margin-top:0}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row{display:flex;align-items:center;justify-content:space-between;gap:8px;border:1px solid #e8dfd3;border-radius:7px;padding:5px 8px;background:#fff}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row[data-future=false]:has(select:not([data-status=validated])){background:#fbe9e7;border-color:#efd0cc;color:#b43c3c}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row[data-future=false]:has(select:not([data-status=validated]))>span:before{content:"➜ ";color:#b43c3c}.cel-drafts .draft-shared-activities-workflow .draft-workflow-row select{max-width:110px}.cel-drafts .draft-writing-next-actions{justify-content:center}
 @media(max-width:850px){.cel-drafts .draft-shared-activities-layout{grid-template-columns:1fr}}
 .cel-drafts .draft-cover-version-list{display:grid;gap:10px}.cel-drafts .draft-cover-version-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.cel-drafts .draft-cover-version-toggle{display:flex;align-items:center;gap:6px;border:0;background:transparent;color:#75421f;padding:4px 0;cursor:pointer;text-align:left}.cel-drafts .draft-cover-version[data-version-expanded=false] .draft-cover-version-toggle .dashicons{transform:rotate(-90deg)}.cel-drafts .draft-cover-version-body{margin-top:10px}.cel-drafts .draft-cover-version-body[hidden]{display:none!important}.cel-drafts .draft-cover-version-approved{display:flex;align-items:center;gap:6px;color:#75421f;font-size:12px;white-space:nowrap}.cel-drafts .draft-cover-version-approved input{margin:0;accent-color:#75421f;border-color:#ad937a}.cel-drafts .draft-cover-version-approved input:checked{background:#75421f;border-color:#75421f}.cel-drafts .draft-cover-version-approved input:checked:before{filter:brightness(0) invert(1)}.cel-drafts .draft-cover-version-approved input:focus{box-shadow:0 0 0 1px #75421f;outline:0}.cel-drafts .draft-cover-version[data-version-approved=true]{border-color:#b9a18b}.cel-drafts .draft-cover-add-version{margin-top:10px;color:#75421f;border-color:#d6c6b6}
+.cel-drafts .draft-story-back{margin-bottom:5px}.cel-drafts .draft-current-story{font-size:18px;line-height:1.3;font-weight:600;color:#75421f;margin:0 0 12px}.cel-drafts .draft-audio-header.is-artwork-section .draft-title-field>label[for="cel-draft-title"],.cel-drafts .draft-audio-header.is-artwork-section .draft-title-with-play>#cel-draft-title,.cel-drafts .draft-audio-header.is-artwork-section .draft-title-with-play>.draft-quick-play{display:none!important}.cel-drafts .draft-audio-header.is-artwork-section .draft-title-with-play{justify-content:flex-end;margin-bottom:8px;flex-wrap:wrap}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1306,7 +1307,8 @@ final class Celestin_Drafts {
    echo '</div>';return;
   }
   $d=self::shared_illustrations($p?(array)get_post_meta($id,self::META,true):[]);if(!$p)$tab='original';
-  echo '<p><a class="draft-back" href="'.esc_url(self::url()).'">← Toutes mes ébauches</a></p>';
+  echo '<p class="draft-story-back"><a class="draft-back" href="'.esc_url(self::url()).'">← Toutes mes ébauches</a></p>';
+  if($p)echo '<h2 class="draft-current-story">'.esc_html($p->post_title?:'Sans titre').'</h2>';
 
   if($p){
    $tabIcons=['original'=>'edit-page','audio'=>'headphones','book'=>'book-alt','illustrations'=>'format-image','activities'=>'art','info'=>'info-outline','history'=>'backup','progress'=>'chart-bar'];
@@ -1753,6 +1755,8 @@ final class Celestin_Drafts {
  <script>
  document.addEventListener('DOMContentLoaded',()=>{
  const root=document.querySelector('.cel-drafts');if(!root)return;
+ const currentStory=root.querySelector('.draft-current-story'),currentStoryInput=root.querySelector('#cel-draft-title');
+ if(currentStory&&currentStoryInput)currentStoryInput.addEventListener('input',()=>{currentStory.textContent=currentStoryInput.value.trim()||'Sans titre';});
  const statusPalette={
  idea:['○','#f3f3f3','#6b6b6b','#d8d8d8'],todo:['○','#f3f3f3','#6b6b6b','#d8d8d8'],
  writing:['✎','#fff1e3','#a85722','#edc39d'],working:['✎','#fff1e3','#a85722','#edc39d'],production:['⚙','#fff1e3','#a85722','#edc39d'],
@@ -2094,7 +2098,7 @@ final class Celestin_Drafts {
    const library=root.querySelector('.draft-audio-library-fields'),artworkFields=root.querySelector('.draft-audio-artwork-fields');if(library){const files=section==='files';library.hidden=!files;library.classList.toggle('is-files-section',files);if(identity)identity.hidden=section!=='text';}
    if(artworkFields)artworkFields.hidden=section!=='artwork';
    const audioHeader=root.querySelector('.draft-audio-header'),activityActions=audioHeader?.querySelector('.draft-activity-action-bar'),titleLine=audioHeader?.querySelector('.draft-title-with-play');
-   if(audioHeader)audioHeader.classList.toggle('is-publish-section',section==='publish');
+   if(audioHeader){audioHeader.classList.toggle('is-publish-section',section==='publish');audioHeader.classList.toggle('is-artwork-section',section==='artwork');}
    if(audioHeader&&activityActions&&titleLine){
     audioHeader.classList.toggle('is-activities-section',section==='activities');
     if(activityActions.parentElement!==titleLine)titleLine.insertBefore(activityActions,titleLine.querySelector('.draft-format-icons'));

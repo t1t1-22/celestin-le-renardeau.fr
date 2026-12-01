@@ -71,7 +71,7 @@ final class Celestin_Organisation {
                 $drafts=get_posts(['post_type'=>Celestin_Drafts::TYPE,'post_status'=>'private','numberposts'=>-1]);
                 $ready=0;foreach($drafts as $draft){$meta=(array)get_post_meta($draft->ID,Celestin_Drafts::META,true);if(in_array(Celestin_Drafts::status($meta),['ready','published'],true))$ready++;}
                 $total=count($drafts);$pct=$total?round(100*$ready/$total):0;
-                echo '<section class="org-card"><h2><a href="'.esc_url(Celestin_Drafts::url()).'">Mes ébauches</a></h2><div class="org-number">'.esc_html($ready.' / '.$total).'</div><div class="org-bar"><span style="width:'.esc_attr($pct).'%"></span></div><p>Ébauches prêtes à publier ou publiées</p></section>';
+                echo '<section class="org-card"><h2><a href="'.esc_url(Celestin_Drafts::url()).'">Mes histoires</a></h2><div class="org-number">'.esc_html($ready.' / '.$total).'</div><div class="org-bar"><span style="width:'.esc_attr($pct).'%"></span></div><p>Histoires prêtes à publier ou publiées</p></section>';
             }
             foreach($data as $key=>$rows){if(!isset(self::TABS[$key]))continue;[$done,$total]=self::progress($rows);$pct=$total?round(100*$done/$total):0;
             echo '<section class="org-card"><h2><a href="'.esc_url(self::url($key)).'">'.esc_html(self::TABS[$key]).'</a></h2><div class="org-number">'.esc_html($done.' / '.$total).'</div><div class="org-bar"><span style="width:'.esc_attr($pct).'%"></span></div><p>'.esc_html($pct).'% terminé · '.esc_html(array_sum(array_column($rows,'minutes'))).' min enregistrées</p></section>';

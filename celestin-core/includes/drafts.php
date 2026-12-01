@@ -10,6 +10,7 @@ final class Celestin_Drafts {
   add_action('init',[self::class,'register'],35);
   add_action('admin_menu',[self::class,'menu'],95);
   add_action('admin_post_cel_draft_save',[self::class,'save']);
+  add_action('admin_post_cel_workshop_remove',[self::class,'workshop_remove']);
   add_action('admin_post_cel_workshop_character_save',[self::class,'save_character']);
   add_action('wp_ajax_cel_workshop_character_save',[self::class,'save_character']);
   add_action('admin_post_cel_independent_activity_save',[self::class,'save_independent_activity']);
@@ -21,6 +22,82 @@ final class Celestin_Drafts {
   add_action('wp_ajax_cel_draft_export',[self::class,'export']);
   add_action('wp_ajax_cel_draft_term',[self::class,'create_term']);
   add_action('wp_ajax_cel_draft_audio_toggle',[self::class,'audio_toggle']);
+ }
+ static function workshop_trash_button($kind,$id,$key='',$restore=false){
+  $op=$restore?'restore':'trash';
+  $message=$kind==='story'?'Mettre cette histoire, sa page publique éventuelle et ses activités propres à la corbeille ? Les activités indépendantes et les médias sont conservés.':'Mettre cette activité à la corbeille ? Si elle est publiée, elle sera retirée du site.';
+  $label=$restore?'Restaurer':'Mettre à la corbeille';
+  return '<form class="draft-card-trash-form" method="post" action="'.esc_url(admin_url('admin-post.php')).'"'.(!$restore?' onsubmit="return confirm('.esc_attr(wp_json_encode($message)).');"':'').'><input type="hidden" name="action" value="cel_workshop_remove"><input type="hidden" name="kind" value="'.esc_attr($kind).'"><input type="hidden" name="item" value="'.esc_attr($id).'"><input type="hidden" name="key" value="'.esc_attr($key).'"><input type="hidden" name="operation" value="'.esc_attr($op).'">'.wp_nonce_field('cel_workshop_remove_'.$kind.'_'.$id.'_'.$key.'_'.$op,'_wpnonce',false,false).'<button type="submit" class="button '.($restore?'draft-trash-restore':'draft-card-trash').'" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'">'.($restore?'Restaurer':'<span class="dashicons dashicons-trash" aria-hidden="true"></span>').'</button></form>';
+ }
+ static function workshop_remove(){
+  if(!current_user_can('manage_options'))wp_die('Accès refusé.');
+  $kind=sanitize_key($_POST['kind']??'');$id=absint($_POST['item']??0);$key=sanitize_key($_POST['key']??'');$op=sanitize_key($_POST['operation']??'');
+  if(!in_array($kind,['story','activity','owned'],true)||!in_array($op,['trash','restore','detach'],true)||!$id)wp_die('Demande invalide.');
+  check_admin_referer('cel_workshop_remove_'.$kind.'_'.$id.'_'.$key.'_'.$op);
+  if($op==='trash'&&!EMPTY_TRASH_DAYS)wp_die('La corbeille WordPress est désactivée.');
+  $post=get_post($id);
+  if(!$post||($kind==='activity'?$post->post_type!=='cel_coloriage':$post->post_type!==self::TYPE)||!current_user_can($op==='detach'?'edit_post':'delete_post',$id))wp_die('Contenu introuvable ou accès refusé.');
+  $redirect=$kind==='story'?self::url():self::activities_url();
+  if($kind==='owned'){
+   if($post->post_status!=='private'||!in_array($op,['trash','detach'],true))wp_die('Demande invalide.');
+   $d=(array)get_post_meta($id,self::META,true);
+   if(!isset($d['activities'][$key])||$key===($d['covers']['audio_cover']??'')||str_starts_with($key,'audio-cover-'))wp_die('Activité introuvable ou coloriage obligatoire.');
+   $pid=self::materialize_activity_reference($id,$key);
+   if(!$pid||!current_user_can('edit_post',$pid)||($op==='trash'&&!current_user_can('delete_post',$pid)))wp_die('Impossible de conserver cette activité.');
+   $d=(array)get_post_meta($id,self::META,true);$a=self::activity_defaults($d,$key);
+   $group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;
+   $states=[];foreach(self::activity_drawing_steps($a['type']) as $step=>$label)$states[$step]=self::workflow_state($d,$group,$step);
+   $updated=wp_update_post(wp_slash(['ID'=>$pid,'post_title'=>$a['title'],'post_excerpt'=>$a['resume']]),true);if(is_wp_error($updated))wp_die('Impossible de conserver les modifications.');
+   foreach(['resume','type','pdf'] as $field)update_post_meta($pid,'_cel_f_'.$field,wp_slash($a[$field]??''));
+   update_post_meta($pid,'_cel_pdf_url',$a['pdf']??'');update_post_meta($pid,'_cel_activity_solution_pdf',$a['model_pdf']??'');
+   if($a['image']){update_post_meta($pid,'_cel_section_image_principal',$a['image']);set_post_thumbnail($pid,$a['image']);}else{delete_post_meta($pid,'_cel_section_image_principal');delete_post_thumbnail($pid);}
+   if($a['model'])update_post_meta($pid,'_cel_section_image_modele_colore',$a['model']);else delete_post_meta($pid,'_cel_section_image_modele_colore');
+   foreach((!empty($a['custom_terms'])?$a['terms']:($d['terms']??[])) as $tax=>$ids)if(is_object_in_taxonomy('cel_coloriage',$tax))wp_set_object_terms($pid,array_map('intval',(array)$ids),$tax);
+   if($op==='trash'&&!wp_trash_post($pid))wp_die('Mise à la corbeille impossible.');
+   $relations=(array)get_post_meta($pid,'_cel_relations',true);$public=self::publication_story_id($d);
+   if($public)$relations['cel_histoire']=array_values(array_diff((array)($relations['cel_histoire']??[]),[$public]));
+   update_post_meta($pid,'_cel_relations',$relations);
+   update_post_meta($pid,'_cel_independent_activity_workflow',$states);update_post_meta($pid,'_cel_independent_activity_status',$a['status']);
+   delete_post_meta($pid,'_cel_draft_source');delete_post_meta($pid,'_cel_draft_activity_key');
+   unset($d['activities'][$key],$d['activity_destinations'][$key]);if(str_starts_with($key,'activity-'))unset($d['workflow'][$group]);
+   $d['audio_activity_include']=array_values(array_diff((array)($d['audio_activity_include']??[]),[$key]));
+   $d['audio_publication']['selected_activity_keys']=array_values(array_diff((array)($d['audio_publication']['selected_activity_keys']??[]),[$key]));
+   $d['audio_publication']['activities']=array_values(array_diff((array)($d['audio_publication']['activities']??[]),[$pid]));
+   $d['audio_publication']['selected_activity_ids']=array_values(array_diff((array)($d['audio_publication']['selected_activity_ids']??[]),[$pid]));
+   $d['shared_activity_associations_saved']=true;$d['detached_activity_keys'][$key]=true;
+   update_post_meta($id,self::META,wp_slash($d));
+   if($op==='detach')$redirect=self::url(['id'=>$id,'tab'=>'activities']);
+  }elseif($kind==='activity'){
+   if($op==='detach'||self::is_cover_activity_post($id)||get_post_meta($id,'_cel_draft_source',true))wp_die('Action indisponible.');
+   if($op==='restore'?$post->post_status!=='trash':$post->post_status==='trash')wp_die('Statut invalide.');
+   if(!($op==='restore'?wp_untrash_post($id):wp_trash_post($id)))wp_die('Action impossible.');
+  }else{
+   if($op==='detach'||($op==='restore'?$post->post_status!=='trash':$post->post_status!=='private'))wp_die('Statut invalide.');
+   $d=(array)get_post_meta($id,self::META,true);
+   if($op==='restore'){
+    if(!wp_untrash_post($id))wp_die('Restauration impossible.');
+    wp_update_post(['ID'=>$id,'post_status'=>'private']);
+    foreach((array)get_post_meta($id,'_cel_workshop_trashed_children',true) as $child)if(get_post_status($child)==='trash'&&current_user_can('delete_post',$child))wp_untrash_post($child);
+    delete_post_meta($id,'_cel_workshop_trashed_children');
+   }else{
+    $children=[];$public=absint($d['source_story_id']??0);if($public&&get_post_type($public)==='cel_histoire'&&get_post_status($public)!=='trash')$children[]=$public;
+    $preview=absint($d['audio_preview_id']??0);if($preview&&get_post_type($preview)==='cel_histoire'&&(int)get_post_meta($preview,'_cel_audio_preview_source',true)===$id&&get_post_status($preview)!=='trash')$children[]=$preview;
+    foreach(get_posts(['post_type'=>'cel_coloriage','post_status'=>['draft','pending','private','publish','future'],'numberposts'=>-1,'fields'=>'ids','meta_key'=>'_cel_draft_source','meta_value'=>$id]) as $child)$children[]=(int)$child;
+    $children=array_values(array_unique($children));foreach($children as $child)if(!current_user_can('delete_post',$child))wp_die('Permission manquante sur un contenu associé.');
+    $trashed=[];foreach($children as $child){if(!wp_trash_post($child)){foreach($trashed as $previous)wp_untrash_post($previous);wp_die('Mise à la corbeille incomplète.');}$trashed[]=$child;}
+    update_post_meta($id,'_cel_workshop_trashed_children',$trashed);
+    if(!wp_trash_post($id)){foreach($trashed as $previous)wp_untrash_post($previous);delete_post_meta($id,'_cel_workshop_trashed_children');wp_die('Mise à la corbeille impossible.');}
+   }
+  }
+  wp_safe_redirect(add_query_arg('workshop_notice',$op,$redirect));exit;
+ }
+ static function workshop_trash_panel($kind){
+  $items=get_posts(['post_type'=>$kind==='story'?self::TYPE:'cel_coloriage','post_status'=>'trash','numberposts'=>-1]);
+  $items=array_filter($items,static fn($p)=>current_user_can('delete_post',$p->ID)&&($kind==='story'||!get_post_meta($p->ID,'_cel_draft_source',true)));
+  if(!$items)return;
+  echo '<details class="draft-pub-card draft-workshop-trash"><summary><span class="dashicons dashicons-trash" aria-hidden="true"></span> Corbeille ('.count($items).')</summary><p class="description">La restauration ne remet pas automatiquement en ligne les contenus. Les activités dissociées restent indépendantes.</p>';
+  foreach($items as $item)echo '<div class="draft-pub-line"><strong>'.esc_html($item->post_title?:'Sans titre').'</strong>'.self::workshop_trash_button($kind,$item->ID,'',true).'</div>';
+  echo '</details>';
  }
  static function audio_toggle(){
   check_ajax_referer('cel_draft_save','nonce');
@@ -38,7 +115,7 @@ final class Celestin_Drafts {
  }
  static function menu(){add_submenu_page('cel-organisation','Mes histoires','Mes histoires','manage_options',self::SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes activités','Mes activités','manage_options',self::ACTIVITY_SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes personnages','Mes personnages','manage_options',self::CHARACTER_SLUG,[self::class,'render']);}
  static function url($args=[]){return add_query_arg(array_merge(['page'=>self::SLUG],$args),admin_url('admin.php'));}
- static function get($id){$p=get_post($id);return $p&&$p->post_type===self::TYPE?$p:null;}
+ static function get($id){$p=get_post($id);return $p&&$p->post_type===self::TYPE&&$p->post_status!=='trash'?$p:null;}
  static function statuses(){return ['idea'=>'Idée / à développer','writing'=>'En rédaction','production'=>'En production','review'=>'À relire / à valider','adaptation_ready'=>'Prêt pour adaptation','ready'=>'Prêt à publier','published'=>'Publié','paused'=>'En pause'];}
  static function status($d,$format='original'){$key=$format==='original'?($d['progress_status']??'idea'):($d['adaptation_status'][$format]??(self::adaptation_enabled($d,$format)?'production':'idea'));if($format==='original'){
    if(self::workflow_stats($d,self::workflow_scope($d,'original'))['pct']===100)$key='adaptation_ready';
@@ -505,6 +582,7 @@ final class Celestin_Drafts {
   $versions=self::audio_cover_versions($d);
   foreach((array)($v['cover_versions']??[]) as $key=>$row){
    $key=sanitize_key($key);if(!is_array($row)||!preg_match('/^version-[a-z0-9-]+$/D',$key))continue;
+    if(isset($d['detached_activity_keys'][$key]))continue;
    $status=sanitize_key($row['status']??'idea');
    $versions[$key]=['reference'=>self::media($row['reference']??0,'image'),'image'=>self::media($row['image']??0,'image'),'coloring_image'=>self::media($row['coloring_image']??0,'image'),'status'=>isset(self::illustration_statuses()[$status])?$status:'idea'];
   }
@@ -1086,6 +1164,7 @@ final class Celestin_Drafts {
   $tab=sanitize_key($_GET['tab']??'original');if(!isset($tabs[$tab]))$tab='original';
   $embedded=$activityView&&!empty($_GET['activity_modal']);
   echo '<div class="wrap cel-drafts'.($embedded?' draft-embedded-activity':'').'">';
+  $workshopNotice=sanitize_key($_GET['workshop_notice']??'');if(in_array($workshopNotice,['trash','restore','detach'],true))echo '<div class="notice notice-success inline"><p>'.esc_html(['trash'=>'Contenu placé dans la corbeille.','restore'=>'Contenu restauré.','detach'=>'Activité dissociée et conservée dans Mes activités.'][$workshopNotice]).'</p></div>';
   if($activityView && !$p && !$id && empty($_GET['new']) && empty($_GET['story']) && empty($_GET['activity']))echo '<header class="draft-hero"><div><span class="draft-eyebrow">MON ATELIER CRÉATIF</span><h1>'.($activityView?'Mes activités':'Mes histoires').'</h1></div><span class="dashicons '.($activityView?'dashicons-art':'dashicons-edit-page').'" aria-hidden="true"></span></header>';
   echo '<style>.cel-drafts{max-width:1280px}.cel-drafts h1{color:#8e4a20}.cel-drafts .draft-panel{background:white;border:1px solid #e6ddd3;border-radius:12px;padding:20px;margin-top:18px}.cel-drafts .draft-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.cel-drafts .draft-panel textarea:not(.wp-editor-area){width:100%;min-height:80px}.cel-drafts .draft-panel input[type=text]{width:100%}.cel-drafts .page-row{border:1px solid #e6ddd3;padding:12px;border-radius:8px;margin:12px 0}.cel-drafts .spread{display:grid;grid-template-columns:1fr 1fr;gap:2px;background:#d9d3ca;padding:8px;margin-top:8px}.cel-drafts .spread>div{background:white;padding:14px;min-height:150px;overflow-wrap:anywhere;white-space:pre-wrap}.cel-drafts .spread img{max-width:100%;height:auto}.cel-drafts .single{grid-template-columns:1fr}.cel-drafts .button-primary{background:#a85722;border-color:#a85722}@media(max-width:782px){.cel-drafts .spread{grid-template-columns:1fr}}
 .cel-drafts{--ink:#46362c;--accent:#a85722;--line:#eadfd3;--paper:#fffdfa;max-width:1320px;padding:8px 0 36px;color:var(--ink);font-size:14px}
@@ -1323,7 +1402,7 @@ final class Celestin_Drafts {
 
 .cel-drafts .draft-filters .draft-filter-field select{appearance:none!important;-webkit-appearance:none!important;-moz-appearance:none!important;background-image:url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2716%27 height=%2716%27 viewBox=%270 0 16 16%27%3E%3Cpath d=%27m4 6 4 4 4-4%27 fill=%27none%27 stroke=%27%2375442b%27 stroke-width=%271.6%27 stroke-linecap=%27round%27 stroke-linejoin=%27round%27/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 9px center!important;background-size:16px 16px!important;padding-right:32px!important;min-width:155px;text-overflow:ellipsis;box-sizing:border-box}
 .cel-drafts .draft-view-switch{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid #e6ddd3;border-radius:9px;background:#fffdfa;flex:none}.cel-drafts .draft-view-switch .button{display:inline-flex;align-items:center;gap:5px;border:0;min-height:32px;padding:3px 9px;background:transparent;box-shadow:none}.cel-drafts .draft-view-switch .button[aria-pressed=true]{background:#f0dfca;color:#75421f;font-weight:600}.cel-drafts .draft-view-switch .dashicons{font-size:16px;width:16px;height:16px}
-.cel-drafts .draft-workspace-grid:not(.is-list){align-items:start}.cel-drafts .draft-workspace-grid .draft-fold-card{box-sizing:border-box}.cel-drafts .draft-workspace-grid .draft-activity-square{aspect-ratio:1/1;min-height:min-content;overflow:visible}.cel-drafts .draft-workspace-grid .draft-fold-main{flex:1 0 auto;gap:8px;min-width:0}.cel-drafts .draft-workspace-grid .draft-fold-main>*{flex-shrink:0;box-sizing:border-box}.cel-drafts .draft-workspace-grid .draft-card-top-terms{max-height:none;min-height:29px;overflow:visible;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;gap:4px}.cel-drafts .draft-workspace-grid .draft-card-top-terms>span{display:inline-flex;max-width:100%;min-width:0}.cel-drafts .draft-workspace-grid .draft-card-top-terms .draft-tax-chip{display:inline-flex;align-items:center;gap:4px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box;max-width:100%;padding:4px 7px}.cel-drafts .draft-workspace-grid .draft-card-top-terms .draft-tax-emoji{font-size:14px;line-height:1.2;flex:none}
+.cel-drafts .draft-workspace-grid .draft-story-card{position:relative}.cel-drafts .draft-workspace-grid .draft-card-trash-form{position:absolute;bottom:10px;right:36px;margin:0}.cel-drafts .draft-card-trash.button{background:transparent;border:0;color:#9b7564;min-height:26px;padding:2px 5px;box-shadow:none}.cel-drafts .draft-card-trash.button:hover{color:#b43c3c;background:#fbe9e7}.cel-drafts .draft-card-trash .dashicons{font-size:17px;width:17px;height:17px;vertical-align:middle}.cel-drafts .draft-workspace-grid .draft-story-card .draft-date{padding-right:36px}.cel-drafts .draft-workshop-trash{margin-top:20px}.cel-drafts .draft-owned-detach-wrap{display:flex;justify-content:flex-end;margin:-3px 0 8px}.cel-drafts .draft-workspace-grid:not(.is-list){align-items:start}.cel-drafts .draft-workspace-grid .draft-fold-card{box-sizing:border-box}.cel-drafts .draft-workspace-grid .draft-activity-square{aspect-ratio:1/1;min-height:min-content;overflow:visible}.cel-drafts .draft-workspace-grid .draft-fold-main{flex:1 0 auto;gap:8px;min-width:0}.cel-drafts .draft-workspace-grid .draft-fold-main>*{flex-shrink:0;box-sizing:border-box}.cel-drafts .draft-workspace-grid .draft-card-top-terms{max-height:none;min-height:29px;overflow:visible;align-items:flex-start;align-content:flex-start;flex-wrap:wrap;gap:4px}.cel-drafts .draft-workspace-grid .draft-card-top-terms>span{display:inline-flex;max-width:100%;min-width:0}.cel-drafts .draft-workspace-grid .draft-card-top-terms .draft-tax-chip{display:inline-flex;align-items:center;gap:4px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;box-sizing:border-box;max-width:100%;padding:4px 7px}.cel-drafts .draft-workspace-grid .draft-card-top-terms .draft-tax-emoji{font-size:14px;line-height:1.2;flex:none}
 .cel-drafts .draft-workspace-grid .draft-activity-card-top{align-items:flex-start;min-width:0}.cel-drafts .draft-workspace-grid .draft-activity-card-top h2,.cel-drafts .draft-workspace-grid .draft-fold-main>h2{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:normal;overflow-wrap:anywhere;line-height:1.3;min-width:0}.cel-drafts .draft-workspace-grid .draft-activity-card-top h2{flex:1}.cel-drafts .draft-workspace-grid .draft-activity-card-origin{margin-top:0;min-width:0}.cel-drafts .draft-workspace-grid .draft-activity-card-origin strong{display:block;-webkit-line-clamp:unset;overflow:visible;white-space:normal;overflow-wrap:anywhere}.cel-drafts .draft-workspace-grid .draft-fold-main>.draft-status{display:inline-flex;align-items:center;align-self:flex-start;max-width:100%;white-space:normal;line-height:1.25}.cel-drafts .draft-workspace-grid .draft-date{margin-top:auto;flex-shrink:0}
 .cel-drafts .draft-workspace-grid.is-list{grid-template-columns:1fr;gap:8px}.cel-drafts .draft-workspace-grid.is-list .draft-fold-card{aspect-ratio:auto;min-height:0;padding:12px 16px;display:grid;grid-template-columns:minmax(0,1fr) 120px 145px;gap:14px;align-items:center;overflow:visible}.cel-drafts .draft-workspace-grid.is-list .draft-fold-main{display:grid;grid-template-columns:minmax(120px,1fr) minmax(160px,2fr) minmax(120px,1fr) minmax(110px,1fr);align-items:center;gap:12px;min-width:0}.cel-drafts .draft-workspace-grid.is-list[data-workspace=activities] .draft-fold-main{grid-template-columns:minmax(100px,1fr) minmax(180px,2fr) minmax(100px,1fr) minmax(90px,.8fr) minmax(140px,1.3fr)}.cel-drafts .draft-workspace-grid.is-list .draft-fold-main>*{min-height:0!important}.cel-drafts .draft-workspace-grid.is-list .draft-card-top-terms{min-height:0;align-items:center}.cel-drafts .draft-workspace-grid.is-list .draft-card-more{border:0;padding:0;min-width:0}.cel-drafts .draft-workspace-grid.is-list .draft-card-more[open]{grid-column:1/-1;grid-row:2}.cel-drafts .draft-workspace-grid.is-list .draft-date{margin:0;padding:0;border:0;grid-column:3;grid-row:1}.cel-drafts .draft-workspace-grid.is-list .draft-activity-card-origin{padding:7px}.cel-drafts .draft-workspace-grid.is-list .draft-fold-main h2{font-size:16px}.cel-drafts .draft-workspace-grid.is-list .draft-fold-main>.draft-status{justify-self:start}
 @media(max-width:1250px){.cel-drafts .draft-workspace-grid.is-list .draft-fold-card{grid-template-columns:minmax(0,1fr) 110px}.cel-drafts .draft-workspace-grid.is-list .draft-fold-main,.cel-drafts .draft-workspace-grid.is-list[data-workspace=activities] .draft-fold-main{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 12px}.cel-drafts .draft-workspace-grid.is-list .draft-date{grid-column:2;grid-row:2}.cel-drafts .draft-workspace-grid.is-list .draft-card-more[open]{grid-column:1/-1;grid-row:3}}@media(max-width:600px){.cel-drafts .draft-workspace-grid.is-list .draft-fold-card{grid-template-columns:minmax(0,1fr);gap:8px}.cel-drafts .draft-workspace-grid.is-list .draft-fold-main,.cel-drafts .draft-workspace-grid.is-list[data-workspace=activities] .draft-fold-main{grid-template-columns:1fr}.cel-drafts .draft-workspace-grid.is-list .draft-date,.cel-drafts .draft-workspace-grid.is-list .draft-card-more[open]{grid-column:1;grid-row:auto}.cel-drafts .draft-filters .draft-filter-field select{min-width:0}}
@@ -1543,8 +1622,9 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
     foreach($filter_types as $param=>$config){$selected_ids=array_map('absint',(array)($d['terms'][$config[0]]??[]));if($filters[$param]&&!in_array($filters[$param],$selected_ids,true))continue 2;}
     $d=self::shared_illustrations($d);$storyStages=self::story_stage_keys($d,$row->post_title,$row->post_content);
     if(isset(self::story_statuses()[$status_filter])&&!in_array($status_filter,$storyStages,true))continue;$visible_count++;$stageHtml='<div class="draft-story-card-stages">';foreach($storyStages as $stage)$stageHtml.='<span class="draft-status" data-status="'.esc_attr($stage).'">'.esc_html(self::story_statuses()[$stage]).'</span>';$stageHtml.='</div>';
-    echo '<article class="draft-panel draft-fold-card draft-story-card"><a class="draft-card-link draft-fold-main" href="'.esc_url(self::url(['id'=>$row->ID])).'"><div class="draft-story-card-heading">'.self::card_top_terms($d['terms']??[],$terms_by_tax).'<div class="draft-story-card-title"><h2>'.esc_html($row->post_title).'</h2>'.self::story_card_thumbnail($d).'</div>'.$stageHtml.'</div>'.self::story_card_progress($d).'</a><details class="draft-card-more"><summary>Voir les détails</summary><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">'.self::card_extra_terms($d['terms']??[],$terms_by_tax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"> '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a></article>';
+    echo '<article class="draft-panel draft-fold-card draft-story-card"><a class="draft-card-link draft-fold-main" href="'.esc_url(self::url(['id'=>$row->ID])).'"><div class="draft-story-card-heading">'.self::card_top_terms($d['terms']??[],$terms_by_tax).'<div class="draft-story-card-title"><h2>'.esc_html($row->post_title).'</h2>'.self::story_card_thumbnail($d).'</div>'.$stageHtml.'</div>'.self::story_card_progress($d).'</a><details class="draft-card-more"><summary>Voir les détails</summary><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">'.self::card_extra_terms($d['terms']??[],$terms_by_tax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"> '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a>'.self::workshop_trash_button('story',$row->ID).'</article>';
    }if(!$visible_count)echo '<div class="draft-empty"><strong>Aucune histoire ici pour le moment.</strong><p>Crée une histoire ou modifie les filtres pour retrouver tes textes.</p></div>';echo '</div>';
+   self::workshop_trash_panel('story');
    // Keep an explicit migration path for audio stories created before the creative workshop.
    $linked=[];foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'fields'=>'ids']) as $draftId){
     $data=(array)get_post_meta($draftId,self::META,true);$publicId=absint($data['source_story_id']??0);if($publicId)$linked[$publicId]=true;
@@ -1761,7 +1841,10 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   }
   echo '<section class="draft-pub-card draft-story-extra-activities"><h3>Activités supplémentaires</h3><div class="draft-activity-action-bar"><a class="button button-primary draft-activity-editor-open" href="'.esc_url(self::activities_url(['new'=>1,'from_story'=>$id])).'" data-create="true">+ Créer une activité</a><button type="button" class="button draft-existing-open"><span class="dashicons dashicons-admin-links" aria-hidden="true"></span> Associer une activité</button></div><div id="cel-activity-rows">';
   $keys=array_unique(array_merge(array_keys((array)($d['illustrations']??[])),array_keys((array)($d['activities']??[]))));
-  foreach($keys as $key)if($key!==$cover)self::activity_row($d,$key,true,self::activities_url(['story'=>$id,'activity_key'=>$key]));
+  foreach($keys as $key)if($key!==$cover&&empty($d['detached_activity_keys'][$key])){
+   self::activity_row($d,$key,true,self::activities_url(['story'=>$id,'activity_key'=>$key]));
+   if(!empty($d['activities'][$key]['title']))echo '<div class="draft-owned-detach-wrap"><button type="button" class="button draft-owned-detach" data-item="'.esc_attr($id).'" data-key="'.esc_attr($key).'" data-nonce="'.esc_attr(wp_create_nonce('cel_workshop_remove_owned_'.$id.'_'.$key.'_detach')).'">Dissocier</button></div>';
+  }
   echo '</div><div class="draft-linked-activity-list"></div><dialog class="draft-file-dialog draft-activity-quick-create" aria-label="Nouvelle activité"><div class="draft-file-dialog-head"><h3>Nouvelle activité</h3><button type="button" class="button draft-quick-activity-cancel" aria-label="Fermer">×</button></div><label>Titre de l’activité<input type="text" class="draft-quick-activity-title" placeholder="Ex. Fabriquer un masque de renard"></label><label>Type d’activité<select class="draft-quick-activity-type"></select></label><label>Consigne / idée (facultatif)<textarea class="draft-quick-activity-note" rows="3" placeholder="Ce que l’enfant devra faire…"></textarea></label><div class="draft-quick-media-grid"><div class="draft-quick-media" data-quick-media="image"><strong class="draft-quick-media-label">Fichier de l’activité</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div><div class="draft-quick-media" data-quick-media="model"><strong class="draft-quick-media-label">Réponse / solution</strong><div class="draft-quick-media-preview">Aucun fichier sélectionné</div><div class="draft-quick-media-buttons"><button type="button" class="button draft-quick-media-pick">Choisir un fichier</button><button type="button" class="button draft-quick-media-remove" hidden>Retirer</button></div></div></div><small>Classement et lien avec l’histoire automatiques. Les fichiers restent facultatifs.</small><div class="draft-dialog-actions"><button type="button" class="button draft-quick-activity-cancel">Annuler</button><button type="button" class="button button-primary draft-quick-activity-confirm">Créer le brouillon</button></div></dialog><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder',true);echo '</template>';
   $chosen=self::associated_activity_ids($d);
   $owned=[];foreach((array)($d['activities']??[]) as $a)if(!empty($a['post_id']))$owned[]=absint($a['post_id']);
@@ -2044,9 +2127,9 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    if($linked)echo '<strong>'.esc_html(implode(' · ',$row['stories'])).'</strong>';
    echo '</div></div></a><details class="draft-card-more"><summary>Voir les détails</summary>';
    if(trim($row['resume'])!=='')echo '<p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row['resume']),30,'…')).'</p>';
-   echo '<div class="draft-card-classification">'.self::card_extra_terms($row['terms'],$termsByTax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url($row['url']).'"> '.esc_html($row['date']).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a></article>';
+   echo '<div class="draft-card-classification">'.self::card_extra_terms($row['terms'],$termsByTax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url($row['url']).'"> '.esc_html($row['date']).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a>'.(!$row['automatic']?self::workshop_trash_button($row['owner']?'owned':'activity',$row['owner']?:$row['pid'],$row['activity_key']):'').'</article>';
   }
-  if(!$count)echo '<div class="draft-empty"><strong>Aucune activité ici pour le moment.</strong><p>Crée une activité ou modifie les filtres.</p></div>';echo '</div>';
+  if(!$count)echo '<div class="draft-empty"><strong>Aucune activité ici pour le moment.</strong><p>Crée une activité ou modifie les filtres.</p></div>';echo '</div>';self::workshop_trash_panel('activity');
  }
  static function independent_activity_editor(){
   $id=absint($_GET['activity']??0);$post=$id?get_post($id):null;
@@ -3910,6 +3993,11 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    try{return await inFlight;}finally{inFlight=null;}
   }
   async function flushAll(){for(let i=0;i<8;i++){if(!(await flush()))return false;if(snapshot().key===saved)return true;}return false;}
+  root.addEventListener('click',async e=>{
+   const button=e.target.closest('.draft-owned-detach');if(!button)return;
+   if(!window.confirm('Dissocier cette activité ? Elle sera conservée dans Mes activités avec ses fichiers et son avancement.'))return;
+   button.disabled=true;try{if(!await flushAll())return;const form=document.createElement('form');form.method='post';form.action=autoForm.action;Object.entries({action:'cel_workshop_remove',kind:'owned',item:button.dataset.item,key:button.dataset.key,operation:'detach',_wpnonce:button.dataset.nonce}).forEach(([name,value])=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);});document.body.append(form);leaving=true;form.submit();}finally{button.disabled=false;}
+  });
   const activityDialog=root.querySelector('.draft-activity-editor-dialog');
   if(activityDialog){
    const frame=activityDialog.querySelector('iframe'),closeButtons=[...activityDialog.querySelectorAll('.draft-activity-editor-close')];let opening=false,closing=false,loaded=false;

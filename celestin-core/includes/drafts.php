@@ -235,6 +235,7 @@ final class Celestin_Drafts {
   foreach($displayGroups as [$group,$info,$section]){
    $stats=self::workflow_stats($d,[$group=>$info]);$isIll=strpos($group,'ill-')===0;
    $open=$compact?($group==='audio'||($isIll&&$stats['done']>0&&$stats['done']<$stats['total'])):(!$isIll||($stats['done']>0&&$stats['done']<$stats['total']));
+   if($section!==''){$artwork=sanitize_key($_GET['section']??'')==='artwork';$open=$section==='drawing'?$artwork:!$artwork;}
    echo '<details class="draft-workflow-group"'.($section!==''?' data-audio-workflow-section="'.esc_attr($section).'"':'').' '.($open?'open':'').'><summary><strong>'.esc_html($info[0]).'</strong><span class="draft-group-heading-actions"><span class="draft-group-count">'.esc_html($stats['done'].' / '.$stats['total']).'</span>'.($compact&&$group==='audio'&&$section!=='drawing'?'<button type="button" class="button draft-audio-steps-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button>':'').'</span></summary><div class="draft-group-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
    foreach($info[1] as $step=>$label){
     $state=self::workflow_state($d,$group,$step);
@@ -1011,6 +1012,8 @@ final class Celestin_Drafts {
 .cel-drafts .draft-identity-classification-box .draft-identity-open.button:hover{background:#f0e5d7;border-color:#cdbba6;color:#75421f!important}
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-grid{row-gap:16px!important}
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-group[data-audio-workflow-section]{margin:0!important}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-group[data-audio-workflow-section][data-actionable=true]:not([open])>summary>strong{color:#b43c3c!important}
+.cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-group[data-audio-workflow-section][data-actionable=true]:not([open])>summary>strong:before{content:"➜";color:#c44545;font-size:16px;line-height:1}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1413,6 +1416,8 @@ final class Celestin_Drafts {
    root.querySelectorAll('.draft-subpanel').forEach(p=>p.hidden=p.id!=='draft-section-'+section);
    const panel=root.querySelector('#draft-section-'+section);
    const library=root.querySelector('.draft-audio-library-fields');if(library){const files=section==='files';library.hidden=!files;library.classList.toggle('is-files-section',files);if(identity)identity.hidden=files;}
+   const production=root.querySelector('[data-audio-workflow-section="production"]'),drawing=root.querySelector('[data-audio-workflow-section="drawing"]');
+   if(production&&drawing){production.open=section!=='artwork';drawing.open=section==='artwork';}
    if(section==='progress'||section==='files'||section==='classification')panel?.querySelectorAll('details').forEach(d=>d.open=true);
    if(section==='text')requestAnimationFrame(()=>scheduleDraftResize());
   }
@@ -1541,6 +1546,10 @@ final class Celestin_Drafts {
    return future;
   });
  }
+ function audioGroupAlerts(steps){
+  const adapted=steps.some(step=>step.id==='adapt'&&step.state==='validated');
+  return {production:steps.some(step=>step.id!=='cover'&&step.state!=='validated'),drawing:adapted&&steps.some(step=>step.id==='cover'&&step.state!=='validated')};
+ }
  if(workflow){
   const refresh=()=>{
    const coverTask=workflow.querySelector('.draft-cover-task');
@@ -1556,7 +1565,11 @@ final class Celestin_Drafts {
    const audioRows=rows.filter(row=>row.dataset.key.startsWith('audio/'));
    if(audioRows.length){
     const steps=audioRows.map(row=>({id:row.dataset.key.split('/')[1],state:row.querySelector('select').value}));
-    const priorities=audioWorkflowPriority(steps);
+    const priorities=audioWorkflowPriority(steps),alerts=audioGroupAlerts(steps);
+    for(const [section,alert] of Object.entries(alerts)){
+     const block=workflow.querySelector('[data-audio-workflow-section="'+section+'"]');
+     if(block)block.dataset.actionable=String(alert);
+    }
     audioRows.forEach((row,i)=>{const select=row.querySelector('select');row.hidden=false;row.dataset.future=String(priorities[i]);select.dataset.status=select.value;});
     if(coverTask){
      let unlocked=steps.some(step=>step.id==='adapt'&&step.state==='validated');

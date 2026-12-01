@@ -582,7 +582,7 @@ final class Celestin_Drafts {
   $versions=self::audio_cover_versions($d);
   foreach((array)($v['cover_versions']??[]) as $key=>$row){
    $key=sanitize_key($key);if(!is_array($row)||!preg_match('/^version-[a-z0-9-]+$/D',$key))continue;
-    if(isset($d['detached_activity_keys'][$key]))continue;
+
    $status=sanitize_key($row['status']??'idea');
    $versions[$key]=['reference'=>self::media($row['reference']??0,'image'),'image'=>self::media($row['image']??0,'image'),'coloring_image'=>self::media($row['coloring_image']??0,'image'),'status'=>isset(self::illustration_statuses()[$status])?$status:'idea'];
   }
@@ -673,6 +673,7 @@ final class Celestin_Drafts {
   $errors=[];
   foreach((array)($v['activities']??[]) as $key=>$row){
    $key=sanitize_key($key);if(!is_array($row)||(!$key)||(!isset($d['illustrations'][$key])&&!isset($d['activities'][$key])&&!preg_match('/^activity-[a-z0-9-]+$/',$key)))continue;
+    if(isset($d['detached_activity_keys'][$key]))continue;
    $old=self::activity_defaults($d,$key);
    if(str_starts_with($key,'activity-')&&empty($row['title'])&&empty($row['resume'])&&empty($row['image'])&&empty($row['model'])&&empty($row['pdf'])&&!isset($d['activities'][$key]))continue;
    $status=sanitize_key($row['status']??'idea');if(!isset(self::statuses()[$status]))$status='idea';
@@ -2146,7 +2147,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
     $key='__cover';$a=self::activity_defaults($source,$coverKey);$a['title']=self::cover_activity_title($source,$story->post_title);$a['type']='Coloriage';$a['model']=absint($source['illustrations'][$coverKey]['image']??0);$a['status']=self::cover_activity_ready($source)?'ready':'idea';
     $steps=['model'=>'Illustration finale disponible','image'=>'Tracé noir disponible'];$states=['model'=>$a['model']?'validated':'todo','image'=>$a['image']?'validated':'todo'];
    }else{
-    if(!isset($source['activities'][$key])&&!isset($source['illustrations'][$key]))wp_die('Activité introuvable.');
+    if(isset($source['detached_activity_keys'][$key])||(!isset($source['activities'][$key])&&!isset($source['illustrations'][$key])))wp_die('Activité introuvable.');
     $a=self::activity_defaults($source,$key);$group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;$steps=self::activity_drawing_steps($a['type']);$states=[];foreach($steps as $step=>$label)$states[$step]=self::workflow_state($source,$group,$step);
    }
    if(empty($a['custom_terms']))$a['terms']=$source['terms']??[];
@@ -2197,7 +2198,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    if($coverKey!==''){$a=self::activity_defaults($d,$coverKey);$a['resume']=sanitize_textarea_field($row['resume']??'');$a['custom_terms']=($row['classification_mode']??'inherit')==='custom';$a['inherit_story_terms']=!$a['custom_terms'];$a['terms']=$a['custom_terms']?self::activity_clean_terms($row['terms']??[]):($d['terms']??[]);$d['activities'][$coverKey]=$a;}
    $key='__cover';
   }else{
-   if(!isset($d['activities'][$key])&&!isset($d['illustrations'][$key]))wp_die('Activité introuvable.');
+   if(isset($d['detached_activity_keys'][$key])||(!isset($d['activities'][$key])&&!isset($d['illustrations'][$key])))wp_die('Activité introuvable.');
    $old=self::activity_defaults($d,$key);$type=sanitize_text_field($row['type']??'Coloriage')?:'Coloriage';$group=str_starts_with($key,'activity-')?'act-'.$key:'ill-'.$key;
    $states=[];foreach(self::activity_drawing_steps($type) as $step=>$label){$state=sanitize_key($v['workflow']['act-activity-independent'][$step]??'todo');$states[$step]=isset(self::editorial_statuses()[$state])?$state:'todo';}
    $d['workflow'][$group]=array_replace((array)($d['workflow'][$group]??[]),$states);

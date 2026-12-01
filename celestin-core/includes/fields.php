@@ -398,9 +398,9 @@ final class Celestin_Fields {
             $id=$item->ID;
             $groups[isset($manual[$id])?'manual':(isset($known[$id])?'auto':'none')][]=$item;
         }
-        $labels=['manual'=>['Relations manuelles','Liens que tu as renseignés sur cette fiche.'],'auto'=>['Relations automatiques','Liens réciproques ou déduits à partir des autres fiches. Tu peux aussi préciser une relation sociale.'],'none'=>['Personnages sans relation','Choisis un lien sous le portrait ou laisse « Aucun lien ».']];
+        $labels=['manual'=>['Relations manuelles','Liens que tu as renseignés sur cette fiche.'],'auto'=>['Relations automatiques','Liens réciproques ou déduits à partir des autres fiches. Tu peux aussi préciser une relation sociale.'],'none'=>['Personnages sans relation','Ajoute un lien uniquement si nécessaire.']];
         echo '<section class="cel-form-panel" data-panel="family" hidden><h3>Famille et relations</h3><p>Choisis le lien de chaque personnage par rapport à '.esc_html($post->post_title?:'cette fiche').'. Les amitiés ne sont jamais déduites des liens familiaux.</p><input type="hidden" name="cel_family_present" value="1">';
-        echo '<style>.cel-family-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));gap:12px;margin:12px 0 25px}.cel-family-card{min-width:0;background:#fffdfa;border:1px solid #ead5bb;border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:7px}.cel-family-card[data-group=manual]{border-color:#e98932}.cel-family-card[data-group=auto]{background:#fff7eb}.cel-family-photo{width:100%;aspect-ratio:1/1;background:#f4e3cc;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}.cel-family-photo img{width:100%;height:100%;object-fit:contain}.cel-family-card a{color:#633619;font-weight:700;line-height:1.3;text-decoration:none}.cel-family-card select{width:100%;max-width:100%;min-width:0;border:1px solid #e4c4a1;border-radius:7px;font-size:12px}.cel-family-tag{color:#89512a;background:#f3e5d2;padding:4px 6px;border-radius:6px;font-size:12px}.cel-family-card .cel-family-add-social{border:0;background:none;color:#a76129;text-align:left;cursor:pointer;padding:3px}.cel-family-heading{margin-top:22px!important}</style>';
+        echo '<style>.cel-family-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,155px),1fr));gap:12px;margin:12px 0 25px}.cel-family-card{min-width:0;background:#fffdfa;border:1px solid #ead5bb;border-radius:12px;padding:9px;display:flex;flex-direction:column;gap:7px}.cel-family-card[data-group=manual]{border-color:#e98932}.cel-family-card[data-group=auto]{background:#fff7eb}.cel-family-photo{width:100%;aspect-ratio:1/1;background:#f4e3cc;border-radius:8px;overflow:hidden;display:flex;align-items:center;justify-content:center}.cel-family-photo img{width:100%;height:100%;object-fit:contain}.cel-family-card a{color:#633619;font-weight:700;line-height:1.3;text-decoration:none}.cel-family-card select{width:100%;max-width:100%;min-width:0;border:1px solid #e4c4a1;border-radius:7px;font-size:12px}.cel-family-tag{color:#89512a;background:#f3e5d2;padding:4px 6px;border-radius:6px;font-size:12px}.cel-family-card .cel-family-add-social{border:0;background:none;color:#a76129;text-align:left;cursor:pointer;padding:3px}.cel-family-heading{margin-top:22px!important}.cel-family-link-row{display:flex;align-items:center;gap:4px;min-width:0}.cel-family-link-row select{flex:1;min-width:0}.cel-family-link-row .cel-family-remove-link{flex:none;padding:2px 3px;min-height:26px;line-height:1;color:#947253;background:transparent;border:0;box-shadow:none}.cel-family-remove-link:hover{color:#a5483e}.cel-family-remove-link .dashicons{font-size:15px;width:15px;height:15px}</style>';
         foreach($groups as $group=>$people){
             echo '<h3 class="cel-family-heading">'.esc_html($labels[$group][0]).' ('.count($people).')</h3><p>'.esc_html($labels[$group][1]).'</p>';
             if(!$people){echo '<p class="description">Aucun personnage dans cette catégorie.</p>';continue;}
@@ -412,20 +412,20 @@ final class Celestin_Fields {
                     echo '<span class="cel-family-tag">'.esc_html(self::family_label($kind,$id)).' · '.(isset($direct[$post->ID][$kind][$id])?'Réciproque':'Déduit').'</span>';
                 }
                 $select=function($current)use($id,$all,$local){
-                    echo '<select name="cel_family_cards['.(int)$id.'][]" aria-label="'.esc_attr('Lien avec '.get_the_title($id)).'"><option value="">Aucun lien manuel</option>';
+                    echo '<div class="cel-family-link-row"><select name="cel_family_cards['.(int)$id.'][]" aria-label="'.esc_attr('Lien avec '.get_the_title($id)).'"><option value="" disabled hidden'.selected($current,'',false).'>Choisir un lien…</option>';
                     foreach(self::KINDS as $kind=>$label){
                         if(in_array($kind,$all,true)&&!in_array($kind,$local,true)&&$kind!==$current)continue;
                         echo '<option value="'.esc_attr($kind).'"'.selected($current,$kind,false).'>'.esc_html(self::family_label($kind,$id)).'</option>';
                     }
-                    echo '</select>';
+                    echo '</select><button type="button" class="button cel-family-remove-link" aria-label="Retirer ce lien" title="Retirer ce lien"><span class="dashicons dashicons-trash" aria-hidden="true"></span></button></div>';
                 };
                 echo '<div class="cel-family-selects" style="display:grid;gap:6px">';
-                foreach($local?:[''] as $kind)$select($kind);
-                echo '</div><template>';$select('');echo '</template><button type="button" class="cel-family-add-social">+ Autre lien</button></article>';
+                foreach($local as $kind)$select($kind);
+                echo '</div><template>';$select('');echo '</template><button type="button" class="cel-family-add-social">'.($local?'+ Autre lien':'+ Ajouter un lien').'</button></article>';
             }
             echo '</div>';
         }
-        echo '</section><script>document.addEventListener("click",function(e){const button=e.target.closest(".cel-family-add-social");if(!button)return;const card=button.closest(".cel-family-card");card.querySelector(".cel-family-selects").append(card.querySelector("template").content.cloneNode(true))})</script>';
+        echo '</section><script>document.addEventListener("click",function(e){const remove=e.target.closest(".cel-family-remove-link");if(remove){const card=remove.closest(".cel-family-card");remove.closest(".cel-family-link-row").remove();card.querySelector(".cel-family-add-social").textContent=card.querySelector(".cel-family-link-row")?"+ Autre lien":"+ Ajouter un lien";return;}const button=e.target.closest(".cel-family-add-social");if(!button)return;const card=button.closest(".cel-family-card"),list=card.querySelector(".cel-family-selects");const pending=[...list.querySelectorAll("select")].find(el=>!el.value);if(pending){pending.focus();return;}list.append(card.querySelector("template").content.cloneNode(true));list.lastElementChild.querySelector("select").focus();button.textContent="+ Autre lien";})</script>';
     }
 
     static function relations(WP_Post $post): void {

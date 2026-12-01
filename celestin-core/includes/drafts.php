@@ -38,6 +38,34 @@ final class Celestin_Drafts {
    if(self::workflow_stats($d,self::workflow_scope($d,'original'))['pct']===100)$key='adaptation_ready';
    elseif(in_array($key,['adaptation_ready','ready','published'],true))$key='review';
   }return isset(self::statuses()[$key])?$key:'idea';}
+ static function story_statuses(){
+  return array_merge(self::statuses(),['audio_production'=>'En production audio','book_production'=>'En production du livre','combined_production'=>'En production audio et livre','adaptation_pending'=>'Adaptation à poursuivre']);
+ }
+ static function story_status($d){
+  $original=self::status($d,'original');
+  if(($d['progress_status']??'')==='paused')return 'paused';
+  if($original!=='adaptation_ready')return $original;
+  $enabled=[];$active=[];$finished=[];
+  foreach(['audio','book'] as $format){
+   if(!self::adaptation_enabled($d,$format))continue;
+   $enabled[]=$format;
+   $scope=self::workflow_scope($d,$format);
+   $stats=self::workflow_stats($d,$scope);
+   if($stats['total']>0&&$stats['done']===$stats['total']){$finished[]=$format;continue;}
+   // A completed original is not evidence that the book adaptation has begun.
+   unset($scope['writing']);
+   foreach(self::workflow_countable_steps($d,$scope) as $entry){
+    if($entry['state']!=='todo'){$active[]=$format;break;}
+   }
+  }
+  if(!$enabled)return 'adaptation_ready';
+  if(count($finished)===count($enabled))return 'ready';
+  if(count($active)===2)return 'combined_production';
+  if(in_array('audio',$active,true))return 'audio_production';
+  if(in_array('book',$active,true))return 'book_production';
+  if($finished)return 'adaptation_pending';
+  return 'adaptation_ready';
+ }
  static function adaptation_enabled($d,$format){
   if(isset($d['adaptation_enabled'][$format]))return (bool)$d['adaptation_enabled'][$format];
   return !empty($d[$format])||!empty($d[$format.'_notes'])||($format==='audio'?(!empty($d['audio_files'])||!empty($d['source_audio_urls'])):!empty($d['pages']));
@@ -1056,6 +1084,8 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-library .draft-audio-compact[data-version-expanded=false] .draft-file-player,.cel-drafts .draft-audio-library .draft-audio-compact[data-version-expanded=false] .draft-audio-note-actions{display:none!important}
 .cel-drafts .draft-audio-library .draft-audio-compact[data-version-expanded=false]>.draft-audio-annotations:not(:has(dialog[open])){margin:0;padding:0}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact[data-version-expanded=false]{padding:6px 8px!important}
+.cel-drafts .draft-status[data-status=audio_production],.cel-drafts .draft-status[data-status=book_production],.cel-drafts .draft-status[data-status=combined_production],.cel-drafts .draft-status[data-status=adaptation_pending]{background:#fff0dd;color:#9a501d}
+.cel-drafts .draft-status[data-status=ready]:before{content:"✓ ";color:#35623c}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1073,15 +1103,16 @@ final class Celestin_Drafts {
     foreach($terms_by_tax[$config[0]] as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filters[$param],$tid,false).'>'.esc_html($name).'</option>';
     echo '</select></label>';
    }
-   echo '<label class="draft-filter-field"><span>Avancement</span><select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';
+   echo '<label class="draft-filter-field"><span>Avancement</span><select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::story_statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';
    echo '</select></label><button class="button">Filtrer</button>';
    if(array_filter($filters)||$status_filter!=='')echo '<a class="draft-reset" href="'.esc_url(self::url()).'">Réinitialiser</a>';
    echo '</form></div><div class="draft-grid">';$visible_count=0;
    foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $row){
     $d=(array)get_post_meta($row->ID,self::META,true);
     foreach($filter_types as $param=>$config){$selected_ids=array_map('absint',(array)($d['terms'][$config[0]]??[]));if($filters[$param]&&!in_array($filters[$param],$selected_ids,true))continue 2;}
-    if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;$visible_count++;
-    echo '<a class="draft-panel draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"><h2>'.esc_html($row->post_title).'</h2>'.self::format_icons($d).'<span class="draft-status" data-status="'.esc_attr(self::status($d)).'">'.esc_html(self::statuses()[self::status($d)]).'</span><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">';
+    $d=self::shared_illustrations($d);$storyStatus=self::story_status($d);
+    if(isset(self::story_statuses()[$status_filter])&&$storyStatus!==$status_filter)continue;$visible_count++;
+    echo '<a class="draft-panel draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"><h2>'.esc_html($row->post_title).'</h2>'.self::format_icons($d).'<span class="draft-status" data-status="'.esc_attr($storyStatus).'">'.esc_html(self::story_statuses()[$storyStatus]).'</span><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">';
     foreach($filter_types as $param=>$config){
      $names=array_intersect_key($terms_by_tax[$config[0]],array_flip(array_map('absint',(array)($d['terms'][$config[0]]??[]))));
      echo '<div class="draft-card-tax" data-kind="'.esc_attr($param).'"><span class="draft-tax-label"><span class="dashicons dashicons-'.esc_attr($config[3]).'" aria-hidden="true"></span>'.esc_html($config[2]).'</span><span class="draft-tax-values">';

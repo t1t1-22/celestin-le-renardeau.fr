@@ -462,6 +462,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
 .cel-drafts .draft-progress-field p{margin:0}
+.cel-drafts .draft-adaptation-nav{display:flex;gap:6px;flex-wrap:wrap;padding:6px;background:#eee7dd;border-radius:10px;margin-bottom:16px}.cel-drafts .draft-subtab{border:0;background:transparent;color:#705b48;padding:10px 18px;font-weight:600;border-radius:7px;cursor:pointer}.cel-drafts .draft-subtab[aria-selected=true]{background:white;color:#a85722;box-shadow:0 1px 5px #6b432015}.cel-drafts .draft-subpanel[hidden]{display:none!important}.cel-drafts #cel-adaptation-fields .draft-step-list{grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}.cel-drafts #cel-adaptation-fields .draft-step-list label{border:1px solid #e8dfd3;background:white;border-radius:8px;padding:12px}.cel-drafts #cel-adaptation-fields .draft-step-list label:has(input:checked){background:#e5f5e8;border-color:#c5e5cc}.cel-drafts #cel-adaptation-fields .draft-adaptation-progress{padding:10px 0}.cel-drafts .draft-adaptation-toggle{max-width:none}
 .cel-drafts .draft-progress-checklist{border:1px solid #e8dfd3;border-radius:10px;background:#fcf8f3;margin:0 0 16px;padding:12px 15px}.cel-drafts .draft-progress-checklist summary{display:flex;align-items:center;gap:12px;cursor:pointer;color:#75421f}.cel-drafts .draft-step-meter{margin-left:auto;width:min(180px,30%);height:7px;border-radius:8px;background:#e8dfd3;overflow:hidden}.cel-drafts .draft-step-meter>span{display:block;height:100%;background:#e98932}.cel-drafts .draft-progress-checklist[data-complete=true] .draft-step-meter>span{background:#42965b}.cel-drafts .draft-step-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin-top:14px}.cel-drafts .draft-step-list label{padding:7px 0}.cel-drafts .draft-format-icon:has(small){width:auto;min-width:34px;padding:4px 7px;gap:3px;height:auto;display:inline-flex}.cel-drafts .draft-format-icon small{font-size:11px;font-weight:600}
 .cel-drafts .draft-format-icons{display:inline-flex;gap:6px;align-items:center;flex:none}.cel-drafts .draft-format-icon{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#eee;color:#777}.cel-drafts .draft-format-icon[data-tone=green]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-format-icon[data-tone=orange]{background:#fff0df;color:#a85722}.cel-drafts .draft-format-icon[data-tone=gray]{background:#efefef;color:#777}.cel-drafts .draft-adaptation-toggle{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;background:#faf5ee;border:1px solid #e8dfd3;border-radius:10px;margin-bottom:12px}.cel-drafts .draft-adaptation-hint{font-size:12px;color:#786354}.cel-drafts #cel-adaptation-fields{border:0;margin:0;padding:0;min-width:0}.cel-drafts #cel-adaptation-fields:disabled{opacity:.42;pointer-events:none}.cel-drafts .draft-adaptation-progress{margin:0 0 14px}.cel-drafts .draft-adaptation-progress label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .cel-drafts .draft-title-with-play{display:flex;align-items:center;gap:12px}.cel-drafts .draft-title-with-play input{min-width:0;flex:1}
@@ -569,15 +570,20 @@ final class Celestin_Drafts {
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
    echo '</select></div>';
   }echo '</div>';
-  if($tab!=='history')self::classification_panel($d);
+  if(!in_array($tab,['history','audio','book'],true))self::classification_panel($d);
   if(in_array($tab,['audio','book'],true)){
    $enabled=self::adaptation_enabled($d,$tab);
    echo '<div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>'.($tab==='audio'?'Prévoir une adaptation audio':'Prévoir une adaptation livre').'</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'>';
+   echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections de l’adaptation">';
+   foreach(['text'=>'Texte','files'=>$tab==='audio'?'Fichiers audio':'Chemin de fer','progress'=>'Avancement','classification'=>'Classement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
+   echo '</div><section id="draft-section-progress" class="draft-subpanel" role="tabpanel" hidden>';
    $status=self::status($d,$tab);echo '<div class="draft-adaptation-progress"><label>Statut de cette adaptation <select class="draft-progress-select" id="cel-adaptation-status" name="adaptation_status" data-status="'.esc_attr($status).'">';
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status,$key,false).'>'.esc_html($label).'</option>';
    echo '</select></label></div>';
    self::progress_panel($d,$tab);
-   if($tab==='audio')self::audio_panel($d);
+   echo '</section><section id="draft-section-classification" class="draft-subpanel" role="tabpanel" hidden>';self::classification_panel($d);echo '</section>';
+   if($tab==='audio'){echo '<section id="draft-section-files" class="draft-subpanel" role="tabpanel" hidden>';self::audio_panel($d);echo '</section>';}
+  
   }
   if($tab==='illustrations'){
    echo '<h2>Illustrations de l’histoire</h2><p>Ajoute tes illustrations et leurs descriptions. Elles restent privées dans ton atelier.</p><div id="cel-illustration-rows">';
@@ -594,16 +600,16 @@ final class Celestin_Drafts {
   }
   if($tab==='original'){self::progress_panel($d,'original');self::editor($p?$p->post_content:'','original');}
   if($tab==='audio'||$tab==='book'){
-   echo '<p>Cette adaptation est indépendante du texte original.</p>';
+   echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel">';
    if(empty($d[$tab]))echo '<button name="operation" value="copy" class="button">Dupliquer le texte original</button>';
    self::editor($d[$tab]??'',$tab);
    echo '<label>Annotations et commentaires<textarea name="notes">'.esc_textarea($d[$tab.'_notes']??'').'</textarea></label>';
    if($tab==='audio'){
-    echo '<p>Balises de narration : [pause], [whispers], [laughs] – à adapter au modèle ElevenLabs utilisé.</p><button type="button" class="button" id="cel-copy-script">Copier le texte audio</button>';
+    echo '<p>Balises de narration : [pause], [whispers], [laughs] – à adapter au modèle ElevenLabs utilisé.</p><button type="button" class="button" id="cel-copy-script">Copier le texte audio</button></section>';
    }else{
-    echo '<h2>Chemin de fer</h2><p>Sélectionne un passage dans le texte, puis ajoute-le comme page ou double page. Les blocs sont indépendants du texte principal.</p><button type="button" class="button" id="cel-add-page">+ Section / illustration</button><div id="cel-page-rows">';
+    echo '</section><section id="draft-section-files" class="draft-subpanel" role="tabpanel" hidden><h2>Chemin de fer</h2><p>Sélectionne un passage dans le texte, puis ajoute-le comme page ou double page. Les blocs sont indépendants du texte principal.</p><button type="button" class="button" id="cel-add-page">+ Section / illustration</button><div id="cel-page-rows">';
     foreach($d['pages']??[] as $i=>$row)self::page_row($i,$row);
-    echo '</div>';
+    echo '</div></section>';
    }
   }
   if(in_array($tab,['audio','book'],true))echo '</fieldset>';
@@ -792,6 +798,17 @@ final class Celestin_Drafts {
   const update=()=>{const checks=[...panel.querySelectorAll('input[type="checkbox"]')];const pct=Math.round(100*checks.filter(c=>c.checked).length/Math.max(1,checks.length));panel.querySelector('.draft-step-percent').textContent=pct+'%';panel.querySelector('.draft-step-meter>span').style.width=pct+'%';panel.dataset.complete=String(pct===100);};
   panel.addEventListener('change',update);update();
  });
+ const subTabs=[...root.querySelectorAll('.draft-subtab')];
+ if(subTabs.length){
+  function showSubtab(section){
+   subTabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.section===section)));
+   root.querySelectorAll('.draft-subpanel').forEach(p=>p.hidden=p.id!=='draft-section-'+section);
+   const panel=root.querySelector('#draft-section-'+section);
+   if(section==='progress'||section==='files'||section==='classification')panel?.querySelectorAll('details').forEach(d=>d.open=true);
+   if(section==='text')requestAnimationFrame(()=>scheduleDraftResize());
+  }
+  subTabs.forEach(b=>b.addEventListener('click',()=>showSubtab(b.dataset.section)));
+ }
  function ed(){return window.tinymce&&tinymce.activeEditor}
  function count(){root.querySelectorAll('.cel-wordcount').forEach(el=>{const e=window.tinymce&&tinymce.get(el.dataset.editor);const raw=e&&!e.isHidden()?e.getContent({format:'text'}):document.getElementById(el.dataset.editor).value;const doc=new DOMParser().parseFromString(raw,'text/html');const s=(doc.body.textContent||'').trim();el.textContent=(s?s.split(/\s+/).length:0)+' mots';});}
  function refreshClassification(){

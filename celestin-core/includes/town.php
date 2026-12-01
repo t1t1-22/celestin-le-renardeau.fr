@@ -38,7 +38,7 @@ final class Celestin_Town {
   wp_enqueue_media();wp_nonce_field('cel_album_save','cel_album_nonce');
   $portrait=absint(get_post_meta($p->ID,'_cel_section_image_identite',true))?:($p->ID?get_post_thumbnail_id($p->ID):0);
   $portraitUrl=$portrait?wp_get_attachment_image_url($portrait,'medium_large'):'';
-  echo '<div class="cel-album-main-portrait"'.(!$portraitUrl?' hidden':'').'><img class="cel-album-main-preview" src="'.esc_url($portraitUrl?:'').'" alt="Portrait de référence"><div><strong>Portrait de référence</strong><small>Image principale · ajoutée automatiquement</small><p>Pour la remplacer, utilise le portrait principal de la fiche.</p></div></div>';
+  echo '<div class="cel-album-main-portrait"'.(!$portraitUrl?' hidden':'').'><button type="button" class="cel-album-zoom" title="Voir en grand"><img class="cel-album-main-preview" src="'.esc_url($portraitUrl?:'').'" alt="Agrandir le portrait de référence"></button><div><strong>Portrait de référence</strong><small>Image principale · ajoutée automatiquement</small><button type="button" class="button cel-album-zoom-link">Voir en grand</button></div></div><dialog class="cel-album-zoom-dialog" aria-label="Portrait de référence"><div class="cel-album-zoom-head"><strong>Portrait de référence</strong><button type="button" class="button cel-album-zoom-close" aria-label="Fermer">×</button></div><img alt="Portrait de référence"></dialog>';
   echo '<p>Ajoute autant de photos que tu le souhaites, avec un titre, une description, des thèmes et des événements. Les photos apparaissent aussi dans la galerie de Fleuriville.</p><div id="cel-album-rows" data-term-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'">';
   foreach(self::album($p->ID) as $i=>$a)self::album_row($i,$a);
   echo '</div><button type="button" class="button button-primary" id="cel-album-add">+ Ajouter une photo</button><template id="cel-album-template">';
@@ -46,10 +46,17 @@ final class Celestin_Town {
   ?><style>
   .cel-album-main-portrait{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #e8dfd3;border-radius:8px;background:#fffdfa;margin-bottom:12px;color:#75421f}
   .cel-album-main-portrait[hidden]{display:none!important}
-  .cel-album-main-portrait .cel-album-main-preview{display:block;width:240px;height:240px;max-width:100%;aspect-ratio:1/1;object-fit:contain;flex:0 0 240px;border-radius:8px;background:#fff}
+  .cel-album-main-portrait .cel-album-zoom{width:96px;height:96px;flex:0 0 96px;border:1px solid #e8dfd3;border-radius:7px;background:#fff;padding:0;cursor:zoom-in;overflow:hidden}
+  .cel-album-main-portrait .cel-album-main-preview{display:block;width:100%;height:100%;aspect-ratio:1/1;object-fit:contain}
+  .cel-album-zoom-link{margin-top:7px!important;color:#75421f!important;border-color:#e4d9ca!important}
+  .cel-album-zoom-dialog{width:min(760px,92vw);max-height:90vh;padding:14px;border:1px solid #e8dfd3;border-radius:12px;background:#fffdfa;color:#75421f;box-sizing:border-box}
+  .cel-album-zoom-dialog::backdrop{background:#291b12a6}
+  .cel-album-zoom-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+  .cel-album-zoom-dialog img{display:block;max-width:100%;max-height:75vh;width:auto;height:auto;object-fit:contain;margin:0 auto}
+  .cel-album-zoom-close{font-size:20px!important;color:#75421f!important}
   .cel-album-main-portrait small{display:block;color:#786354;margin-top:4px}
   .cel-album-main-portrait p{margin:5px 0 0;font-size:12px;color:#786354}
-  @media(max-width:600px){.cel-album-main-portrait{flex-direction:column;align-items:flex-start}.cel-album-main-portrait .cel-album-main-preview{width:min(220px,100%);height:auto;aspect-ratio:1/1;flex:none}}
+  @media(max-width:600px){.cel-album-main-portrait{gap:9px;padding:8px}.cel-album-main-portrait .cel-album-zoom{width:80px;height:80px;flex-basis:80px}}
   #cel-album-rows .cel-album-tax-group{border:1px solid #e8dfd3;border-radius:7px;background:#fffdfa;padding:8px 10px}
   #cel-album-rows .cel-album-tax-group summary{cursor:pointer;color:#75421f}
   #cel-album-rows .cel-album-term-choices{display:flex;gap:6px;flex-wrap:wrap;padding:9px 0}
@@ -69,6 +76,15 @@ final class Celestin_Town {
    const editor=rows.closest('form')||document;
    const sourceInput=editor.querySelector('input[name="cel_section_images[identite]"]');
    const sourceImage=sourceInput?.closest('.cel-section-image')?.querySelector('.cel-section-image-preview');
+   const zoomDialog=rows.parentElement.querySelector('.cel-album-zoom-dialog');
+   const initialPortraitId=Number(sourceInput?.value||0),initialFullUrl=<?php echo wp_json_encode($portrait?wp_get_attachment_image_url($portrait,'full'):'',JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
+   if(mainCard&&zoomDialog){
+    const show=async()=>{const id=Number(sourceInput?.value||0);let url=id===initialPortraitId?initialFullUrl:mainPreview.getAttribute('src');if(id&&id!==initialPortraitId&&window.wp?.media?.attachment){try{const attachment=wp.media.attachment(id);await attachment.fetch();url=attachment.get('url')||url;}catch(e){}}if(!url)return;zoomDialog.querySelector('img').src=url;if(!zoomDialog.open)zoomDialog.showModal();};
+    mainCard.querySelector('.cel-album-zoom').addEventListener('click',show);
+    mainCard.querySelector('.cel-album-zoom-link').addEventListener('click',show);
+    zoomDialog.querySelector('.cel-album-zoom-close').addEventListener('click',()=>zoomDialog.close());
+    zoomDialog.addEventListener('click',e=>{if(e.target===zoomDialog)zoomDialog.close();});
+   }
    if(mainCard&&mainPreview&&sourceInput&&sourceImage){
     function syncPortrait(){
      const url=sourceImage.getAttribute('src')||'';

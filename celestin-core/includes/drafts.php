@@ -20,7 +20,21 @@ final class Celestin_Drafts {
  static function url($args=[]){return add_query_arg(array_merge(['page'=>self::SLUG],$args),admin_url('admin.php'));}
  static function get($id){$p=get_post($id);return $p&&$p->post_type===self::TYPE?$p:null;}
  static function statuses(){return ['idea'=>'Idée / à développer','writing'=>'En rédaction','production'=>'En production','review'=>'À relire / à valider','ready'=>'Prêt à publier','published'=>'Publié','paused'=>'En pause'];}
- static function status($d){$key=$d['progress_status']??'idea';return isset(self::statuses()[$key])?$key:'idea';}
+ static function status($d,$format='original'){$key=$format==='original'?($d['progress_status']??'idea'):($d['adaptation_status'][$format]??(self::adaptation_enabled($d,$format)?'production':'idea'));return isset(self::statuses()[$key])?$key:'idea';}
+ static function adaptation_enabled($d,$format){
+  if(isset($d['adaptation_enabled'][$format]))return (bool)$d['adaptation_enabled'][$format];
+  return !empty($d[$format])||!empty($d[$format.'_notes'])||($format==='audio'?(!empty($d['audio_files'])||!empty($d['source_audio_urls'])):!empty($d['pages']));
+ }
+ static function format_icons($d){
+  $html='<span class="draft-format-icons">';
+  foreach(['audio'=>['format-audio','Audio'],'book'=>['book','Livre']] as $format=>$info){
+   $enabled=self::adaptation_enabled($d,$format);if(!$enabled)continue;
+   $status=self::status($d,$format);$tone=in_array($status,['ready','published'],true)?'green':(in_array($status,['idea','paused'],true)?'gray':'orange');
+   $label=$info[1].' : '.self::statuses()[$status];
+   $html.='<span class="draft-format-icon" data-format="'.esc_attr($format).'" data-tone="'.esc_attr($tone).'" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'">'.($format==='audio'?'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/></svg>':'<span class="dashicons dashicons-book" aria-hidden="true"></span>').'</span>';
+  }
+  return $html.'</span>';
+ }
  static function taxonomies(){return ['cel_collection'=>'Thèmes','cel_book_event'=>'Événements','cel_book_season'=>'Saisons','cel_book_collection'=>'Collections','cel_book_age'=>'Tranches d’âge','cel_book_month'=>'Mois'];}
  static function create_term(){
   check_ajax_referer('cel_draft_term','nonce');
@@ -180,7 +194,11 @@ final class Celestin_Drafts {
   if($id)$post['ID']=$id;
   $id=wp_insert_post(wp_slash($post),true);if(is_wp_error($id))wp_die(esc_html($id->get_error_message()));
   if($tab==='original'&&$old!==$body)$d['history'][]=['id'=>wp_generate_uuid4(),'date'=>current_time('mysql'),'tab'=>'original','content'=>$old];
-  if(in_array($tab,['audio','book'],true)){
+  if(in_array($tab,['audio','book'],true)&&isset($v['adaptation_toggle_present'])){
+   $d['adaptation_enabled'][$tab]=!empty($v['adaptation_enabled']);
+   if(!empty($v['adaptation_enabled'])&&isset(self::statuses()[sanitize_key($v['adaptation_status']??'')]))$d['adaptation_status'][$tab]=sanitize_key($v['adaptation_status']);
+  }
+  if(in_array($tab,['audio','book'],true)&&self::adaptation_enabled($d,$tab)){
    $before=$d[$tab]??'';
    if($action==='copy'&&!empty($d[$tab]))wp_die('Une adaptation existe déjà. Elle ne sera pas écrasée.');
    $after=$action==='copy'?$body:self::clean($v[$tab]??'');
@@ -427,6 +445,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
 .cel-drafts .draft-progress-field p{margin:0}
+.cel-drafts .draft-format-icons{display:inline-flex;gap:6px;align-items:center;flex:none}.cel-drafts .draft-format-icon{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#eee;color:#777}.cel-drafts .draft-format-icon[data-tone=green]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-format-icon[data-tone=orange]{background:#fff0df;color:#a85722}.cel-drafts .draft-format-icon[data-tone=gray]{background:#efefef;color:#777}.cel-drafts .draft-adaptation-toggle{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;background:#faf5ee;border:1px solid #e8dfd3;border-radius:10px;margin-bottom:12px}.cel-drafts .draft-adaptation-hint{font-size:12px;color:#786354}.cel-drafts #cel-adaptation-fields{border:0;margin:0;padding:0;min-width:0}.cel-drafts #cel-adaptation-fields:disabled{opacity:.42;pointer-events:none}.cel-drafts .draft-adaptation-progress{margin:0 0 14px}.cel-drafts .draft-adaptation-progress label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .cel-drafts .draft-title-with-play{display:flex;align-items:center;gap:12px}.cel-drafts .draft-title-with-play input{min-width:0;flex:1}
 .cel-drafts .draft-quick-play{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border:0;border-radius:50%;background:#a85722;color:white;cursor:pointer}.cel-drafts .draft-quick-play:hover{background:#87421b}.cel-drafts .draft-quick-play:focus-visible{outline:2px solid #a85722;outline-offset:3px}
 .cel-drafts .draft-audio-annotations{margin:12px 0;padding:12px;background:#fcf8f3;border:1px solid #eadfd3;border-radius:10px}.cel-drafts .draft-annotation-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#75421f}.cel-drafts .draft-audio-time{font-variant-numeric:tabular-nums;margin-left:auto}.cel-drafts .draft-annotation{display:grid;grid-template-columns:65px minmax(0,1fr) auto 34px;gap:8px;align-items:center;margin-top:8px}.cel-drafts .draft-annotation textarea{margin:0!important;min-height:44px!important}.cel-drafts .draft-annotation-done{white-space:nowrap}.cel-drafts .draft-annotation:has(.draft-annotation-done input:checked){opacity:.6;background:#e5f5e8;border-radius:8px}.cel-drafts .draft-annotation-seek{font-variant-numeric:tabular-nums}.cel-drafts .draft-annotation-head .dashicons{vertical-align:middle}@media(max-width:650px){.cel-drafts .draft-annotation{grid-template-columns:65px 1fr}.cel-drafts .draft-annotation-done{grid-column:2}}
@@ -510,7 +529,7 @@ final class Celestin_Drafts {
     $d=(array)get_post_meta($row->ID,self::META,true);
     foreach($filter_types as $param=>$config){$selected_ids=array_map('absint',(array)($d['terms'][$config[0]]??[]));if($filters[$param]&&!in_array($filters[$param],$selected_ids,true))continue 2;}
     if(isset(self::statuses()[$status_filter])&&self::status($d)!==$status_filter)continue;$visible_count++;
-    echo '<a class="draft-panel draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"><h2>'.esc_html($row->post_title).'</h2><span class="draft-status" data-status="'.esc_attr(self::status($d)).'">'.esc_html(self::statuses()[self::status($d)]).'</span><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">';
+    echo '<a class="draft-panel draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"><h2>'.esc_html($row->post_title).'</h2>'.self::format_icons($d).'<span class="draft-status" data-status="'.esc_attr(self::status($d)).'">'.esc_html(self::statuses()[self::status($d)]).'</span><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">';
     foreach($filter_types as $param=>$config){
      $names=array_intersect_key($terms_by_tax[$config[0]],array_flip(array_map('absint',(array)($d['terms'][$config[0]]??[]))));
      echo '<div class="draft-card-tax" data-kind="'.esc_attr($param).'"><span class="draft-tax-label"><span class="dashicons dashicons-'.esc_attr($config[3]).'" aria-hidden="true"></span>'.esc_html($config[2]).'</span><span class="draft-tax-values">';
@@ -526,14 +545,21 @@ final class Celestin_Drafts {
   if(isset($_GET['saved']))echo '<div class="notice notice-success"><p>Ébauche enregistrée.</p></div>';
   if($p){echo '<nav class="nav-tab-wrapper">';foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'">'.esc_html($label).'</a>';echo '</nav>';}
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
-  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'"></div></div>';
-  if(!in_array($tab,['history','illustrations','activities'],true)){
+  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div></div>';
+  if(in_array($tab,['original','info'],true)){
    echo '<div class="draft-progress-field"><label for="cel-draft-progress">Statut d’avancement</label><select id="cel-draft-progress" class="draft-progress-select" data-status="'.esc_attr(self::status($d)).'" name="progress_status" onchange="this.dataset.status=this.value">';
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
    echo '</select></div>';
   }echo '</div>';
   if($tab!=='history')self::classification_panel($d);
-  if($tab==='audio')self::audio_panel($d);
+  if(in_array($tab,['audio','book'],true)){
+   $enabled=self::adaptation_enabled($d,$tab);
+   echo '<div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>'.($tab==='audio'?'Prévoir une adaptation audio':'Prévoir une adaptation livre').'</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'>';
+   $status=self::status($d,$tab);echo '<div class="draft-adaptation-progress"><label>Statut de cette adaptation <select class="draft-progress-select" id="cel-adaptation-status" name="adaptation_status" data-status="'.esc_attr($status).'">';
+   foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status,$key,false).'>'.esc_html($label).'</option>';
+   echo '</select></label></div>';
+   if($tab==='audio')self::audio_panel($d);
+  }
   if($tab==='illustrations'){
    echo '<h2>Illustrations de l’histoire</h2><p>Ajoute tes illustrations et leurs descriptions. Elles restent privées dans ton atelier.</p><div id="cel-illustration-rows">';
    foreach((array)($d['illustrations']??[]) as $key=>$r)self::illustration_row($key,$r);
@@ -561,6 +587,7 @@ final class Celestin_Drafts {
     echo '</div>';
    }
   }
+  if(in_array($tab,['audio','book'],true))echo '</fieldset>';
   if($tab==='info'){
    echo '<section class="draft-info-fields"><h2>À propos de l’histoire</h2>';
    foreach(['summary'=>'Résumé','idea'=>'Idée / scénario','characters'=>'Personnages','setting'=>'Lieux','audience'=>'Public / âge'] as $k=>$label)echo '<label class="info-field">'.esc_html($label).'<textarea rows="'.(in_array($k,['summary','idea'],true)?4:2).'" name="'.esc_attr($k).'">'.esc_textarea($d[$k]??'').'</textarea></label>';
@@ -727,6 +754,21 @@ final class Celestin_Drafts {
   edit.hidden=button.matches('.draft-ill-close')||!edit.hidden;gear.setAttribute('aria-expanded',String(!edit.hidden));updateIllustrationSummary(row);
  });
  root.addEventListener('input',e=>{const row=e.target.closest('.draft-illustration-compact');if(row)updateIllustrationSummary(row);});
+ const adaptationToggle=root.querySelector('#cel-adaptation-enabled'),adaptationFields=root.querySelector('#cel-adaptation-fields'),adaptationStatus=root.querySelector('#cel-adaptation-status');
+ if(adaptationToggle&&adaptationFields){
+  const refreshAdaptation=()=>{
+   const enabled=adaptationToggle.checked;adaptationFields.disabled=!enabled;
+   const editor=window.tinymce&&tinymce.get(root.querySelector('.cel-wordcount')?.dataset.editor);
+   if(editor&&editor.getBody()){if(editor.setMode)editor.setMode(enabled?'design':'readonly');else if(editor.mode?.set)editor.mode.set(enabled?'design':'readonly');}
+   root.querySelector('.draft-adaptation-hint').textContent=enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées';
+   adaptationStatus.dataset.status=adaptationStatus.value;
+  };
+  adaptationToggle.addEventListener('change',refreshAdaptation);adaptationStatus.addEventListener('change',refreshAdaptation);
+  refreshAdaptation();
+  const marker=root.querySelector('.cel-wordcount');
+  const attach=()=>{const editor=marker&&window.tinymce&&tinymce.get(marker.dataset.editor);if(editor){editor.on('init',refreshAdaptation);refreshAdaptation();return true;}return false;};
+  if(!attach()){const timer=setInterval(()=>{if(attach())clearInterval(timer);},250);setTimeout(()=>clearInterval(timer),15000);}
+ }
  function ed(){return window.tinymce&&tinymce.activeEditor}
  function count(){root.querySelectorAll('.cel-wordcount').forEach(el=>{const e=window.tinymce&&tinymce.get(el.dataset.editor);const raw=e&&!e.isHidden()?e.getContent({format:'text'}):document.getElementById(el.dataset.editor).value;const doc=new DOMParser().parseFromString(raw,'text/html');const s=(doc.body.textContent||'').trim();el.textContent=(s?s.split(/\s+/).length:0)+' mots';});}
  function refreshClassification(){

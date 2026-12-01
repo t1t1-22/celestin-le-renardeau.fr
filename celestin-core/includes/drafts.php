@@ -11,6 +11,7 @@ final class Celestin_Drafts {
   add_filter('post_row_actions',[self::class,'import_action'],30,2);
   add_action('admin_post_cel_draft_import_story',[self::class,'import_story']);
   add_action('admin_post_cel_draft_export',[self::class,'export']);
+  add_action('wp_ajax_cel_draft_export',[self::class,'export']);
   add_action('wp_ajax_cel_draft_term',[self::class,'create_term']);
   add_action('wp_ajax_cel_draft_audio_toggle',[self::class,'audio_toggle']);
  }
@@ -576,7 +577,9 @@ final class Celestin_Drafts {
  }
  static function export(){
   if(!current_user_can('manage_options'))wp_die('Accès refusé.');
-  check_admin_referer('cel_draft_export');
+  if(wp_doing_ajax()){
+   if(!check_ajax_referer('cel_draft_export','_wpnonce',false))wp_send_json_error(['message'=>'Session expirée. Actualise la page puis réessaie.'],403);
+  }else check_admin_referer('cel_draft_export');
   $v=wp_unslash($_POST);$id=absint($v['id']??0);$p=$id?self::get($id):null;
   if($id&&!$p)wp_die('Ébauche introuvable.');
   $tab=sanitize_key($v['tab']??'original');$labels=['original'=>'Texte original','audio'=>'Adaptation audio','book'=>'Adaptation livre'];
@@ -584,7 +587,7 @@ final class Celestin_Drafts {
   if(!isset($labels[$tab])||!in_array($format,['print','pdf','docx'],true))wp_die('Format invalide.');
   $d=$id?(array)get_post_meta($id,self::META,true):[];
   $title=sanitize_text_field($v['title']??($p?$p->post_title:'Sans titre'))?:'Sans titre';
-  $content=self::clean($v['content']??'');$summary=(string)($d['summary']??'');
+  $content=self::clean($v['content']??($tab==='original'?($p?$p->post_content:''):($d[$tab]??'')));$summary=isset($v['summary'])?sanitize_textarea_field($v['summary']):(string)($d['summary']??'');
   $categories=[];
   foreach(self::taxonomies() as $tax=>$label){
    $names=[];foreach((array)($d['terms'][$tax]??[]) as $tid){$term=get_term(absint($tid),$tax);if($term&&!is_wp_error($term))$names[]=$term->name;}
@@ -722,7 +725,7 @@ final class Celestin_Drafts {
   $offset=strlen($zip);$zip.=$central.pack('VvvvvVVv',0x06054b50,0,0,$count,$count,strlen($central),$offset,0);
   self::download_document($zip,$filename.'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
  }
- static function editor($value,$key){echo '<div class="draft-writing-workspace"><div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'"><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> Exporter en PDF</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><span class="draft-editor-stats"><span class="draft-page-count">1 page</span><span class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'">0 mot</span><span class="draft-line-count">0 ligne</span></span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['browser_spellcheck'=>true,'contextmenu'=>false,'wordpress_adv_hidden'=>false,'toolbar1'=>'formatselect,bold,italic,bullist,numlist,blockquote,alignleft,aligncenter,alignright,link,wp_more,fullscreen','toolbar2'=>'strikethrough,hr,forecolor,pastetext,removeformat,charmap,outdent,indent,undo,redo,wp_help','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '</div>';}
+ static function editor($value,$key){echo '<div class="draft-writing-workspace"><div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'" data-export-url="'.esc_url(admin_url('admin-ajax.php','relative')).'"><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> Exporter en PDF</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><span class="draft-editor-stats"><span class="draft-page-count">1 page</span><span class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'">0 mot</span><span class="draft-line-count">0 ligne</span></span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button></div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['browser_spellcheck'=>true,'contextmenu'=>false,'wordpress_adv_hidden'=>false,'toolbar1'=>'formatselect,bold,italic,bullist,numlist,blockquote,alignleft,aligncenter,alignright,link,wp_more,fullscreen','toolbar2'=>'strikethrough,hr,forecolor,pastetext,removeformat,charmap,outdent,indent,undo,redo,wp_help','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '</div>';}
  static function classification_panel($d,$expanded=false){
   $groups=[];$filled=0;
   $taxonomyOrder=self::taxonomies();if($expanded)$taxonomyOrder=['cel_book_event'=>'Événement','cel_collection'=>'Thèmes','cel_book_season'=>'Saison','cel_book_collection'=>'Collection','cel_book_age'=>'Tranche d’âge','cel_book_month'=>'Mois'];
@@ -1096,8 +1099,10 @@ final class Celestin_Drafts {
   const editor=window.tinymce&&tinymce.get('cel_draft_'+tab);
   const area=document.getElementById('cel_draft_'+tab);
   const content=editor&&!editor.isHidden()?editor.getContent():area?.value||'';
-  const endpoint=root.querySelector('form[action]')?.action||'admin-post.php';
-  const payload={action:'cel_draft_export',_wpnonce:group.dataset.exportNonce,id:root.querySelector('input[name="id"]')?.value||'0',title:document.getElementById('cel-draft-title')?.value||'',tab,format,content};
+  const endpoint=group.dataset.exportUrl||ajaxurl;
+  const draftForm=button.closest('form')||root.querySelector('.draft-panel>form');
+  const payload={action:'cel_draft_export',_wpnonce:group.dataset.exportNonce,id:draftForm?.querySelector('input[name="id"]')?.value||'0',title:document.getElementById('cel-draft-title')?.value||'',tab,format,content};
+  const summaryField=draftForm?.querySelector('[name="summary"]');if(summaryField)payload.summary=summaryField.value;
   if(format==='print'){
    const form=document.createElement('form');form.method='POST';form.action=endpoint;form.target='_blank';
    Object.entries(payload).forEach(([name,value])=>{const input=document.createElement('input');input.type='hidden';input.name=name;input.value=value;form.append(input);});
@@ -1105,10 +1110,22 @@ final class Celestin_Drafts {
   }
   const old=button.innerHTML;button.disabled=true;button.textContent='Export…';
   try{
-   const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',body:new URLSearchParams(payload)});
-   const expected=format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
-   if(!response.ok||!(response.headers.get('content-type')||'').includes(expected))throw Error('Export impossible. Actualise la page puis réessaie.');
-   const blob=await response.blob();const url=URL.createObjectURL(blob);
+   const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams(payload)});
+   const type=response.headers.get('content-type')||'';
+   if(!response.ok){
+    let message='Export impossible (HTTP '+response.status+').';
+    if(type.includes('application/json')){const error=await response.json();if(error?.data?.message)message=error.data.message;}
+    else if(response.status===403)message+=' Vérifie ta connexion à WordPress.';
+    throw Error(message);
+   }
+   const bytes=await response.arrayBuffer();
+   const signature=new TextDecoder().decode(bytes.slice(0,5));
+   if(format==='pdf'&&signature!=='%PDF-'){
+    if(type.includes('application/json')){try{const error=JSON.parse(new TextDecoder().decode(bytes));if(error?.data?.message)throw Error(error.data.message);}catch(error){if(!(error instanceof SyntaxError))throw error;}}
+    throw Error('Le serveur n’a pas renvoyé un PDF valide (HTTP '+response.status+').');
+   }
+   if(format==='docx'&&signature.slice(0,2)!=='PK')throw Error('Le serveur n’a pas renvoyé un document Word valide.');
+   const blob=new Blob([bytes],{type:format==='pdf'?'application/pdf':'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});const url=URL.createObjectURL(blob);
    const name=response.headers.get('content-disposition')?.match(/filename="([^"]+)"/)?.[1]||('ebauche.'+format);
    const a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
   }catch(error){alert(error.message);}finally{button.disabled=false;button.innerHTML=old;}

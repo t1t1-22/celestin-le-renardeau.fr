@@ -298,7 +298,30 @@ body.cel-content-page .cel-book-editorial{width:100%;margin:12px auto 28px;color
         ];
         return '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.($paths[$name]??'').'</svg>';
     }
+    static function story_recommendation_items(int $id,string $type,array $items): array {
+        $seen=[];$result=[];
+        $normalize=static fn($title)=>mb_strtolower(trim(preg_replace('/\s+/u',' ',html_entity_decode(wp_strip_all_tags((string)$title),ENT_QUOTES,'UTF-8'))));
+        $currentTitle=$normalize(get_the_title($id));
+        $currentSource=(int)get_post_meta($id,'_cel_draft_source',true);
+        foreach($items as $item){
+            $pid=(int)$item->ID;
+            if(!$pid||$pid===$id||get_post_status($pid)!=='publish'||get_post_type($pid)!==$type)continue;
+            $key='id:'.$pid;
+            if($type==='cel_histoire'){
+                $titleKey=$normalize(get_the_title($pid));
+                $source=(int)get_post_meta($pid,'_cel_draft_source',true);
+                if(($currentTitle!==''&&$titleKey===$currentTitle)||($currentSource&&$source===$currentSource))continue;
+                $key=$titleKey!==''?'title:'.$titleKey:$key;
+                if($source&&isset($seen['source:'.$source]))continue;
+                if($source)$seen['source:'.$source]=true;
+            }
+            if(isset($seen[$key]))continue;
+            $seen[$key]=true;$result[]=$item;
+        }
+        return $result;
+    }
     static function story_recommendations(int $id,string $type,string $title,array $items): void {
+        $items=self::story_recommendation_items($id,$type,$items);
         if(!$items)return;
         echo '<section class="cel-story-recs" data-story-recs><div class="cel-story-recs-heading"><h2>'.esc_html($title).'</h2><div class="cel-story-recs-nav" hidden><button type="button" data-rec-prev aria-label="Précédent">‹</button><button type="button" data-rec-next aria-label="Suivant">›</button></div></div><div class="cel-story-recs-track" tabindex="0" aria-label="'.esc_attr($title).'">';
         foreach($items as $post){
@@ -356,6 +379,8 @@ body.cel-content-page .cel-book-editorial{width:100%;margin:12px auto 28px;color
             $matches=get_posts(['post_type'=>'cel_coloriage','post_status'=>'publish','posts_per_page'=>12,'orderby'=>'date','order'=>'DESC','tax_query'=>[['taxonomy'=>Celestin_Library::TAX['categorie'],'field'=>'term_id','terms'=>$themes]]]);
             foreach($matches as $item)if(!isset($activities[$item->ID]))$activities[$item->ID]=$item;
         }
+        $stories=self::story_recommendation_items($id,'cel_histoire',$stories);
+        $activities=self::story_recommendation_items($id,'cel_coloriage',array_values($activities));
         if($stories||$activities){
             echo '<div class="cel-story-recs-grid'.($stories&&$activities?' has-two':'').'">';
             self::story_recommendations($id,'cel_histoire','Dans la même collection',$stories);

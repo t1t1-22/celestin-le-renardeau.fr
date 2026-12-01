@@ -784,7 +784,8 @@ final class Celestin_Drafts {
     'read_text'=>!empty($v['audio_publish_read_text']),'date'=>sanitize_text_field($v['audio_publish_date']??''),
     'mode'=>($v['audio_publish_mode']??'now')==='schedule'?'schedule':'now',
     'characters'=>self::publication_relation_ids($v['audio_publish_characters']??[],'cel_personnage'),
-    'activities'=>(array)($d['audio_publication']['activities']??[])
+    'activities'=>(array)($d['audio_publication']['activities']??[]),
+    'selected_activity_keys'=>array_values(array_unique(array_filter(array_map('sanitize_key',(array)($v['audio_publish_activity_keys']??[])),static fn($key)=>isset($d['activities'][$key])&&$key!==($d['covers']['audio_cover']??'')&&self::activity_destination($d,$key,'audio'))))
    ];
   }
   if(isset($v['progress_status'])&&isset(self::statuses()[sanitize_key($v['progress_status'])]))$d['progress_status']=sanitize_key($v['progress_status']);
@@ -1505,6 +1506,23 @@ final class Celestin_Drafts {
   echo '</div><p class="description">Les activités non prêtes restent privées.</p></section>';
   self::published_activity_picker($chosen);
  }
+ static function publication_activity_state($d,$key){
+  $a=self::activity_defaults($d,$key);$pid=absint($a['post_id']??0);
+  $postStatus=$pid&&get_post_type($pid)==='cel_coloriage'?get_post_status($pid):'';
+  $groups=self::workflow_groups($d);
+  $group=isset($groups['act-'.$key])?'act-'.$key:(isset($groups['ill-'.$key])?'ill-'.$key:'');
+  $stats=$group?self::workflow_stats($d,[$group=>$groups[$group]]):['total'=>0,'done'=>0,'pct'=>0];
+  $valid=in_array($a['status'],['ready','published'],true)&&trim($a['title'])!==''&&($a['image']||$a['pdf']);
+  $ready=$valid&&(!$stats['total']||$stats['done']===$stats['total'])&&$postStatus!=='trash';
+  $pct=$stats['total']?$stats['pct']:($valid?100:0);
+  $label=self::statuses()[$a['status']]??'En préparation';
+  if($postStatus==='publish'){$pct=100;$label='Publié';}
+  elseif($postStatus==='future'){$pct=100;$label='Programmé';}
+  elseif($ready)$label='Prêt à publier';
+  elseif($valid)$label='Étapes à valider';
+  elseif($pct===100)$label='Fichier ou validation finale manquante';
+  return ['ready'=>$ready,'pct'=>$pct,'label'=>$label,'post_status'=>$postStatus];
+ }
  static function publication_text($body){
   return sanitize_textarea_field(html_entity_decode(wp_strip_all_tags(str_replace(['</p>','</div>','<br>','<br/>','<br />'],["</p>\n","</div>\n","\n","\n","\n"],$body)),ENT_QUOTES,'UTF-8'));
  }
@@ -1525,6 +1543,7 @@ final class Celestin_Drafts {
    if($old!==$new){$changes[]='Classement';break;}
   }
   $rel=(array)get_post_meta($id,'_cel_relations',true);
+  foreach((array)($cfg['selected_activity_keys']??[]) as $key){if(!isset($d['activities'][$key])||!self::activity_destination($d,$key,'audio'))continue;$state=self::publication_activity_state($d,$key);if($state['ready']&&!in_array($state['post_status'],['publish','future'],true)){$changes[]='Activités supplémentaires';break;}}
   foreach((array)($cfg['characters']??[]) as $cid)if(!in_array((int)$cid,array_map('intval',(array)($rel['cel_personnage']??[])),true)){$changes[]='Personnages associés';break;}
   return $changes;
  }
@@ -1554,11 +1573,14 @@ final class Celestin_Drafts {
   $cover=$d['covers']['audio_cover']??'';$hasActivities=false;
   foreach((array)($d['activities']??[]) as $key=>$a){
    if($key===$cover||empty($a['title'])||!self::activity_destination($d,$key,'audio'))continue;$hasActivities=true;
-   $pid=absint($a['post_id']??0);$published=$pid&&get_post_type($pid)==='cel_coloriage'&&get_post_status($pid)==='publish';
-   $ready=in_array($a['status']??'',['ready','published'],true)&&(!empty($a['image'])||!empty($a['pdf']));
-   echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-art"></span><div class="draft-pub-content-copy"><strong>'.esc_html($a['title']).'</strong><small>'.esc_html($a['type']??'Activité').' · '.esc_html($published?'Publié':($ready?'Prêt à publier':'En préparation')).'</small>';
+   $pid=absint($a['post_id']??0);$state=self::publication_activity_state($d,$key);
+   $published=$state['post_status']==='publish';$scheduled=$state['post_status']==='future';$ready=$state['ready'];
+   echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-art"></span><div class="draft-pub-content-copy"><strong>'.esc_html($a['title']).'</strong><small>'.esc_html($a['type']??'Activité').' · '.esc_html($state['label']).' · '.esc_html($state['pct']).'%</small>';
    if($published)echo '<a href="'.esc_url(get_permalink($pid)).'" target="_blank" rel="noopener">Voir la fiche publique</a>';
-   echo '</div><span class="draft-pub-linked">'.($published?'✓ Liée':'À publier dans Activités liées').'</span></div>';
+   echo '</div>';
+   if($published||$scheduled)echo '<span class="draft-pub-linked">'.($published?'✓ Publiée':'✓ Programmée').'</span>';
+   else echo '<label class="draft-pub-activity-choice"><input type="checkbox" name="audio_publish_activity_keys[]" value="'.esc_attr($key).'" '.checked($ready&&in_array($key,(array)($settings['selected_activity_keys']??[]),true),true,false).' '.disabled(!$ready,true,false).'> '.($ready?'Publier avec l’audio':'Non disponible').'</label>';
+   echo '</div>';
   }
   foreach(self::publication_relation_ids((array)($settings['activities']??[]),'cel_coloriage') as $linkedId){
    $owned=false;foreach((array)($d['activities']??[]) as $item)if((int)($item['post_id']??0)===$linkedId){$owned=true;break;}
@@ -1669,16 +1691,18 @@ final class Celestin_Drafts {
   foreach(self::taxonomies() as $tax=>$label)if(is_object_in_taxonomy('cel_histoire',$tax))wp_set_object_terms($target,array_map('intval',(array)($d['terms'][$tax]??[])),$tax);
   $characters=self::publication_relation_ids($cfg['characters']??[],'cel_personnage');
   $activities=self::publication_relation_ids($cfg['activities']??[],'cel_coloriage');
-  $activityKeys=[];
+  $activityKeys=[];$selectedKeys=(array)($cfg['selected_activity_keys']??[]);
   foreach((array)($d['activities']??[]) as $key=>$a){
    if($key===$coverKey||!self::activity_destination($d,$key,'audio'))continue;
    $pid=absint($a['post_id']??0);
-   if($pid&&get_post_type($pid)==='cel_coloriage'&&get_post_status($pid)==='publish')$activities[]=$pid;
+   if($pid&&get_post_type($pid)==='cel_coloriage'&&in_array(get_post_status($pid),['publish','future'],true)){$activities[]=$pid;continue;}
+   if(in_array($key,$selectedKeys,true)&&self::publication_activity_state($d,$key)['ready'])$activityKeys[]=$key;
   }
   if($coverKey!==''&&!empty($d['activities'][$coverKey]['image']))array_unshift($activityKeys,$coverKey);
   $coverPublished=false;
   foreach(array_unique($activityKeys) as $key){
    $a=self::activity_defaults($d,$key);$isCover=$key===$coverKey;
+   if(!$isCover&&!$preview&&!$coverPublished)continue;
    if($isCover&&!empty($a['image'])){$a['title']=$a['title']&&$a['title']!=='Pochette audio'?$a['title']:'Coloriage – '.$title;$a['status']='ready';$a['model']=self::media($d['illustrations'][$coverKey]['image']??0,'image');}
    $a['terms']=$d['terms']??[];$a['inherit_story_terms']=1;
    if(!in_array($a['status'],['ready','published'],true)||(!$a['image']&&empty($a['pdf']))||!$a['title'])continue;
@@ -1696,7 +1720,7 @@ final class Celestin_Drafts {
    $a['relations']['cel_histoire']=array_values(array_unique(array_merge((array)($a['relations']['cel_histoire']??[]),[$target])));
    $d=self::save_activities($draftId,['activities'=>[$key=>$a]],$d,false);
    $pid=absint($d['activities'][$key]['post_id']??0);
-   if(!$pid||get_post_type($pid)!=='cel_coloriage'||!current_user_can('edit_post',$pid)||(int)get_post_meta($pid,'_cel_draft_source',true)!==$draftId)continue;
+   if(!$pid||get_post_type($pid)!=='cel_coloriage'||!current_user_can('edit_post',$pid)||(int)get_post_meta($pid,'_cel_draft_source',true)!==$draftId||get_post_meta($pid,'_cel_draft_activity_key',true)!==$key||get_post_status($pid)==='trash')continue;
    $ptype=get_post_type_object('cel_coloriage');
    if(get_post_status($pid)!=='publish'&&$ptype&&current_user_can($ptype->cap->publish_posts)){
     $activityPost=['ID'=>$pid,'post_status'=>$status];
@@ -1721,7 +1745,10 @@ final class Celestin_Drafts {
   elseif(get_post_status($target)!=='publish'){$update['post_date']=current_time('mysql');$update['post_date_gmt']=current_time('mysql',true);}
   $saved=wp_update_post(wp_slash($update),true);
   if(is_wp_error($saved))return self::publication_notice($d,'error',$saved->get_error_message());
-  return self::publication_notice($d,'success',$status==='future'?'Mini-histoire programmée.':'Mini-histoire publiée / mise à jour.');
+  $missing=[];
+  foreach($activityKeys as $key){if($key===$coverKey)continue;$pid=absint($d['activities'][$key]['post_id']??0);if(!$pid||!in_array(get_post_status($pid),['publish','future'],true))$missing[]=$d['activities'][$key]['title']??$key;}
+  $message=$status==='future'?'Mini-histoire programmée.':'Mini-histoire publiée / mise à jour.';
+  return self::publication_notice($d,$missing?'error':'success',$message.($missing?' Activités non publiées : '.implode(', ',$missing).'.':''));
  }
  static function audio_panel($d){
   $files=(array)($d['audio_files']??[]);

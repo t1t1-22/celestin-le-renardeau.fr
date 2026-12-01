@@ -1347,6 +1347,21 @@ final class Celestin_Drafts {
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-card-more{margin-top:0}
 .cel-drafts .draft-workspace-grid[data-workspace=activities]:not(.is-list) .draft-activity-card .draft-date{margin-top:auto}
 .cel-drafts .draft-associated-workflow{margin:12px 0}.cel-drafts .draft-associated-workflow>strong{display:block;color:#75421f;margin:6px 0}.cel-drafts .draft-associated-step{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 10px}.cel-drafts .draft-associated-step strong{font-size:12px;color:#786354;white-space:nowrap}.cel-drafts .draft-associated-step[data-state=validated] strong{color:#35623c}.cel-drafts .draft-associated-step[data-state=validated]{background:#f1f8f2}.cel-drafts .draft-linked-activity .button{flex:none}
+
+.cel-drafts .draft-title-field{min-width:0;container-type:inline-size}
+.cel-drafts .draft-heading .draft-title-with-play{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.cel-drafts .draft-title-with-play #cel-draft-title{flex:1 1 200px;width:0;min-width:0;min-height:36px;max-height:none;box-sizing:border-box;resize:none;overflow:hidden;font-size:clamp(18px,2vw,24px);font-weight:600;line-height:1.35;padding:5px 3px;border:0;border-bottom:1px solid #e9ded3;border-radius:0;box-shadow:none;background:transparent;color:#493327;overflow-wrap:anywhere;white-space:pre-wrap;margin:0}
+.cel-drafts .draft-title-with-play #cel-draft-title:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32;outline:none}
+.cel-drafts .draft-heading .draft-title-with-play .draft-quick-play{width:32px;height:32px;flex:0 0 32px}
+.cel-drafts .draft-heading .draft-title-with-play .draft-quick-play .dashicons{font-size:17px;width:17px;height:17px}
+.cel-drafts .draft-heading .draft-title-with-play .draft-format-icons{gap:5px;flex:0 0 auto;max-width:100%;margin-left:auto}
+.cel-drafts .draft-heading .draft-title-with-play .draft-format-icon:has(small),.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon:has(small){padding:4px 7px;gap:4px;min-height:28px;max-width:100%;box-sizing:border-box;border-radius:6px}
+.cel-drafts .draft-heading .draft-title-with-play .draft-format-icon small,.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon small{font-size:13px;font-weight:600;line-height:1.2}
+.cel-drafts .draft-heading .draft-title-with-play .draft-format-icon .dashicons,.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon .dashicons{font-size:17px;width:17px;height:17px}
+.cel-drafts .draft-heading .draft-title-with-play .draft-format-icon svg,.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon svg{width:17px;height:17px}
+.cel-drafts .draft-heading .draft-title-with-play .draft-activity-icon-count,.cel-drafts .draft-stable-header .draft-title-with-play .draft-activity-icon-count{font-size:9px;white-space:normal}
+@container(max-width:680px){.cel-drafts .draft-heading:not(.draft-activities-icons-only) .draft-title-with-play:has(#cel-draft-title:not([hidden]))>.draft-format-icons{flex:0 0 100%;justify-content:flex-end;margin-left:0}.cel-drafts .draft-heading .draft-title-with-play #cel-draft-title{flex-basis:0;font-size:21px}}
+@media(max-width:480px){.cel-drafts .draft-heading .draft-title-with-play #cel-draft-title{flex-basis:0;font-size:19px}.cel-drafts .draft-heading .draft-title-with-play .draft-format-icons{justify-content:flex-start}}
 </style>';
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
@@ -1397,7 +1412,7 @@ final class Celestin_Drafts {
    foreach(['text'=>'1- Adaptation du texte','files'=>'2- Fichiers audio','artwork'=>'3- Pochette audio','publish'=>'4- Mise en ligne'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
    echo '</div>';
   }
-  echo '<div class="draft-heading'.($tab==='activities'?' draft-activities-icons-only':'').'"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div>';
+  echo '<div class="draft-heading'.($tab==='activities'?' draft-activities-icons-only':'').'"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<textarea id="cel-draft-title" name="title" rows="1" placeholder="Donne un titre à ton histoire…">'.esc_textarea($p?$p->post_title:'').'</textarea>'.self::format_icons($d).'</div>';
   if(in_array($tab,['original','audio'],true)){
    echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></div><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div></div>';
   }
@@ -2097,6 +2112,14 @@ final class Celestin_Drafts {
  const root=document.querySelector('.cel-drafts');if(!root)return;
  const currentStory=root.querySelector('.draft-current-story'),currentStoryInput=root.querySelector('#cel-draft-title');
  if(currentStory&&currentStoryInput)currentStoryInput.addEventListener('input',()=>{currentStory.textContent=currentStoryInput.value.trim()||'Sans titre';});
+ if(currentStoryInput){
+  const resizeTitle=()=>{if(!currentStoryInput.getClientRects().length)return;currentStoryInput.style.height='auto';currentStoryInput.style.height=Math.ceil(currentStoryInput.scrollHeight+2)+'px';};
+  currentStoryInput.addEventListener('input',resizeTitle);
+  currentStoryInput.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)e.preventDefault();});
+  currentStoryInput.addEventListener('input',()=>{if(/[\r\n]/.test(currentStoryInput.value)){const pos=currentStoryInput.selectionStart;currentStoryInput.value=currentStoryInput.value.replace(/[\r\n]+/g,' ');currentStoryInput.setSelectionRange(pos,pos);resizeTitle();}});
+  if(window.ResizeObserver){let width=-1;new ResizeObserver(()=>{const w=currentStoryInput.clientWidth;if(w!==width){width=w;resizeTitle();}}).observe(currentStoryInput);}
+  window.addEventListener('resize',resizeTitle);document.fonts?.ready.then(resizeTitle);requestAnimationFrame(resizeTitle);
+ }
  const statusPalette={
  idea:['○','#f3f3f3','#6b6b6b','#d8d8d8'],todo:['○','#f3f3f3','#6b6b6b','#d8d8d8'],
  writing:['✎','#fff1e3','#a85722','#edc39d'],working:['✎','#fff1e3','#a85722','#edc39d'],production:['⚙','#fff1e3','#a85722','#edc39d'],

@@ -1491,7 +1491,8 @@ final class Celestin_Drafts {
    const selected=root.querySelector('.draft-cover-workspace:not([hidden])'),task=workflow.querySelector('.draft-cover-task');
    if(!task||!root.querySelector('[name="covers[audio_cover]"]'))return;
    const levels={idea:0,sketch:1,line:1,line_done:2,color:2,finish:3,review:4,done:5},level=levels[selected?.querySelector('.draft-cover-drawing-status')?.value]??0;
-   task.querySelectorAll('.draft-cover-subtask[data-manual="0"]').forEach((sub,i)=>{
+   task.querySelectorAll('.draft-cover-subtask[data-manual="0"]').forEach(sub=>{
+    const i=['ai','line','flat','shade','final','coloring'].indexOf(sub.dataset.step);
     const field=sub.querySelector('select');const value=sub.dataset.step==='coloring'?(Number(selected?.querySelector('input[name$="[coloring_image]"]')?.value)>0?'validated':'todo'):(i<level?'validated':i===level&&level>0?'working':'todo');
     field.value=value;field.dataset.status=value;decorateStatus(field);
    });refresh();

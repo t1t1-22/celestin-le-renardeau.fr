@@ -35,6 +35,7 @@ final class Celestin_Fields {
         add_filter('post_row_actions',[__CLASS__,'character_duplicate_action'],20,2);
         add_action('admin_post_cel_duplicate_character',[__CLASS__,'duplicate_character']);
         add_action('wp_ajax_cel_activity_type_add',[__CLASS__,'add_activity_type']);
+        add_action('wp_ajax_cel_character_choice_add',[__CLASS__,'add_character_choice']);
         add_filter('wp_insert_post_data',[__CLASS__,'automatic_character_title'],20,2);
         add_action('add_meta_boxes',[__CLASS__,'boxes'],30);
         add_action('add_meta_boxes_cel_coloriage',static function(){
@@ -284,6 +285,41 @@ final class Celestin_Fields {
         $values=(array)get_option('cel_activity_types',[]);$values[]=$name;update_option('cel_activity_types',$values,false);
         wp_send_json_success(['name'=>$name]);
     }
+    static function character_choice_defaults(): array {
+        return [
+            'qualites'=>['Curieux','Bienveillant','Courageux','Généreux','Affectueux','Attentionné','Joyeux','Créatif','Patient','Poli','Sociable','Doux','Drôle','Optimiste','Débrouillard','Persévérant','Honnête','Serviable','Respectueux','Observateur','Inventif','Autonome','Prudent','Loyal','Enthousiaste','Sensible','Calme','Organisé','Responsable','Tolérant','Discret','Spontané','À l’écoute','Protecteur','Rêveur','Altruiste','Dynamique','Modeste','Confiant','Déterminé'],
+            'defauts'=>['Impatient','Têtu','Parfois maladroit','Un peu gourmand','Distrait','Bavard','Timide','Impulsif','Jaloux','Râleur','Désordonné','Susceptible','Peur de se tromper','Trop pressé','Trop curieux','Bougon','Oublieux','Inquiet','Indécis','Capricieux','Mauvais perdant','Trop prudent','Tête en l’air','Lunatique','Malicieux','Un peu possessif','Trop fier','Paresseux','Perfectionniste'],
+            'aime'=>['Partir à l’aventure','Jouer avec ses amis','Passer du temps en famille','Découvrir de nouvelles choses','Jouer dehors','Dessiner','Peindre','Lire des histoires','Écouter de la musique','Chanter','Danser','Cuisiner','Faire des gâteaux','Jardiner','Observer les animaux','Faire du vélo','Courir','Construire des cabanes','Inventer des jeux','Faire des câlins','Aider les autres','Faire des puzzles','Les surprises','Les pique-niques','Se déguiser','La nature','Les vacances','La neige','Les fleurs','Les histoires du soir'],
+            'deteste'=>['Devoir attendre','Les injustices','Voir quelqu’un de triste','Être seul','Les disputes','Les moqueries','Le bruit','Le désordre','Perdre à un jeu','Les mensonges','Les légumes','Les devoirs','Les imprévus','Les endroits bondés','Les séparations','Les changements de programme','Se lever tôt','Ranger sa chambre','Être interrompu','Les orages'],
+            'peurs'=>['Le noir','Les orages','Les monstres imaginaires','Les insectes','Les araignées','Les bruits forts','Être seul','Se perdre','Être loin de sa famille','L’eau profonde','Le vide','Les cauchemars','Les inconnus','Aller chez le médecin','Se tromper','Décevoir les autres','Les changements','Parler devant les autres','Les animaux inconnus','Les ombres'],
+            'reves'=>['Devenir aventurier','Découvrir le monde','Avoir un animal de compagnie','Construire une cabane','Apprendre à voler','Devenir artiste','Devenir vétérinaire','Devenir inventeur','Faire le tour du monde','Explorer l’espace','Devenir pompier','Devenir cuisinier','Aider les animaux','Avoir plein d’amis','Réaliser un grand voyage','Créer un livre','Apprendre à jouer d’un instrument','Vivre de grandes aventures']
+        ];
+    }
+    static function character_choice_lines(string $value): array {
+        $items=[];foreach(preg_split('/\\R/u',$value)?:[] as $line){$line=trim(preg_replace('/^\\s*[-–—•]\\s+/u','',$line));if($line!=='')$items[]=$line;}return $items;
+    }
+    static function character_choice_options(string $key): array {
+        static $existing=null;
+        if($existing===null){$existing=[];foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>['publish','draft','private','pending','future'],'numberposts'=>-1,'fields'=>'ids']) as $id){if(!current_user_can('edit_post',$id))continue;foreach(array_keys(self::character_choice_defaults()) as $field)foreach(self::character_choice_lines((string)get_post_meta($id,'_cel_f_'.$field,true)) as $item)$existing[$field][]=$item;}}
+        $custom=(array)get_option('cel_character_choice_bank',[]);$defaults=self::character_choice_defaults();
+        return array_values(array_unique(array_merge($defaults[$key]??[],(array)($custom[$key]??[]),$existing[$key]??[])));
+    }
+    static function add_character_choice(): void {
+        check_ajax_referer('cel_character_choice','nonce');
+        if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
+        $key=sanitize_key($_POST['field']??'');$defaults=self::character_choice_defaults();
+        if(!isset($defaults[$key]))wp_send_json_error('Rubrique inconnue.',400);
+        $name=trim(sanitize_text_field(wp_unslash($_POST['name']??'')));
+        if($name===''||mb_strlen($name)>200)wp_send_json_error('Indique un élément de 1 à 200 caractères.',400);
+        foreach(self::character_choice_options($key) as $item)if(mb_strtolower($item)===mb_strtolower($name))wp_send_json_success(['name'=>$item]);
+        $custom=(array)get_option('cel_character_choice_bank',[]);$custom[$key][]=$name;update_option('cel_character_choice_bank',$custom,false);wp_send_json_success(['name'=>$name]);
+    }
+    static function character_choice_field(string $key,string $value): void {
+        $selected=self::character_choice_lines($value);$options=array_values(array_unique(array_merge(self::character_choice_options($key),$selected)));natcasesort($options);
+        echo '<div class="cel-character-choice" data-field="'.esc_attr($key).'" data-nonce="'.esc_attr(wp_create_nonce('cel_character_choice')).'"><textarea hidden class="cel-character-choice-value" id="cel_f_'.esc_attr($key).'" name="cel_f['.esc_attr($key).']">'.esc_textarea($value).'</textarea><div class="cel-character-selected" aria-live="polite"></div><details class="cel-character-choice-menu"><summary>Choisir des éléments</summary><input type="search" class="cel-character-choice-search" placeholder="Rechercher…" aria-label="Rechercher un élément"><div class="cel-character-choice-options">';
+        foreach($options as $option)echo '<label><input type="checkbox" value="'.esc_attr($option).'"'.checked(in_array($option,$selected,true),true,false).'><span>'.esc_html($option).'</span></label>';
+        echo '</div><div class="cel-character-choice-create"><input type="text" maxlength="200" class="cel-character-choice-name" placeholder="Nouvel élément…" aria-label="Nouvel élément"><button type="button" class="button cel-character-choice-add">+ Créer</button></div><small class="cel-character-choice-message" role="status"></small></details></div>';
+    }
     static function field(WP_Post $post,string $key,string $label): void {
         $value=(string)get_post_meta($post->ID,'_cel_f_'.$key,true);
         // Continuité avec les fiches de la version précédente.
@@ -293,7 +329,9 @@ final class Celestin_Fields {
         $long=in_array($key,['points_livre','description','anecdote','resume','texte','histoire','synchronisation','qualites','defauts','aime','deteste','peurs','reves'],true);
         $media=in_array($key,['audio','resume_audio','pdf','couverture_arriere'],true);
         echo '<div class="cel-field'.(($long||in_array($key,['audio','resume_audio'],true))?' cel-field-wide':'').'"><label for="cel_f_'.esc_attr($key).'">'.esc_html($label).'</label>';
-        if($key==='genre' && $post->post_type==='cel_personnage'){
+        if($post->post_type==='cel_personnage'&&isset(self::character_choice_defaults()[$key])){
+            self::character_choice_field($key,$value);
+        } elseif($key==='genre' && $post->post_type==='cel_personnage'){
             $genres=['Masculin','Féminin','Autre','Non précisé'];
             if($value!==''&&!in_array($value,$genres,true))$genres[]=$value;
             echo '<select id="cel_f_genre" name="cel_f[genre]"><option value="">Sélectionner un genre</option>';

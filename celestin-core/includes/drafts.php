@@ -133,14 +133,14 @@ final class Celestin_Drafts {
  static function activity_row($d,$key){
   $a=self::activity_defaults($d,$key);$n='activities['.$key.']';$pid=absint($a['post_id']);
   $status=$pid&&get_post_type($pid)==='cel_coloriage'&&get_post_status($pid)==='publish'?'published':$a['status'];
-  echo '<div class="page-row draft-activity-row"><header class="draft-activity-head"><h3>'.esc_html($a['title']?:'Nouvelle activité').'</h3><label>Avancement <select class="draft-activity-status" data-status="'.esc_attr($status).'" name="'.esc_attr($n.'[status]').'">';
+  echo '<div class="page-row draft-activity-row draft-activity-compact"><div class="draft-ill-summary"><div class="draft-ill-thumb draft-act-thumb">'.(($a['image']?:$a['model'])?wp_get_attachment_image($a['image']?:$a['model'],'thumbnail'):'<span class="dashicons dashicons-format-image" aria-hidden="true"></span>').'</div><div class="draft-ill-copy"><strong class="draft-ill-title draft-act-title">'.esc_html($a['title']?:'Nouvelle activité').'</strong><span class="draft-act-type">'.esc_html($a['type']).'</span><span class="draft-ill-description draft-act-description">'.esc_html($a['resume']?:'Aucune consigne').'</span></div><label class="draft-ill-status-label"><span class="screen-reader-text">Avancement</span><select class="draft-activity-status" data-status="'.esc_attr($status).'" name="'.esc_attr($n.'[status]').'">';
   foreach(self::statuses() as $k=>$label)echo '<option value="'.esc_attr($k).'" '.selected($status,$k,false).'>'.esc_html($label).'</option>';
-  echo '</select></label></header>';
+  echo '</select></label><button type="button" class="button draft-act-settings" aria-label="Modifier l’activité" title="Modifier l’activité" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div><div class="draft-act-edit" hidden>';
   if($pid&&get_post_type($pid)==='cel_coloriage')echo '<p><a href="'.esc_url(get_edit_post_link($pid,'raw')).'">Ouvrir la fiche dans Les contenus publiés</a> · '.esc_html(get_post_status($pid)==='publish'?'Publié sur le site':'Non publié / '.get_post_status($pid)).'</p>';
-  echo '<div class="draft-activity-grid"><div class="draft-asset-fields"><label>Titre de l’activité<input type="text" name="'.esc_attr($n.'[title]').'" value="'.esc_attr($a['title']).'"></label><label>Type d’activité<select class="draft-activity-type" name="'.esc_attr($n.'[type]').'">';
+  echo '<div class="draft-activity-grid"><div class="draft-asset-fields"><label>Titre de l’activité<input class="draft-act-title-input" type="text" name="'.esc_attr($n.'[title]').'" value="'.esc_attr($a['title']).'"></label><label>Type d’activité<select class="draft-activity-type" name="'.esc_attr($n.'[type]').'">';
   $types=class_exists('Celestin_Fields')?Celestin_Fields::activity_types():['Coloriage'];$types=array_values(array_unique(array_merge($types,['Jeu des 7 différences','Relie les objets','Cherche et trouve','Compte et relie'])));if(!in_array($a['type'],$types,true))$types[]=$a['type'];
   foreach($types as $type)echo '<option value="'.esc_attr($type).'" '.selected($a['type'],$type,false).'>'.esc_html($type).'</option>';
-  echo '</select></label><div class="draft-custom-type" data-nonce="'.esc_attr(wp_create_nonce('cel_activity_type')).'"><input type="text" class="draft-custom-type-name" placeholder="Nouveau type d’activité…" maxlength="150"><button type="button" class="button draft-add-type">+ Ajouter le type</button><span class="draft-type-message" role="status"></span></div><label>Règle / consigne de l’activité<textarea name="'.esc_attr($n.'[resume]').'" placeholder="Explique ce que l’enfant doit faire…">'.esc_textarea($a['resume']).'</textarea></label><div class="draft-pdf-slot"><label>PDF à imprimer (facultatif)<input type="url" class="draft-pdf-url" name="'.esc_attr($n.'[pdf]').'" value="'.esc_attr($a['pdf']).'" placeholder="URL du PDF"></label><button type="button" class="button cel-pdf-media">Choisir un PDF</button></div></div><div class="draft-activity-images">';
+  echo '</select></label><div class="draft-custom-type" data-nonce="'.esc_attr(wp_create_nonce('cel_activity_type')).'"><input type="text" class="draft-custom-type-name" placeholder="Nouveau type d’activité…" maxlength="150"><button type="button" class="button draft-add-type">+ Ajouter le type</button><span class="draft-type-message" role="status"></span></div><label>Règle / consigne de l’activité<textarea class="draft-act-description-input" name="'.esc_attr($n.'[resume]').'" placeholder="Explique ce que l’enfant doit faire…">'.esc_textarea($a['resume']).'</textarea></label><div class="draft-pdf-slot"><label>PDF à imprimer (facultatif)<input type="url" class="draft-pdf-url" name="'.esc_attr($n.'[pdf]').'" value="'.esc_attr($a['pdf']).'" placeholder="URL du PDF"></label><button type="button" class="button cel-pdf-media">Choisir un PDF</button></div></div><div class="draft-activity-images">';
   self::asset_picker($n.'[image]',$a['image'],mb_strtolower($a['type'])==='coloriage'?'Image à colorier':'Image du jeu / de l’activité');self::asset_picker($n.'[model]',$a['model'],mb_strtolower($a['type'])==='coloriage'?'Exemple colorié':'Réponse / solution');echo '</div></div>';
   echo '<details class="draft-activity-details"><summary>Catégories et classement</summary><div class="draft-activity-tax">';
   foreach(self::taxonomies() as $tax=>$label){
@@ -153,7 +153,7 @@ final class Celestin_Drafts {
    $chosen=array_map('absint',(array)($a['relations'][$type]??[]));echo '<fieldset><legend>'.esc_html($label).'</legend><div class="draft-tax-choices">';
    foreach(get_posts(['post_type'=>$type,'post_status'=>['draft','publish','private','pending','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $item){if(!current_user_can('read_post',$item->ID))continue;echo '<label><input type="checkbox" name="'.esc_attr($n.'[relations]['.$type.'][]').'" value="'.esc_attr($item->ID).'" '.checked(in_array($item->ID,$chosen,true),true,false).'>'.esc_html($item->post_title).'</label>';}
    echo '</div></fieldset>';
-  }echo '</div></details></div>';
+  }echo '</div></details><button type="button" class="button draft-act-close">Fermer</button></div></div>';
  }
  static function save(){
   if(!current_user_can('manage_options'))wp_die('Accès refusé.');
@@ -460,6 +460,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-ill-status-label select{width:100%;max-width:none}.cel-drafts .draft-ill-settings{display:grid;place-items:center;padding:0;width:38px;height:38px}
 .cel-drafts .draft-ill-edit{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;margin-top:12px;padding-top:14px;border-top:1px solid #eadfd3}.cel-drafts .draft-ill-edit[hidden]{display:none!important}
 @media(max-width:650px){.cel-drafts .draft-ill-summary{grid-template-columns:48px minmax(0,1fr) 38px;gap:8px}.cel-drafts .draft-ill-thumb{width:48px;height:48px}.cel-drafts .draft-ill-status-label{grid-column:2;grid-row:2}.cel-drafts .draft-ill-settings{grid-column:3;grid-row:1}.cel-drafts .draft-ill-edit{grid-template-columns:1fr}}
+.cel-drafts .draft-activity-row.draft-activity-compact{display:block;padding:10px 14px;margin:8px 0;background:#fffdfa;border-radius:10px}.cel-drafts .draft-act-type{font-size:12px;color:#a85722;font-weight:600}.cel-drafts .draft-act-settings{display:grid;place-items:center;padding:0;width:38px;height:38px}.cel-drafts .draft-act-edit{margin-top:12px;padding-top:14px;border-top:1px solid #eadfd3}.cel-drafts .draft-act-edit[hidden]{display:none!important}.cel-drafts .draft-act-close{margin-top:12px}@media(max-width:650px){.cel-drafts .draft-act-settings{grid-column:3;grid-row:1}}
 .cel-drafts .draft-asset-fields{display:grid;gap:12px}.cel-drafts .draft-asset-fields label{display:grid;gap:6px;font-weight:600;color:#755338}
 .cel-drafts .draft-asset-fields input,.cel-drafts .draft-asset-fields textarea,.cel-drafts .draft-asset-fields select{width:100%;max-width:none;box-sizing:border-box;font-weight:400}
 .cel-drafts .draft-media-slot{border:1px solid #eadfd3;background:white;border-radius:12px;padding:12px;min-width:0}
@@ -634,7 +635,7 @@ final class Celestin_Drafts {
   const fragment=template.content.cloneNode(true);fragment.querySelectorAll('[name]').forEach(el=>el.name=el.name.replace('[placeholder]','['+key+']'));target.append(fragment);
  });
  root.addEventListener('click',e=>{
-  const clear=e.target.closest('.cel-clear-media');if(clear){const slot=clear.closest('.draft-media-slot');slot.querySelector('.media-id').value='0';slot.querySelector('.media-preview').textContent='Aucune image sélectionnée';const row=slot.closest('.draft-illustration-compact');if(row)updateIllustrationSummary(row);return;}
+  const clear=e.target.closest('.cel-clear-media');if(clear){const slot=clear.closest('.draft-media-slot');slot.querySelector('.media-id').value='0';slot.querySelector('.media-preview').textContent='Aucune image sélectionnée';const row=slot.closest('.draft-illustration-compact');if(row)updateIllustrationSummary(row);const activity=slot.closest('.draft-activity-compact');if(activity)updateActivitySummary(activity);return;}
   const pdf=e.target.closest('.cel-pdf-media');if(pdf&&window.wp?.media){const picker=wp.media({title:'Choisir un PDF',library:{type:'application/pdf'},multiple:false});picker.on('select',()=>{pdf.closest('.draft-pdf-slot').querySelector('.draft-pdf-url').value=picker.state().get('selection').first().toJSON().url;});picker.open();}
  });
  root.addEventListener('change',e=>{if(e.target.matches('.draft-illustration-status'))e.target.dataset.status=e.target.value;});
@@ -642,7 +643,8 @@ final class Celestin_Drafts {
   const template=document.getElementById('cel-activity-template');const target=document.getElementById('cel-activity-rows');
   const key='activity-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);
   const fragment=template.content.cloneNode(true);fragment.querySelectorAll('[name]').forEach(el=>el.name=el.name.replace('[activity-placeholder]','['+key+']'));target.append(fragment);
-  target.lastElementChild.querySelector('input[type="text"]')?.focus();
+  target.lastElementChild.querySelector('.draft-act-settings')?.click();
+  target.lastElementChild.querySelector('.draft-act-title-input')?.focus();
  });
  function activityLabels(row){
   const type=row.querySelector('.draft-activity-type');const slots=row.querySelectorAll('.draft-activity-images .draft-media-slot strong');
@@ -664,7 +666,7 @@ final class Celestin_Drafts {
    const value=result.data.name;
    const selects=[...root.querySelectorAll('.draft-activity-type'),...document.getElementById('cel-activity-template').content.querySelectorAll('.draft-activity-type')];
    selects.forEach(select=>{if(!Array.from(select.options).some(o=>o.value===value))select.add(new Option(value,value));});
-   const row=group.closest('.draft-activity-row');row.querySelector('.draft-activity-type').value=value;activityLabels(row);field.value='';msg.textContent='Type ajouté.';
+   const row=group.closest('.draft-activity-row');row.querySelector('.draft-activity-type').value=value;activityLabels(row);updateActivitySummary(row);field.value='';msg.textContent='Type ajouté.';
   }catch(err){msg.textContent=err.message;}finally{button.disabled=false;}
  });
  const quickPlay=root.querySelector('.draft-quick-play'),quickPlayer=root.querySelector('.draft-quick-player');
@@ -700,6 +702,19 @@ final class Celestin_Drafts {
   const remove=document.createElement('button');remove.type='button';remove.className='button draft-annotation-remove';remove.textContent='×';remove.setAttribute('aria-label','Supprimer l’annotation');
   item.append(hidden,seek,comment,label,remove);panel.querySelector('.draft-annotation-list').append(item);comment.focus();
  });
+ function updateActivitySummary(row){
+  row.querySelector('.draft-act-title').textContent=row.querySelector('.draft-act-title-input').value.trim()||'Nouvelle activité';
+  row.querySelector('.draft-act-description').textContent=row.querySelector('.draft-act-description-input').value.trim()||'Aucune consigne';
+  row.querySelector('.draft-act-type').textContent=row.querySelector('.draft-activity-type').value;
+  const thumb=row.querySelector('.draft-act-thumb'),image=row.querySelector('.draft-activity-images .media-preview img');
+  if(image)thumb.replaceChildren(image.cloneNode(true));else{const icon=document.createElement('span');icon.className='dashicons dashicons-format-image';thumb.replaceChildren(icon);}
+ }
+ root.addEventListener('click',e=>{
+  const button=e.target.closest('.draft-act-settings,.draft-act-close');if(!button)return;
+  const row=button.closest('.draft-activity-compact'),edit=row.querySelector('.draft-act-edit'),gear=row.querySelector('.draft-act-settings');
+  edit.hidden=button.matches('.draft-act-close')||!edit.hidden;gear.setAttribute('aria-expanded',String(!edit.hidden));updateActivitySummary(row);
+ });
+ ['input','change'].forEach(event=>root.addEventListener(event,e=>{const row=e.target.closest('.draft-activity-compact');if(row)updateActivitySummary(row);}));
  function updateIllustrationSummary(row){
   row.querySelector('.draft-ill-title').textContent=row.querySelector('.draft-ill-title-input').value.trim()||'Nouvelle illustration';
   row.querySelector('.draft-ill-description').textContent=row.querySelector('.draft-ill-description-input').value.trim()||'Aucune description';
@@ -956,7 +971,7 @@ final class Celestin_Drafts {
  if(b.classList.contains('cel-remove')){row.remove();return}
  if(b.classList.contains('cel-up')&&row.previousElementSibling)row.parentNode.insertBefore(row,row.previousElementSibling);
  if(b.classList.contains('cel-down')&&row.nextElementSibling)row.parentNode.insertBefore(row.nextElementSibling,row);
- if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}}});f.open();}
+ if(b.classList.contains('cel-media')){if(!window.wp?.media)return;let kind=b.dataset.kind;let slot=b.closest('.draft-media-slot')||row;let f=wp.media({title:'Choisir un fichier',library:{type:kind},multiple:false});f.on('select',()=>{let a=f.state().get('selection').first().toJSON();slot.querySelector('.media-id').value=a.id;let preview=slot.querySelector('.media-preview');if(preview){let img=document.createElement('img');img.src=a.url;preview.replaceChildren(img)}let name=row.querySelector('.media-name');if(name)name.textContent=a.title;if(row.matches('.draft-illustration-compact'))updateIllustrationSummary(row);if(row.matches('.draft-activity-compact'))updateActivitySummary(row);if(kind==='audio'){const link=row.querySelector('.draft-audio-download'),player=row.querySelector('.draft-file-player');if(link){link.href=a.url;link.hidden=false;}if(player){player.pause();player.src=a.url;player.hidden=false;}}});f.open();}
  });
  root.addEventListener('input',e=>{let row=e.target.closest('.page-row');if(!row)return;if(e.target.matches('.page-text'))row.querySelector('.page-preview').textContent=e.target.value;if(e.target.matches('.page-layout'))row.querySelector('.spread').classList.toggle('single',e.target.value==='single');});
  });

@@ -1474,6 +1474,23 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 .cel-drafts .draft-story-cover-activity{padding:10px;margin-bottom:12px}.cel-drafts .draft-story-cover-footer .button{font-size:11px;min-height:26px;line-height:24px}
 .cel-drafts .draft-tag-group[data-tax=characters]{order:7;grid-column:1/-1;border-top:1px solid #f1eae2;border-bottom:0}
 .cel-drafts .draft-character-chip img{width:24px;height:24px;object-fit:contain;border-radius:4px;background:white}
+.cel-drafts .draft-publish-layout .draft-pub-classification-box{display:block;padding:12px 14px;container-type:inline-size}
+.cel-drafts .draft-pub-classification-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-bottom:9px;border-bottom:1px solid #eee6dc;color:#75421f}
+.cel-drafts .draft-pub-classification-head .draft-pub-linked{white-space:nowrap;flex:none}
+.cel-drafts .draft-pub-classification-box .draft-pub-tax-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin:0}
+.cel-drafts .draft-pub-classification-box .draft-tag-group{display:flex;flex-direction:column;align-items:flex-start;gap:5px;padding:9px 0;min-width:0;border-bottom:1px solid #f1eae2}
+.cel-drafts .draft-pub-classification-box .draft-tag-group>strong{font-size:11px;line-height:1.35;color:#786354;font-weight:600}
+.cel-drafts .draft-pub-classification-box .draft-tag-values{display:flex;align-items:center;flex-wrap:wrap;gap:5px;max-width:100%;min-width:0}
+.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_event]{order:1}
+.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_season]{order:2}
+.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_month]{order:3}
+.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_age]{order:4}
+.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_collection]{order:5;grid-column:1/-1}
+.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_collection]{order:6;grid-column:1/-1}
+.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=characters]{order:7;grid-column:1/-1;border-top:0;border-bottom:0;padding-bottom:0}
+@container(min-width:520px){.cel-drafts .draft-pub-classification-box .draft-pub-tax-chips{grid-template-columns:repeat(6,minmax(0,1fr))}.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_event],.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_season],.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_month]{grid-column:span 2}.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_age],.cel-drafts .draft-pub-classification-box .draft-tag-group[data-tax=cel_book_collection]{grid-column:span 3}}
+@container(max-width:280px){.cel-drafts .draft-pub-classification-box .draft-pub-tax-chips{grid-template-columns:1fr}}
+
 .cel-drafts .draft-story-character-picker{margin:12px 0;padding:10px;border:1px solid #e8dfd3;border-radius:8px;background:#fffdfa}
 .cel-drafts .draft-story-character-picker .draft-pub-pick-list{max-height:240px;overflow:auto}
 .cel-drafts .draft-publication-character-summary{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}
@@ -2163,9 +2180,14 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   $title=$p?$p->post_title:'';$body=$p?$p->post_content:'';$publicationChanges=self::publication_changes($d,$title,$body);
   $notice=get_transient('cel_draft_publish_notice_'.get_current_user_id());if($notice){delete_transient('cel_draft_publish_notice_'.get_current_user_id());echo '<div class="notice notice-'.($notice[0]==='error'?'error':'success').' inline"><p>'.esc_html($notice[1]).'</p></div>';}
   echo '<input type="hidden" name="audio_publication_present" value="1"><div class="draft-publish-layout"><div class="draft-publish-main">';
-  echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Contenu de la mini-histoire</h3><span class="draft-pub-linked">↔ Lié à l’histoire</span></div><label>Titre public<input class="draft-pub-title-preview" type="text" readonly value="'.esc_attr($title).'"></label><label>Résumé affiché sur le site<textarea class="draft-pub-summary-preview" rows="4" readonly>'.esc_textarea($d['summary']??'').'</textarea></label><div class="draft-pub-content-item"><div><strong>Classement de l’histoire</strong><div class="draft-pub-tax-chips">';
-  foreach(self::taxonomies() as $tax=>$label)foreach((array)($d['terms'][$tax]??[]) as $tid){$term=get_term((int)$tid,$tax);if($term&&!is_wp_error($term))echo self::category_chip($term->name,$tax);}
-  echo '</div></div><span class="draft-pub-linked">✓ Lié</span></div><button type="button" class="button" data-pub-section="text">Modifier les informations</button></section>';
+  echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Contenu de la mini-histoire</h3><span class="draft-pub-linked">↔ Lié à l’histoire</span></div><label>Titre public<input class="draft-pub-title-preview" type="text" readonly value="'.esc_attr($title).'"></label><label>Résumé affiché sur le site<textarea class="draft-pub-summary-preview" rows="4" readonly>'.esc_textarea($d['summary']??'').'</textarea></label><div class="draft-pub-content-item draft-pub-classification-box"><div class="draft-pub-classification-head"><strong>Classement de l’histoire</strong><span class="draft-pub-linked">✓ Lié</span></div><div class="draft-pub-tax-chips">';
+  foreach(self::taxonomies() as $tax=>$label){
+   echo '<div class="draft-tag-group" data-tax="'.esc_attr($tax).'"><strong>'.esc_html($label).'</strong><div class="draft-tag-values">';$filled=false;
+   foreach((array)($d['terms'][$tax]??[]) as $tid){$term=get_term((int)$tid,$tax);if(!$term||is_wp_error($term))continue;if($tax==='cel_book_event'&&in_array(mb_strtolower(trim($term->name)),['aucun','(aucun)'],true))continue;echo self::category_chip($term->name,$tax);$filled=true;}
+   if(!$filled)echo '<span class="draft-tag-empty">'.($tax==='cel_book_event'?'Aucun':'Non renseigné').'</span>';echo '</div></div>';
+  }
+  echo '<div class="draft-tag-group" data-tax="characters"><strong>Personnages</strong><div class="draft-tag-values">';$characters=self::story_character_ids($d);foreach($characters as $cid){$image=absint(get_post_meta($cid,'_cel_section_image_identite',true))?:get_post_thumbnail_id($cid);echo '<span class="draft-classification-chip draft-character-chip">'.($image?wp_get_attachment_image($image,'thumbnail',false,['loading'=>'lazy','alt'=>'']):'').esc_html(get_the_title($cid)).'</span>';}if(!$characters)echo '<span class="draft-tag-empty">Aucun personnage associé</span>';echo '</div></div>';
+  echo '</div></div><button type="button" class="button" data-pub-section="text">Modifier les informations</button></section>';
   echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Production audio</h3></div>';
   foreach(['narration'=>'Narration complète','teaser'=>'Résumé audio / teaser'] as $key=>$label){
    $role=$key==='narration'?'full':'summary';

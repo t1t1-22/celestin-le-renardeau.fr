@@ -150,8 +150,9 @@ final class Celestin_Drafts {
    foreach($files as $file)if(!empty($file['id'])&&self::audio_role($file)==='full'){
     if($step==='record')return 'validated';
     if(isset($file['checks'][$step])){$state=$file['checks'][$step];return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction','paused'],true)?$state:'todo');}
-    break;
+    return 'todo';
    }
+   return 'todo';
   }
   if(strpos($group,'ill-')===0&&$step==='coloring')return !empty($d['activities'][substr($group,4)]['image'])?'validated':'todo';
   $legacy=['design'=>'design','review'=>'review'];
@@ -565,7 +566,7 @@ final class Celestin_Drafts {
    $d[$tab]=$after;
    $d[$tab.'_notes']=sanitize_textarea_field($v['notes']??'');
    if($tab==='audio'){
-    $files=[];foreach((array)($v['audio_files']??[]) as $i=>$a){$a=(array)$a;$mid=self::media($a['id']??0,'audio');if($mid){$annotations=[];foreach((array)($a['annotations']??[]) as $annotation){if(!is_array($annotation))continue;$comment=sanitize_textarea_field($annotation['comment']??'');if($comment==='')continue;$annotations[]=['time'=>max(0,min(86400,(float)($annotation['time']??0))),'comment'=>$comment,'done'=>!empty($annotation['done'])];}usort($annotations,static fn($x,$y)=>$x['time']<=>$y['time']);$fileStatus=sanitize_key($a['status']??'todo');$role=sanitize_key($a['role']??'other');$files[]=['id'=>$mid,'note'=>sanitize_textarea_field($a['note']??''),'annotations'=>$annotations,'status'=>isset(self::editorial_statuses()[$fileStatus])?$fileStatus:'todo','role'=>in_array($role,['full','summary','other'],true)?$role:'other','checks'=>array_intersect_key(array_map('sanitize_key',(array)($a['checks']??[])),array_flip(['listen','listener']))];}}
+    $files=[];foreach((array)($v['audio_files']??[]) as $i=>$a){$a=(array)$a;$mid=self::media($a['id']??0,'audio');if($mid){$annotations=[];foreach((array)($a['annotations']??[]) as $annotation){if(!is_array($annotation))continue;$comment=sanitize_textarea_field($annotation['comment']??'');if($comment==='')continue;$annotations[]=['time'=>max(0,min(86400,(float)($annotation['time']??0))),'comment'=>$comment,'done'=>!empty($annotation['done'])];}usort($annotations,static fn($x,$y)=>$x['time']<=>$y['time']);$fileStatus=sanitize_key($a['status']??'todo');$role=sanitize_key($a['role']??'other');$files[]=['id'=>$mid,'note'=>sanitize_textarea_field($a['note']??''),'annotations'=>$annotations,'status'=>isset(self::editorial_statuses()[$fileStatus])?$fileStatus:'todo','approval_previous_status'=>in_array($fileStatus,['done','validated'],true)&&in_array($a['approval_previous_status']??'', ['todo','working','review','correction','paused'],true)?$a['approval_previous_status']:'','role'=>in_array($role,['full','summary','other'],true)?$role:'other','checks'=>array_intersect_key(array_map('sanitize_key',(array)($a['checks']??[])),array_flip(['listen','listener']))];}}
     $d['audio_files']=$files;
    }else{
     $pages=[];foreach((array)($v['pages']??[]) as $row){$row=(array)$row;$txt=self::clean($row['text']??'');$img=self::media($row['image']??0,'image');$note=sanitize_textarea_field($row['note']??'');if($txt!==''||$img||$note!=='')$pages[]=['text'=>$txt,'image'=>$img,'note'=>$note,'layout'=>($row['layout']??'')==='double'?'double':'single'];}
@@ -1252,13 +1253,13 @@ final class Celestin_Drafts {
  static function audio_row($i,$a){
   $n='audio_files['.$i.']';$url=!empty($a['id'])?wp_get_attachment_url($a['id']):'';
   $validated=in_array($a['status']??'todo',['done','validated'],true);
-  echo '<div class="page-row draft-audio-compact" data-version-expanded="true"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><div class="draft-audio-title-line"><button type="button" class="draft-audio-version-toggle" aria-expanded="true" title="Replier ou déplier la version"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong></button><label class="draft-audio-version-approved"><input type="checkbox" class="draft-audio-version-check" '.checked($validated,true,false).($url?'':' disabled').'> <span>Version validée</span></label></div><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
+  echo '<div class="page-row draft-audio-compact" data-version-expanded="true"><input type="hidden" class="draft-audio-approval-previous" name="'.esc_attr($n.'[approval_previous_status]').'" value="'.esc_attr($a['approval_previous_status']??'').'"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><div class="draft-audio-title-line"><button type="button" class="draft-audio-version-toggle" aria-expanded="true" title="Replier ou déplier la version"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong></button><label class="draft-audio-version-approved"><input type="checkbox" class="draft-audio-version-check" '.checked($validated,true,false).($url?'':' disabled').'> <span>Version validée</span></label></div><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
   echo '<dialog class="draft-audio-edit draft-file-dialog" aria-label="Paramètres du fichier audio"><div class="draft-file-dialog-head"><h3>Paramètres du fichier</h3><button type="button" class="button draft-audio-close" aria-label="Fermer">×</button></div><div class="draft-audio-meta"><label>Type <select name="'.esc_attr($n.'[role]').'">';
   foreach(['full'=>'Audio monté complet','summary'=>'Résumé audio','other'=>'Autre version'] as $role=>$label)echo '<option value="'.esc_attr($role).'" '.selected(self::audio_role($a),$role,false).'>'.esc_html($label).'</option>';
   echo '</select></label>';self::editorial_select($n.'[status]',$a['status']??'todo','Statut du fichier');echo '</div>';
   echo '<div class="draft-audio-checks"'.(in_array(self::audio_role($a),['full','summary'],true)?'':' hidden').'>';
   foreach(['listen'=>'Écouter et corriger','listener'=>'Faire écouter à un proche et corriger'] as $step=>$label){
-   $value=in_array($a['status']??'todo',['done','validated'],true)?'validated':($a['checks'][$step]??'todo');
+   $value=$a['checks'][$step]??'todo';
    self::editorial_select($n.'[checks]['.$step.']',$value,$label);
   }
   echo '</div>';
@@ -1620,8 +1621,9 @@ final class Celestin_Drafts {
   root.addEventListener('change',e=>{if(e.target===textSelect||e.target.matches('.draft-audio-compact select,.draft-audio-compact .media-id,.draft-cover-select,.draft-cover-drawing-status,.draft-cover-workspace input,[name="audio_cover_status"]'))refresh();});refresh();
  }
  function refreshAudioChecks(row){
-  const role=row.querySelector('select[name$="[role]"]'),status=row.querySelector('select[name$="[status]"]'),checks=row.querySelector('.draft-audio-checks');if(!checks)return;
-  checks.hidden=!['full','summary'].includes(role.value);if(['done','validated'].includes(status.value))checks.querySelectorAll('select').forEach(el=>{el.value='validated';el.dataset.status='validated';});
+  const role=row.querySelector('select[name$="[role]"]'),checks=row.querySelector('.draft-audio-checks');if(!checks)return;
+  checks.hidden=!['full','summary'].includes(role.value);
+  // Approval is derived in workflow_state/refresh, never written into the underlying review checks.
  }
  root.querySelectorAll('.draft-audio-compact').forEach(refreshAudioChecks);
  root.addEventListener('change',e=>{const row=e.target.closest('.draft-audio-compact');if(row)refreshAudioChecks(row);});
@@ -2125,6 +2127,13 @@ final class Celestin_Drafts {
   if(!expanded)row.querySelector('.draft-file-player')?.pause();
  }
  const latestVersions=new WeakMap();
+ function versionApprovalTransition(checked,status,previous,checks){
+  const validPrevious=['todo','working','review','correction','paused'].includes(previous);
+  if(checked)return {status:'validated',previous:['done','validated'].includes(status)?previous:status,checks:[...checks]};
+  // Older releases stored the automatic validation directly in the checks.
+  // With no saved pre-approval state, undo those legacy marks on explicit unapproval.
+  return {status:validPrevious?previous:'todo',previous:'',checks:validPrevious?[...checks]:checks.map(value=>['done','validated'].includes(value)?'todo':value)};
+ }
  function refreshAudioVersionApproval(row){
   const check=row.querySelector('.draft-audio-version-check'),status=row.querySelector('select[name$="[status]"]');if(!check||!status)return;
   check.checked=['done','validated'].includes(status.value);
@@ -2152,10 +2161,11 @@ final class Celestin_Drafts {
   audio.addEventListener('change',e=>{
    const row=e.target.closest('.draft-audio-compact');if(!row)return;
    if(e.target.matches('.draft-audio-version-check')){
-    const status=row.querySelector('select[name$="[status]"]');
-    if(e.target.checked){row.dataset.previousVersionStatus=status.value;status.value='validated';}
-    else status.value=['todo','working','review','correction','paused'].includes(row.dataset.previousVersionStatus)?row.dataset.previousVersionStatus:'todo';
-    status.dataset.status=status.value;decorateStatus(status);status.dispatchEvent(new Event('change',{bubbles:true}));
+    const status=row.querySelector('select[name$="[status]"]'),previous=row.querySelector('.draft-audio-approval-previous'),checks=[...row.querySelectorAll('.draft-audio-checks select')];
+    const result=versionApprovalTransition(e.target.checked,status.value,previous.value,checks.map(field=>field.value));
+    previous.value=result.previous;
+    checks.forEach((field,i)=>{field.value=result.checks[i];field.dataset.status=field.value;decorateStatus(field);});
+    status.value=result.status;status.dataset.status=status.value;decorateStatus(status);status.dispatchEvent(new Event('change',{bubbles:true}));
    }
    if(e.target.matches('.draft-audio-version-check,select[name$="[status]"],.media-id'))refreshAudioVersionApproval(row);
   });

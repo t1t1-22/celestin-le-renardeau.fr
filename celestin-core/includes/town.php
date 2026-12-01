@@ -49,11 +49,28 @@ final class Celestin_Town {
   if($id&&metadata_exists('post',$id,'_cel_character_album_draft'))return self::album_keys(get_post_meta($id,'_cel_character_album_draft',true),self::album($id));
   return self::album($id);
  }
+ static function album_steps(){return ['idea'=>'Idée / référence','sketch'=>'Croquis','line'=>'Tracé noir','color'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Illustration finale'];}
+ static function album_statuses(){return ['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé','paused'=>'En pause'];}
+ static function album_workflow($row){
+  $states=[];foreach(self::album_steps() as $key=>$label){$state=$row['workflow'][$key]??'todo';$states[$key]=isset(self::album_statuses()[$state])?$state:'todo';}return $states;
+ }
+ static function album_ready($row){return !empty($row['image'])&&trim($row['title']??'')!==''&&!in_array(false,array_map(static fn($v)=>$v==='validated',self::album_workflow($row)),true);}
+ static function shared_album($id,$private=false){
+  if(!$id)return [];
+  $out=[];foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>$private?['publish','draft','private','pending','future']:['publish'],'numberposts'=>-1,'fields'=>'ids','post__not_in'=>[(int)$id]]) as $owner){
+   if($private&&!current_user_can('edit_post',$owner))continue;
+   foreach($private?self::album_draft($owner):self::album($owner) as $row){
+    if(in_array((int)$id,array_map('intval',(array)($row['characters']??[])),true))$out[]=['owner'=>$owner,'row'=>$row];
+   }
+  }return $out;
+ }
  static function clean_album($rows,$allow_empty=false){
   $out=[];foreach((array)$rows as $a){
    if(!is_array($a))continue;$im=absint($a['image']??0);if($im&&!wp_attachment_is_image($im))$im=0;if(!$im&&!$allow_empty)continue;
    $row=['key'=>sanitize_key($a['key']??'')?:wp_generate_uuid4(),'image'=>$im,'title'=>sanitize_text_field($a['title']??''),'description'=>sanitize_textarea_field($a['description']??'')];
    foreach(['categorie','saison','mois','evenement'] as $key)$row[$key]=array_values(array_unique(array_filter(array_map('absint',(array)($a[$key]??[])),fn($tid)=>$tid&&term_exists($tid,Celestin_Library::TAX[$key]))));
+   $row['workflow']=self::album_workflow($a);
+   $row['characters']=array_values(array_filter(array_unique(array_map('absint',(array)($a['characters']??[]))),static fn($id)=>$id&&get_post_type($id)==='cel_personnage'&&get_post_status($id)!=='trash'));
    $out[]=$row;
   }return $out;
  }
@@ -73,10 +90,10 @@ final class Celestin_Town {
    $key=sanitize_key($_POST['photo_key']??'');if(!$key)wp_send_json_error('Photo introuvable.',400);
    $target=null;foreach($album as $row)if($row['key']===$key){$target=$row;break;}
    if($mode==='publish_photo'){
-    if(!$target||!$target['image'])wp_send_json_error('Choisis une image avant de publier.',400);
+    if(!$target||!self::album_ready($target))wp_send_json_error('Renseigne le titre, ajoute une image et valide manuellement toutes les étapes avant de publier.',400);
     $found=false;foreach($public as &$row)if($row['key']===$key){$row=$target;$found=true;break;}unset($row);if(!$found)$public[]=$target;
    }else $public=array_values(array_filter($public,static fn($row)=>$row['key']!==$key));
-   update_post_meta($id,'_cel_character_album',wp_slash($public));clean_post_cache($id);
+   update_post_meta($id,'_cel_character_album_draft',wp_slash($album));update_post_meta($id,'_cel_character_album',wp_slash($public));clean_post_cache($id);
   }
   wp_send_json_success(['draft_count'=>count($album),'public_count'=>count($public),'public_rows'=>$public,'changed'=>$album!==$public]);
  }
@@ -85,12 +102,18 @@ final class Celestin_Town {
   $portrait=absint(get_post_meta($p->ID,'_cel_section_image_identite',true))?:($p->ID?get_post_thumbnail_id($p->ID):0);
   $portraitUrl=$portrait?wp_get_attachment_image_url($portrait,'medium_large'):'';
   echo '<div class="cel-album-main-portrait"'.(!$portraitUrl?' hidden':'').'><button type="button" class="cel-album-zoom" title="Voir en grand"><img class="cel-album-main-preview" src="'.esc_url($portraitUrl?:'').'" alt="Agrandir le portrait de référence"></button><div><strong>Portrait de référence</strong><small>Image principale · ajoutée automatiquement</small><button type="button" class="button cel-album-zoom-link">Voir en grand</button></div></div><dialog class="cel-album-zoom-dialog" aria-label="Portrait de référence"><div class="cel-album-zoom-head"><strong>Portrait de référence</strong><button type="button" class="button cel-album-zoom-close" aria-label="Fermer">×</button></div><img alt="Portrait de référence"></dialog>';
-  echo '<p>Ajoute autant de photos que tu le souhaites, avec un titre, une description, des thèmes et des événements. Les photos apparaissent aussi dans la galerie de Fleuriville.</p><div id="cel-album-rows" data-term-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'">';
+  echo '<div class="cel-album-list-head"><div><h3>Mes illustrations</h3><small class="cel-album-count"></small></div><button type="button" class="button button-primary" id="cel-album-add">+ Ajouter une illustration</button></div><div id="cel-album-rows" data-term-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'" data-owner="'.esc_attr($p->ID).'">';
   $photos=$workshop?self::album_draft($p->ID):self::album($p->ID);
   $publicPhotos=self::album($p->ID);$publicByKey=array_column($publicPhotos,null,'key');
   foreach($photos as $i=>$a)self::album_row($i,$a,$workshop,$publicByKey[$a['key']]??null,$p->post_status==='publish');
   if($workshop){$draftKeys=array_column($photos,'key');foreach($publicPhotos as $i=>$a)if(!in_array($a['key'],$draftKeys,true))self::album_row('public-'.$i,$a,true,$a,$p->post_status==='publish');}
-  echo '</div><button type="button" class="button button-primary" id="cel-album-add">+ Ajouter une photo</button>';
+  echo '</div>';
+  if($workshop&&($shared=self::shared_album($p->ID,true))){
+   echo '<section class="cel-album-shared"><h3>Illustrations associées</h3>';
+   foreach($shared as $index=>$entry){$row=$entry['row'];$owner=$entry['owner'];$url=admin_url('admin.php?page=cel-organisation-characters&character='.$owner.'&album_photo='.rawurlencode($row['key']));$label=$row['title']?:'Illustration sans titre';$public=false;foreach(self::album($owner) as $published)if($published['key']===$row['key']&&in_array((int)$p->ID,array_map('intval',(array)($published['characters']??[])),true)){$public=true;break;}
+    echo '<article class="cel-album-shared-card"><div class="cel-album-card-thumb">'.(!empty($row['image'])?wp_get_attachment_image($row['image'],'thumbnail'):'<span class="dashicons dashicons-format-image"></span>').'</div><div><strong>'.esc_html($label).'</strong><small>Création de '.esc_html(get_the_title($owner)).' · '.($public?'Publiée':'Privée').'</small></div><button type="button" class="button cel-album-shared-open">Ouvrir</button><dialog class="cel-album-shared-dialog"><div class="cel-album-dialog-head"><strong>'.esc_html($label).'</strong><button type="button" class="button cel-album-shared-close" aria-label="Fermer">×</button></div>'.(!empty($row['image'])?wp_get_attachment_image($row['image'],'large'):'').'<p>'.esc_html($row['description']??'').'</p><a class="button button-primary" href="'.esc_url($url).'">Modifier la création d’origine</a></dialog></article>';
+   }echo '</section>';
+  }
   if($workshop){
    echo '<input type="hidden" name="cel_album_workshop" value="1"><div class="cel-album-savebar"><span class="cel-album-save-state" role="status">'.($photos!==self::album($p->ID)?'Album enregistré · modifications privées':'Album photo').'</span><button type="button" class="button cel-album-save"'.(!$p->ID?' disabled':'').'>Enregistrer l’album</button>';
 
@@ -228,7 +251,7 @@ final class Celestin_Town {
  }
  static function album_row($i,$a,$workshop=false,$public=null,$canPublish=false){
   $id=absint($a['image']??0);$n='cel_album['.$i.']';$key=$a['key']??'photo-INDEX';
-  ?><div class="cel-album-row" data-photo-key="<?php echo esc_attr($key); ?>" style="display:grid;grid-template-columns:120px 1fr;gap:15px;padding:14px;border:1px solid #ead5bb;border-radius:10px;margin-bottom:12px;background:#fffaf4"><div><img style="width:100%;aspect-ratio:1;object-fit:contain" src="<?php echo esc_url($id?wp_get_attachment_image_url($id,'thumbnail'):''); ?>" <?php if(!$id)echo 'hidden'; ?>><input type="hidden" name="<?php echo esc_attr($n.'[image]'); ?>" value="<?php echo $id; ?>"><input type="hidden" name="<?php echo esc_attr($n.'[key]'); ?>" value="<?php echo esc_attr($key); ?>"><button type="button" class="button cel-album-pick">Choisir l’image</button></div><div><label>Nom de la photo<input class="widefat" name="<?php echo esc_attr($n.'[title]'); ?>" value="<?php echo esc_attr($a['title']??''); ?>"></label><p><label>Description<textarea class="widefat" rows="3" name="<?php echo esc_attr($n.'[description]'); ?>"><?php echo esc_textarea($a['description']??''); ?></textarea></label></p><?php foreach(['categorie'=>'Thèmes','saison'=>'Saisons','mois'=>'Mois','evenement'=>'Événements'] as $key=>$label):
+  ?><div class="cel-album-row" data-photo-key="<?php echo esc_attr($key); ?>"><?php if($workshop): ?><article class="cel-album-card"><div class="cel-album-card-top"><div class="cel-album-card-thumb"><img alt="" hidden><span class="dashicons dashicons-format-image"></span></div><div class="cel-album-card-copy"><strong class="cel-album-card-title"></strong><small class="cel-album-card-status"></small></div><button type="button" class="button cel-album-open">Ouvrir</button></div><div class="cel-album-card-progress"><span class="cel-album-card-count"></span><span class="cel-album-meter"><i></i></span><strong class="cel-album-card-pct"></strong></div><div class="cel-album-card-actions"><button type="button" class="button button-primary cel-album-card-publish" hidden>Publier</button><button type="button" class="button cel-album-card-delete" title="Supprimer" aria-label="Supprimer"><span class="dashicons dashicons-trash"></span></button></div></article><dialog class="cel-album-editor-dialog" aria-label="Fiche illustration"><div class="cel-album-dialog-head"><strong class="cel-album-dialog-title">Illustration</strong><button type="button" class="button cel-album-close" aria-label="Fermer">×</button></div><?php endif; ?><div class="cel-album-editor-grid"><div class="cel-album-editor-media"><img style="width:100%;aspect-ratio:1;object-fit:contain" src="<?php echo esc_url($id?wp_get_attachment_image_url($id,'thumbnail'):''); ?>" <?php if(!$id)echo 'hidden'; ?>><input type="hidden" name="<?php echo esc_attr($n.'[image]'); ?>" value="<?php echo $id; ?>"><input type="hidden" name="<?php echo esc_attr($n.'[key]'); ?>" value="<?php echo esc_attr($key); ?>"><button type="button" class="button cel-album-pick">Choisir l’image</button></div><div class="cel-album-editor-fields"><label>Nom de l’illustration<input class="widefat" name="<?php echo esc_attr($n.'[title]'); ?>" value="<?php echo esc_attr($a['title']??''); ?>"></label><p><label>Description<textarea class="widefat" rows="3" name="<?php echo esc_attr($n.'[description]'); ?>"><?php echo esc_textarea($a['description']??''); ?></textarea></label></p><?php foreach(['categorie'=>'Thèmes','saison'=>'Saisons','mois'=>'Mois','evenement'=>'Événements'] as $key=>$label):
     $terms=get_terms(['taxonomy'=>Celestin_Library::TAX[$key],'hide_empty'=>false]);$selected=array_map('absint',(array)($a[$key]??[]));
     $taxonomy=Celestin_Library::TAX[$key];$fieldName=$n.'['.$key.'][]';$object=get_taxonomy($taxonomy);
     $fixed=in_array($key,['saison','mois'],true);$tag=$fixed?'div':'details';
@@ -240,7 +263,7 @@ final class Celestin_Town {
      echo '<div class="cel-album-term-create" data-taxonomy="'.esc_attr($taxonomy).'"><input type="text" class="cel-album-term-name" maxlength="150" placeholder="'.esc_attr('Ajouter : '.$singular).'" aria-label="'.esc_attr('Nom du nouveau terme : '.$singular).'"><button type="button" class="button cel-album-term-add">+ Ajouter</button><small class="cel-album-term-message" role="status" aria-live="polite"></small></div>';
     }
     echo '</'.$tag.'>';
-  endforeach; if($workshop): ?><div class="cel-album-photo-actions"><small class="cel-album-photo-status"><?php echo $public?($public===$a?'Publiée':'Modifications privées'):'Brouillon'; ?></small><?php if($canPublish): ?><button type="button" class="button button-primary cel-album-photo-publish"><?php echo $public?'Mettre à jour cette photo':'Publier cette photo'; ?></button><button type="button" class="button cel-album-photo-unpublish" <?php if(!$public)echo 'hidden'; ?>>Retirer du site</button><?php endif; ?><button type="button" class="button cel-album-remove">Retirer</button></div><?php else: ?><button type="button" class="button cel-album-remove">Retirer</button><?php endif; ?></div></div><?php
+  endforeach; if($workshop): ?><details class="cel-album-tax-group cel-album-characters"><summary><strong>Personnages associés</strong></summary><div class="cel-album-term-choices"><?php foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>['publish','draft','private','pending','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $person){if(!current_user_can('edit_post',$person->ID))continue;echo '<label class="cel-album-character-option" data-character-id="'.esc_attr($person->ID).'"><input type="checkbox" name="'.esc_attr($n.'[characters][]').'" value="'.esc_attr($person->ID).'"'.checked(in_array((int)$person->ID,array_map('intval',(array)($a['characters']??[])),true),true,false).'> '.esc_html($person->post_title?:'Sans titre').'</label>';} ?></div><small>L’illustration publiée apparaîtra aussi dans les albums des personnages sélectionnés.</small></details><?php endif; ?></div><?php if($workshop): ?><aside class="cel-album-editor-workflow"><h3>Étapes de création</h3><strong class="cel-album-editor-pct">0 %</strong><div class="cel-album-meter"><i></i></div><p class="cel-album-editor-count">0 / 6 étapes validées</p><?php foreach(self::album_steps() as $step=>$label): ?><label class="cel-album-workflow-row"><span><?php echo esc_html($label); ?></span><select name="<?php echo esc_attr($n.'[workflow]['.$step.']'); ?>" data-album-step="<?php echo esc_attr($step); ?>"><?php foreach(self::album_statuses() as $value=>$text)echo '<option value="'.esc_attr($value).'"'.selected(self::album_workflow($a)[$step],$value,false).'>'.esc_html($text).'</option>'; ?></select></label><?php endforeach; ?><small>Validation manuelle uniquement.</small></aside><?php endif; ?></div><?php if($workshop): ?><div class="cel-album-photo-actions"><small class="cel-album-photo-status"><?php echo $public?($public===$a?'Publiée':'Modifications privées'):'Brouillon'; ?></small><?php if($canPublish): ?><button type="button" class="button button-primary cel-album-photo-publish"><?php echo $public?'Mettre à jour cette photo':'Publier cette photo'; ?></button><button type="button" class="button cel-album-photo-unpublish" <?php if(!$public)echo 'hidden'; ?>>Retirer du site</button><?php endif; ?><button type="button" class="button button-primary cel-album-dialog-save">Enregistrer les modifications</button></div></dialog><?php else: ?><button type="button" class="button cel-album-remove">Retirer</button><?php endif; ?></div><?php
  }
  static function position_box($p){
   wp_nonce_field('cel_position_save','cel_position_nonce');
@@ -259,14 +282,15 @@ final class Celestin_Town {
   }
   if($p->post_type==='cel_lieu'&&isset($_POST['cel_position_nonce'])&&wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['cel_position_nonce'])),'cel_position_save'))foreach(['x','y'] as $k){$v=$_POST['cel_pos_'.$k]??'';if(is_numeric($v))update_post_meta($id,'_cel_map_'.$k,max(0,min(100,(float)$v)));else delete_post_meta($id,'_cel_map_'.$k);}
  }
- static function photos($id,$filters=[]){
-  foreach(self::album($id) as $a){
+ static function photos($id,$filters=[],$include_shared=true){
+  $rows=self::album($id);if($include_shared)foreach(self::shared_album($id) as $entry)$rows[]=$entry['row'];
+  foreach($rows as $a){
    foreach($filters as $key=>$term)if($term&&!in_array($term,array_map('absint',(array)($a[$key]??[])),true))continue 2;
    $url=wp_get_attachment_image_url($a['image'],'full');if(!$url)continue;
    echo '<figure class="cel-town-photo"><a href="'.esc_url($url).'" target="_blank" rel="noopener">'.wp_get_attachment_image($a['image'],'medium_large',false,['loading'=>'lazy']).'</a><figcaption><strong>'.esc_html($a['title']).'</strong><p>'.nl2br(esc_html($a['description'])).'</p>'.self::photo_tags($a).'<a href="'.esc_url(get_permalink($id)).'">'.esc_html(get_the_title($id)).'</a></figcaption></figure>';
   }
  }
- static function character_album($id){if(!self::album($id))return;echo '<section class="cel-detail-section"><h2>Mon album photo</h2><div class="cel-town-gallery">';self::photos($id);echo '</div></section>';}
+ static function character_album($id){if(!self::album($id)&&!self::shared_album($id))return;echo '<section class="cel-detail-section"><h2>Mon album photo</h2><div class="cel-town-gallery">';self::photos($id);echo '</div></section>';}
  static function photo_tags($a){
   $html='';foreach(['categorie','saison','mois','evenement'] as $key)foreach((array)($a[$key]??[]) as $tid){$term=get_term((int)$tid,Celestin_Library::TAX[$key]);if($term&&!is_wp_error($term))$html.='<span style="display:inline-block;background:#fff0df;color:#633619;border-radius:16px;padding:4px 9px;font-size:12px;margin:2px">'.esc_html($term->name).'</span>';}
   return $html?'<div style="margin:6px 0">'.$html.'</div>':'';
@@ -278,7 +302,7 @@ final class Celestin_Town {
    if(!is_wp_error($terms))foreach($terms as $term)echo '<option value="'.(int)$term->term_id.'"'.selected($filters[$key],$term->term_id,false).'>'.esc_html($term->name).'</option>';echo '</select></label>';
   }
   echo '<button type="submit">Filtrer</button></form><div class="cel-town-gallery">';
-  foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>'publish','numberposts'=>-1]) as $p)self::photos($p->ID,$filters);
+  foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>'publish','numberposts'=>-1]) as $p)self::photos($p->ID,$filters,false);
   echo '</div>';
  }
  static function town(){

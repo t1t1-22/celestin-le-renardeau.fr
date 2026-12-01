@@ -1545,6 +1545,20 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
     if(isset(self::story_statuses()[$status_filter])&&!in_array($status_filter,$storyStages,true))continue;$visible_count++;$stageHtml='<div class="draft-story-card-stages">';foreach($storyStages as $stage)$stageHtml.='<span class="draft-status" data-status="'.esc_attr($stage).'">'.esc_html(self::story_statuses()[$stage]).'</span>';$stageHtml.='</div>';
     echo '<article class="draft-panel draft-fold-card draft-story-card"><a class="draft-card-link draft-fold-main" href="'.esc_url(self::url(['id'=>$row->ID])).'"><div class="draft-story-card-heading">'.self::card_top_terms($d['terms']??[],$terms_by_tax).'<div class="draft-story-card-title"><h2>'.esc_html($row->post_title).'</h2>'.self::story_card_thumbnail($d).'</div>'.$stageHtml.'</div>'.self::story_card_progress($d).'</a><details class="draft-card-more"><summary>Voir les détails</summary><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">'.self::card_extra_terms($d['terms']??[],$terms_by_tax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"> '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' <span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span></a></article>';
    }if(!$visible_count)echo '<div class="draft-empty"><strong>Aucune histoire ici pour le moment.</strong><p>Crée une histoire ou modifie les filtres pour retrouver tes textes.</p></div>';echo '</div>';
+   // Keep an explicit migration path for audio stories created before the creative workshop.
+   $linked=[];foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'fields'=>'ids']) as $draftId){
+    $data=(array)get_post_meta($draftId,self::META,true);$publicId=absint($data['source_story_id']??0);if($publicId)$linked[$publicId]=true;
+    $previewId=absint($data['audio_preview_id']??0);if($previewId)$linked[$previewId]=true;
+   }
+   $legacy=[];foreach(get_posts(['post_type'=>'cel_histoire','post_status'=>['publish','draft','pending','private','future'],'numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $oldStory){
+    if(isset($linked[$oldStory->ID])||get_post_meta($oldStory->ID,'_cel_audio_preview_source',true)||!current_user_can('edit_post',$oldStory->ID))continue;
+    $legacy[]=$oldStory;
+   }
+   if($legacy){
+    echo '<details class="draft-pub-card" style="margin-top:16px"><summary><strong>Anciennes mini-histoires à reprendre dans l’atelier ('.count($legacy).')</strong></summary><p class="description">Rattache chaque ancienne fiche à l’atelier sans créer une nouvelle page publique.</p>';
+    foreach($legacy as $oldStory){$import=wp_nonce_url(admin_url('admin-post.php?action=cel_draft_import_story&post='.$oldStory->ID),'cel_draft_import_story_'.$oldStory->ID);echo '<div class="draft-pub-line"><strong>'.esc_html($oldStory->post_title?:'Sans titre').'</strong><a class="button" href="'.esc_url($import).'">Reprendre dans l’atelier</a></div>';}
+    echo '</details>';
+   }
    echo '</div>';return;
   }
   $d=self::shared_illustrations($p?(array)get_post_meta($id,self::META,true):[]);if(!$p)$tab='original';

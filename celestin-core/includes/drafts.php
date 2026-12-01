@@ -883,7 +883,7 @@ final class Celestin_Drafts {
   }
   if($tab==='original'){
    echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections du texte original">';
-   foreach(['classification'=>'Identité et classement','text'=>'Rédaction','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='classification'?'true':'false').'">'.esc_html($label).'</button>';
+   foreach(['classification'=>'1- Identité et classement','text'=>'2- Rédaction','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='classification'?'true':'false').'">'.esc_html($label).'</button>';
    echo '</div><section id="draft-section-text" class="draft-subpanel" role="tabpanel" hidden>';
    echo '<div class="draft-local-workflow draft-writing-inline" id="draft-writing-inline">';self::workflow_panel($d,'original');echo '</div>';
    self::editor($p?$p->post_content:'','original');

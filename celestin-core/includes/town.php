@@ -36,22 +36,74 @@ final class Celestin_Town {
  static function album($id){$a=get_post_meta($id,'_cel_character_album',true);return is_array($a)?$a:[];}
  static function album_box($p){
   wp_enqueue_media();wp_nonce_field('cel_album_save','cel_album_nonce');
-  echo '<p>Ajoute autant de photos que tu le souhaites, avec un titre, une description, des thèmes et des événements. Les photos apparaissent aussi dans la galerie de Fleuriville.</p><div id="cel-album-rows">';
+  echo '<p>Ajoute autant de photos que tu le souhaites, avec un titre, une description, des thèmes et des événements. Les photos apparaissent aussi dans la galerie de Fleuriville.</p><div id="cel-album-rows" data-term-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'">';
   foreach(self::album($p->ID) as $i=>$a)self::album_row($i,$a);
   echo '</div><button type="button" class="button button-primary" id="cel-album-add">+ Ajouter une photo</button><template id="cel-album-template">';
   self::album_row('INDEX',[]);echo '</template>';
-  ?><script>
-  (()=>{const rows=document.getElementById('cel-album-rows');let i=Date.now();document.getElementById('cel-album-add').onclick=()=>{rows.insertAdjacentHTML('beforeend',document.getElementById('cel-album-template').innerHTML.replaceAll('INDEX',String(i++)))};rows.addEventListener('click',e=>{const row=e.target.closest('.cel-album-row');if(!row)return;if(e.target.matches('.cel-album-remove'))row.remove();if(e.target.matches('.cel-album-pick')){const media=wp.media({title:'Choisir une illustration',library:{type:'image'},multiple:false});media.on('select',()=>{const a=media.state().get('selection').first().toJSON();row.querySelector('input[type=hidden]').value=a.id;const im=row.querySelector('img');im.src=a.url;im.hidden=false});media.open()}})})();
+  ?><style>
+  #cel-album-rows .cel-album-tax-group{border:1px solid #e8dfd3;border-radius:7px;background:#fffdfa;padding:8px 10px}
+  #cel-album-rows .cel-album-tax-group summary{cursor:pointer;color:#75421f}
+  #cel-album-rows .cel-album-term-choices{display:flex;gap:6px;flex-wrap:wrap;padding:9px 0}
+  #cel-album-rows .cel-album-term-choices label{display:inline-flex;align-items:center;gap:3px;padding:4px 7px;border:1px solid #e8dfd3;border-radius:6px;background:#fff;color:#543b2b}
+  #cel-album-rows .cel-album-term-choices input{margin:0;accent-color:#75421f}
+  #cel-album-rows .cel-album-term-create{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-top:1px solid #eee6dc;padding:8px 0 0}
+  #cel-album-rows .cel-album-term-create input{flex:1;min-width:120px;border:1px solid #dfd5c9;border-radius:6px}
+  #cel-album-rows .cel-album-term-create input:focus{border-color:#75421f;box-shadow:0 0 0 1px #75421f}
+  #cel-album-rows .cel-album-term-add{background:#75421f;color:#fff;border-color:#75421f;border-radius:6px}
+  #cel-album-rows .cel-album-term-message{flex-basis:100%;color:#75421f}
+  #cel-album-rows .cel-album-term-message:empty{display:none}
+  </style><script>
+  (()=>{
+   const rows=document.getElementById('cel-album-rows'),template=document.getElementById('cel-album-template');
+   let i=Date.now();
+   document.getElementById('cel-album-add').onclick=()=>{rows.insertAdjacentHTML('beforeend',template.innerHTML.replaceAll('INDEX',String(i++)))};
+   async function addTerm(box){
+    const input=box.querySelector('.cel-album-term-name'),button=box.querySelector('.cel-album-term-add'),message=box.querySelector('.cel-album-term-message'),name=input.value.trim();
+    if(button.disabled)return;
+    if(!name){message.textContent='Indique un nom.';input.focus();return;}
+    button.disabled=true;message.textContent='Création…';
+    try{
+     const body=new URLSearchParams({action:'cel_draft_term',nonce:rows.dataset.termNonce,taxonomy:box.dataset.taxonomy,name});
+     const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body});const result=await response.json();
+     if(!response.ok||!result.success)throw Error(typeof result.data==='string'?result.data:'Création impossible.');
+     const term=result.data;if(!Number(term.id)||!term.name)throw Error('Création impossible.');
+     for(const container of [rows,template.content]){
+      container.querySelectorAll('.cel-album-tax-group').forEach(group=>{
+       if(group.dataset.taxonomy!==box.dataset.taxonomy)return;
+       const list=group.querySelector('.cel-album-term-choices');let choice=[...list.querySelectorAll('input[type=checkbox]')].find(el=>el.value===String(term.id));
+       if(!choice){
+        const label=document.createElement('label');choice=document.createElement('input');choice.type='checkbox';choice.name=group.dataset.fieldName;choice.value=String(term.id);label.append(choice,document.createTextNode(' '+term.name));list.append(label);
+       }
+       if(group===box.closest('.cel-album-tax-group')){choice.checked=true;choice.dispatchEvent(new Event('change',{bubbles:true}));}
+      });
+     }
+     input.value='';message.textContent='✓ Ajouté et sélectionné';
+    }catch(error){message.textContent=error.message||'Création impossible.';}finally{button.disabled=false;}
+   }
+   rows.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('.cel-album-term-name')){e.preventDefault();void addTerm(e.target.closest('.cel-album-term-create'));}});
+   rows.addEventListener('click',e=>{
+    const row=e.target.closest('.cel-album-row');if(!row)return;
+    if(e.target.closest('.cel-album-term-add')){void addTerm(e.target.closest('.cel-album-term-create'));return;}
+    if(e.target.matches('.cel-album-remove'))row.remove();
+    if(e.target.matches('.cel-album-pick')){const media=wp.media({title:'Choisir une illustration',library:{type:'image'},multiple:false});media.on('select',()=>{const a=media.state().get('selection').first().toJSON();row.querySelector('input[type=hidden]').value=a.id;const im=row.querySelector('img');im.src=a.url;im.hidden=false});media.open()}
+   });
+  })();
   </script><?php
  }
  static function album_row($i,$a){
   $id=absint($a['image']??0);$n='cel_album['.$i.']';
   ?><div class="cel-album-row" style="display:grid;grid-template-columns:120px 1fr;gap:15px;padding:14px;border:1px solid #ead5bb;border-radius:10px;margin-bottom:12px;background:#fffaf4"><div><img style="width:100%;aspect-ratio:1;object-fit:contain" src="<?php echo esc_url($id?wp_get_attachment_image_url($id,'thumbnail'):''); ?>" <?php if(!$id)echo 'hidden'; ?>><input type="hidden" name="<?php echo esc_attr($n.'[image]'); ?>" value="<?php echo $id; ?>"><button type="button" class="button cel-album-pick">Choisir l’image</button></div><div><label>Nom de la photo<input class="widefat" name="<?php echo esc_attr($n.'[title]'); ?>" value="<?php echo esc_attr($a['title']??''); ?>"></label><p><label>Description<textarea class="widefat" rows="3" name="<?php echo esc_attr($n.'[description]'); ?>"><?php echo esc_textarea($a['description']??''); ?></textarea></label></p><?php foreach(['categorie'=>'Thèmes','saison'=>'Saisons','mois'=>'Mois','evenement'=>'Événements'] as $key=>$label):
     $terms=get_terms(['taxonomy'=>Celestin_Library::TAX[$key],'hide_empty'=>false]);$selected=array_map('absint',(array)($a[$key]??[]));
-    echo '<details style="margin:8px 0"><summary><strong>'.esc_html($label).'</strong></summary><div style="display:flex;gap:10px;flex-wrap:wrap;padding:8px 0">';
+    $taxonomy=Celestin_Library::TAX[$key];$fieldName=$n.'['.$key.'][]';$object=get_taxonomy($taxonomy);
+    echo '<details class="cel-album-tax-group" data-taxonomy="'.esc_attr($taxonomy).'" data-field-name="'.esc_attr($fieldName).'" style="margin:8px 0"><summary><strong>'.esc_html($label).'</strong></summary><div class="cel-album-term-choices">';
     if(!is_wp_error($terms))foreach($terms as $term)echo '<label><input type="checkbox" name="'.esc_attr($n.'['.$key.'][]').'" value="'.(int)$term->term_id.'"'.checked(in_array((int)$term->term_id,$selected,true),true,false).'> '.esc_html($term->name).'</label>';
-    echo '</div></details>';
-  endforeach; ?><p><a href="<?php echo esc_url(admin_url('edit-tags.php?taxonomy='.Celestin_Library::TAX['categorie'].'&post_type=cel_livre')); ?>" target="_blank" rel="noopener">Gérer les thèmes existants ou en créer</a></p><button type="button" class="button cel-album-remove">Retirer</button></div></div><?php
+    echo '</div>';
+    if($object&&current_user_can('manage_options')&&current_user_can($object->cap->manage_terms)){
+     $singular=['categorie'=>'thème','saison'=>'saison','mois'=>'mois','evenement'=>'événement'][$key];
+     echo '<div class="cel-album-term-create" data-taxonomy="'.esc_attr($taxonomy).'"><input type="text" class="cel-album-term-name" maxlength="150" placeholder="'.esc_attr('Ajouter : '.$singular).'" aria-label="'.esc_attr('Nom du nouveau terme : '.$singular).'"><button type="button" class="button cel-album-term-add">+ Ajouter</button><small class="cel-album-term-message" role="status" aria-live="polite"></small></div>';
+    }
+    echo '</details>';
+  endforeach; ?><button type="button" class="button cel-album-remove">Retirer</button></div></div><?php
  }
  static function position_box($p){
   wp_nonce_field('cel_position_save','cel_position_nonce');

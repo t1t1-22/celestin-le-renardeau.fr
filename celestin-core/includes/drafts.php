@@ -836,7 +836,13 @@ final class Celestin_Drafts {
    echo '</nav>';
   }
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
-  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div></div>';
+  wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'">';
+  if($tab==='original'){
+   echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections du texte original">';
+   foreach(['classification'=>'1- Identité et classement','text'=>'2- Rédaction','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='classification'?'true':'false').'">'.esc_html($label).'</button>';
+   echo '</div>';
+  }
+  echo '<div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div></div>';
   $nextStats=self::workflow_stats($d,(self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book')||!empty($d['illustrations']))?self::workflow_scope($d,'all'):self::workflow_scope($d,'original'));
   $nextLabel=$nextStats['next']?:((self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book'))?'Toutes les étapes sont validées':'Choisir une adaptation, si souhaité');
   $nextGroup=$nextStats['phase']??'';
@@ -882,9 +888,7 @@ final class Celestin_Drafts {
    echo '</div><button type="button" class="button" id="cel-add-activity">+ Ajouter une activité</button><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder');echo '</template>';
   }
   if($tab==='original'){
-   echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections du texte original">';
-   foreach(['classification'=>'1- Identité et classement','text'=>'2- Rédaction','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='classification'?'true':'false').'">'.esc_html($label).'</button>';
-   echo '</div><section id="draft-section-text" class="draft-subpanel" role="tabpanel" hidden>';
+   echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel" hidden>';
    echo '<div class="draft-local-workflow draft-writing-inline" id="draft-writing-inline">';self::workflow_panel($d,'original');echo '</div>';
    self::editor($p?$p->post_content:'','original');
    echo '</section><section id="draft-section-classification" class="draft-subpanel draft-identity-panel" role="tabpanel">';

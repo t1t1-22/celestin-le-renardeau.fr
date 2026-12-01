@@ -938,7 +938,7 @@ final class Celestin_Drafts {
    foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'"'.($tab===$k?' aria-current="page"':'').'><span class="dashicons dashicons-'.esc_attr($tabIcons[$k]??'admin-page').'" aria-hidden="true"></span><span>'.esc_html($label).'</span></a>';
    echo '</nav>';
   }
-  echo '<div class="draft-panel'.($tab==='audio'?' draft-audio-panel':'').'"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
+  echo '<div class="draft-panel'.($tab==='audio'?' draft-audio-panel':'').'"><form method="post" data-autosave-url="'.esc_url(admin_url('admin-ajax.php','relative')).'" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="draft_creation_token" value="'.esc_attr(wp_generate_uuid4()).'"><input type="hidden" name="audio_cover_creation_token" value="'.esc_attr(wp_generate_uuid4()).'"><input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><input type="hidden" name="draft_subsection" value="'.esc_attr(sanitize_key($_GET['section']??'')).'">';
   if($tab==='original')echo '<div class="draft-stable-header is-writing">';
   if($tab==='audio'){
@@ -1827,7 +1827,7 @@ final class Celestin_Drafts {
  const autoForm=root.querySelector('.draft-panel>form'),autoIndicator=root.querySelector('.draft-autosave-indicator');
  if(autoForm&&autoIndicator){
   let saved=null,observed=null,changedAt=0,inFlight=null,leaving=false,nativeSubmit=false,lastError=0;
-  const endpoint=window.ajaxurl||'admin-ajax.php';
+  const endpoint=autoForm.dataset.autosaveUrl||window.ajaxurl||'admin-ajax.php';
   const idField=autoForm.querySelector('[name="id"]');
   function snapshot(){
    if(window.tinymce){const marker=autoForm.querySelector('.cel-wordcount');const ed=marker&&tinymce.get(marker.dataset.editor);if(ed&&!ed.isHidden()&&ed.initialized)ed.save();}
@@ -1883,7 +1883,7 @@ final class Celestin_Drafts {
    const submitter=e.submitter;
    e.preventDefault();if(leaving)return;leaving=true;
    const ok=await flushAll();if(!ok){leaving=false;return;}
-   if((submitter?.value||'save')==='save'){leaving=false;show('saved','✓ Modifications enregistrées');return;}
+   if((submitter?.value||'save')==='save'&&autoForm.querySelector('[name="tab"]')?.value!=='activities'){leaving=false;show('saved','✓ Modifications enregistrées');return;}
    nativeSubmit=true;autoForm.requestSubmit(submitter||undefined);
   });
   root.addEventListener('click',async e=>{
@@ -1893,7 +1893,7 @@ final class Celestin_Drafts {
    e.preventDefault();if(leaving)return;leaving=true;
    if(await flushAll())window.location.assign(link.href);else leaving=false;
   });
-  window.addEventListener('beforeunload',e=>{if(snapshot().key!==saved||inFlight){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('beforeunload',e=>{if(!nativeSubmit&&(snapshot().key!==saved||inFlight)){e.preventDefault();e.returnValue='';}});
  }
  });
  </script>

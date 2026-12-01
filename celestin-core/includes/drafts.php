@@ -798,7 +798,7 @@ final class Celestin_Drafts {
   }
   if($tab==='activities'){
    $errors=get_transient('cel_draft_activity_errors_'.get_current_user_id());if($errors){delete_transient('cel_draft_activity_errors_'.get_current_user_id());echo '<div class="notice notice-warning"><p>'.esc_html(implode(' ',$errors)).'</p></div>';}
-   echo '<h2>Activités liées à l’histoire</h2><p>Chaque illustration enregistrée prépare un coloriage. Tu peux aussi ajouter des jeux et d’autres activités indépendantes. « Prêt à publier » crée ou met à jour une fiche WordPress en brouillon.</p><div id="cel-activity-rows">';
+   echo '<h2>Activités liées à l’histoire</h2><div id="cel-activity-rows">';
    $keys=array_unique(array_merge(array_keys((array)($d['illustrations']??[])),array_keys((array)($d['activities']??[]))));
    if(!$keys)echo '<div class="draft-empty">Ajoute et enregistre tes illustrations pour préparer les activités.</div>';
    foreach($keys as $key)self::activity_row($d,$key);

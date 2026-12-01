@@ -953,6 +953,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-progress.draft-local-workflow .draft-workflow-row[data-future=true],.cel-drafts .draft-cover-task .draft-cover-subtask[data-future=true]{border:1px solid #dedede!important;box-shadow:none!important;outline:none}
 .cel-drafts .draft-audio-library-fields{border:0;padding:0;margin:16px 0 0;min-width:0}.cel-drafts .draft-audio-library-fields:disabled{opacity:.55}
 .cel-drafts .draft-audio-library h3{margin:0 0 9px;color:#75421f;font-size:14px}.cel-drafts .draft-audio-library #cel-audio-rows{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}.cel-drafts .draft-audio-role-group{border:1px solid #e6ddd3;border-radius:9px;padding:9px;background:#faf7f1;min-width:0}.cel-drafts .draft-audio-role-group[hidden],.cel-drafts .draft-audio-role-empty[hidden]{display:none!important}.cel-drafts .draft-audio-role-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#75421f;font-size:13px;margin:0 0 7px}.cel-drafts .draft-audio-role-head .button,.cel-drafts .draft-audio-library #cel-add-audio{font-size:12px;min-height:28px;line-height:24px;padding:0 8px}.cel-drafts .draft-audio-library #cel-add-audio{margin-top:8px}.cel-drafts .draft-audio-role-rows{display:grid;gap:6px;min-width:0}.cel-drafts .draft-audio-role-empty{font-size:12px;color:#82766b;margin:4px 0}.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact{background:#fff;border:1px solid #e8dfd3;border-radius:7px;padding:8px!important}.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-summary{gap:6px;grid-template-columns:24px minmax(0,1fr) 28px 28px}.cel-drafts .draft-audio-library .draft-audio-summary .button{width:28px;height:28px;min-height:28px;padding:0}.cel-drafts .draft-audio-library .draft-audio-summary audio{width:100%;height:34px}.cel-drafts .draft-audio-library .draft-audio-title strong{font-size:13px}.cel-drafts .draft-audio-library .draft-audio-meta{gap:6px;margin:6px 0}.cel-drafts .draft-audio-library .draft-audio-meta label{font-size:12px}.cel-drafts .draft-audio-library .draft-audio-meta select,.cel-drafts .draft-audio-library .draft-audio-checks select{min-height:28px;height:28px;font-size:12px;padding:0 20px 0 6px}.cel-drafts .draft-audio-library .draft-audio-annotations{min-width:0}.cel-drafts .draft-audio-library .draft-annotation{display:flex;flex-wrap:wrap;gap:4px}.cel-drafts .draft-audio-library .draft-annotation textarea{flex:1 1 100%;min-width:0}
+.cel-drafts .draft-audio-library-fields[hidden],.cel-drafts .draft-audio-header .draft-writing-identity[hidden]{display:none!important}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1008,11 +1009,11 @@ final class Celestin_Drafts {
    echo '</div>';
   }
   echo '<div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div>';
-  if($tab==='original'){
+  if(in_array($tab,['original','audio'],true)){
    echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></div><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div>';
   }
   if($tab==='audio'){
-   echo '<fieldset id="draft-section-files" class="draft-audio-library-fields" role="tabpanel" aria-label="Fichiers audio et notes" '.disabled(!$enabled,true,false).'>';
+   echo '<fieldset id="draft-section-files" class="draft-audio-library-fields" role="tabpanel" aria-label="Fichiers audio et notes" hidden '.disabled(!$enabled,true,false).'>';
    self::audio_panel($d);echo '</fieldset>';
   }
   echo '</div>';
@@ -1043,7 +1044,7 @@ final class Celestin_Drafts {
    echo '</fieldset></div></div>';
   }else echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div></div>';
   if($tab==='info')self::classification_panel($d);
-  if($tab==='original'){
+  if(in_array($tab,['original','audio'],true)){
    echo '<dialog class="draft-identity-dialog draft-identity-panel" aria-labelledby="draft-identity-title"><div class="draft-identity-dialog-head"><h2 id="draft-identity-title">Identité et classement</h2><button type="button" class="button draft-identity-close" aria-label="Fermer">×</button></div>';
    self::classification_panel($d,true);
    echo '<div class="draft-format-choice"><h3>Formats envisagés</h3>'.($tab==='original'?'<input type="hidden" name="draft_destinations_present" value="1">':'').'';
@@ -1352,7 +1353,7 @@ final class Celestin_Drafts {
    subTabs.forEach(b=>b.setAttribute('aria-selected',String(b.dataset.section===section)));
    root.querySelectorAll('.draft-subpanel').forEach(p=>p.hidden=p.id!=='draft-section-'+section);
    const panel=root.querySelector('#draft-section-'+section);
-   const library=root.querySelector('.draft-audio-library-fields');if(library)library.classList.toggle('is-files-section',section==='files');
+   const library=root.querySelector('.draft-audio-library-fields');if(library){const files=section==='files';library.hidden=!files;library.classList.toggle('is-files-section',files);if(identity)identity.hidden=files;}
    if(section==='progress'||section==='files'||section==='classification')panel?.querySelectorAll('details').forEach(d=>d.open=true);
    if(section==='text')requestAnimationFrame(()=>scheduleDraftResize());
   }

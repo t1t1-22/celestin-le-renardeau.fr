@@ -410,6 +410,9 @@ final class Celestin_Drafts {
   if($id)$post['ID']=$id;
   $id=wp_insert_post(wp_slash($post),true);if(is_wp_error($id))wp_die(esc_html($id->get_error_message()));
   if($tab==='original'&&$old!==$body)$d['history'][]=['id'=>wp_generate_uuid4(),'date'=>current_time('mysql'),'tab'=>'original','content'=>$old];
+  if($tab==='original'&&isset($v['draft_destinations_present'])){
+   foreach(['audio','book'] as $kind)$d['adaptation_enabled'][$kind]=!empty($v['draft_destinations'][$kind]);
+  }
   if(in_array($tab,['audio','book'],true)&&isset($v['adaptation_toggle_present'])){
    $d['adaptation_enabled'][$tab]=!empty($v['adaptation_enabled']);
    if(!empty($v['adaptation_enabled'])&&isset(self::statuses()[sanitize_key($v['adaptation_status']??'')]))$d['adaptation_status'][$tab]=sanitize_key($v['adaptation_status']);
@@ -648,13 +651,14 @@ final class Celestin_Drafts {
    $terms=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(is_wp_error($terms))$terms=[];
    $selected=array_map('absint',(array)($d['terms'][$tax]??[]));
    $values=[];foreach($terms as $term)$values[]=['id'=>(int)$term->term_id,'name'=>$term->name];
-   $valid=array_values(array_intersect($selected,array_column($values,'id')));if($valid)$filled++;
+   $valid=array_values(array_intersect($selected,array_column($values,'id')));if($valid||$tax==='cel_book_event')$filled++;
    $groups[]=[$tax,$label,$values,$valid];
   }
   echo '<details class="draft-classification"><summary><span class="dashicons dashicons-tag" aria-hidden="true"></span><strong>Classement de l’histoire</strong><span class="draft-classification-count">'.esc_html($filled.' / '.count($groups).' rubriques renseignées').'</span><span class="dashicons dashicons-arrow-down-alt2 draft-classification-arrow" aria-hidden="true"></span></summary><input type="hidden" name="draft_classification_present" value="1"><div class="draft-classification-grid">';
   foreach($groups as [$tax,$label,$values,$selected]){
    echo '<fieldset class="draft-tax-picker" data-tax="'.esc_attr($tax).'" data-label="'.esc_attr($label).'" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'" data-options="'.esc_attr(wp_json_encode($values)).'"><legend>'.esc_html($label).'</legend><div class="draft-tax-selected">';
    foreach($values as $term)if(in_array($term['id'],$selected,true))echo '<span class="draft-tax-token"><input type="hidden" name="terms['.esc_attr($tax).'][]" value="'.esc_attr($term['id']).'"><span>'.esc_html($term['name']).'</span><button type="button" class="draft-tax-remove" aria-label="'.esc_attr('Retirer '.$term['name']).'">×</button></span>';
+   if($tax==='cel_book_event'&&!$selected)echo '<span class="draft-event-none">Aucun</span>';
    echo '</div><div class="draft-tax-search-wrap"><input type="search" class="draft-tax-query" placeholder="Rechercher ou ajouter…" autocomplete="off" aria-label="'.esc_attr($label).'"><div class="draft-tax-results" hidden></div></div><span class="draft-tax-message" role="status"></span></fieldset>';
   }
   echo '</div></details><dialog class="draft-classification-dialog"><h2>Classement à compléter</h2><p>Il manque encore : <strong class="draft-missing-labels"></strong>.</p><p>Tu peux compléter ces informations maintenant ou enregistrer ton ébauche sans les renseigner.</p><div class="draft-dialog-actions"><button type="button" class="button draft-save-anyway">Enregistrer quand même</button><button type="button" class="button button-primary draft-complete-classification">Compléter le classement</button></div></dialog>';
@@ -713,7 +717,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-heading label{font-size:12px;font-weight:600;color:#75675b;display:block;margin-bottom:6px}
 .cel-drafts .draft-title-field input[type=text]{font-size:25px;line-height:1.4;font-weight:600;border:0;border-bottom:1px solid #e9ded3;box-shadow:none;padding:7px 3px;color:#493327;border-radius:0;background:transparent}
 .cel-drafts .draft-title-field input[type=text]:focus{border-bottom-color:#b86c32;box-shadow:0 1px 0 #b86c32}
-.cel-drafts .draft-progress-field p{margin:0}.cel-drafts select.draft-editorial-status,.cel-drafts select.draft-progress-select,.cel-drafts select.draft-illustration-status,.cel-drafts select.draft-activity-status{font-weight:600;min-width:125px;padding-right:24px}.cel-drafts select.draft-editorial-status:disabled{opacity:1}.cel-drafts select option{font-weight:500}.cel-drafts .draft-workflow>.draft-workflow-meter{display:none}.cel-drafts .draft-workflow-top{margin:8px 0 16px;gap:14px;padding:12px;background:#fcf8f3;border:1px solid #e8dfd3;border-radius:10px}.cel-drafts .draft-workflow-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.cel-drafts .draft-phase-label{background:#fff0df;color:#a85722;padding:5px 8px;border-radius:6px;font-size:12px;font-weight:600}.cel-drafts .draft-phase-label[data-done=true]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-workflow-top .draft-workflow-totals{flex-direction:row;align-items:center;gap:8px}.cel-drafts .draft-workflow-top .draft-workflow-percent{font-size:22px}.cel-drafts .draft-audio-checks{display:grid;gap:8px;margin:8px 0}.cel-drafts .draft-audio-checks[hidden]{display:none!important}.cel-drafts .draft-audio-checks .draft-editorial-label{justify-content:space-between;font-size:13px}.cel-drafts .draft-cover-workspace[hidden],.cel-drafts .draft-reference-download[hidden]{display:none!important}.cel-drafts .draft-cover-drawing{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr);gap:16px}.cel-drafts .draft-cover-assets{display:flex;flex-wrap:wrap;align-items:start;gap:12px}.cel-drafts .draft-cover-assets .draft-media-slot{flex:1;min-width:150px}.cel-drafts .draft-cover-assets .media-preview{min-height:80px}.cel-drafts .draft-cover-assets img{max-height:140px;object-fit:contain}.cel-drafts .draft-cover-milestones{display:grid;gap:7px;margin-top:12px}.cel-drafts .draft-cover-milestones span{font-size:13px;color:#786354}.cel-drafts .draft-cover-milestones span[data-done=true]{color:#2f6a3b}.cel-drafts .draft-cover-milestones span[data-current=true]{color:#a85722;font-weight:600}@media(max-width:850px){.cel-drafts .draft-cover-drawing{grid-template-columns:1fr}}.cel-drafts .draft-act-title~.draft-coloring-indicator{display:inline-flex;align-self:flex-start;width:fit-content;margin-top:4px;white-space:normal}.cel-drafts .draft-coloring-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}.cel-drafts .draft-coloring-indicator{font-size:12px;font-weight:600;color:#a85722;background:#fff0df;border-radius:6px;padding:5px 8px}.cel-drafts .draft-coloring-indicator[data-ready="1"]{color:#2f6a3b;background:#e5f5e8}.cel-drafts .draft-coloring-import{font-size:12px}
+.cel-drafts .draft-progress-field p{margin:0}.cel-drafts .draft-title-next{min-width:180px;max-width:320px;display:grid;gap:4px;padding:8px 12px;border-left:3px solid #e98932;align-self:center}.cel-drafts .draft-title-next small{color:#786354;font-size:11px}.cel-drafts .draft-title-next strong{color:#75421f;font-size:13px}.cel-drafts .draft-format-choice{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:12px;border:1px solid #e8dfd3;border-radius:8px;margin-top:12px}.cel-drafts .draft-format-choice h3{margin:0}.cel-drafts .draft-event-none{color:#786354;font-size:13px}.cel-drafts .draft-tax-selected:has(.draft-tax-token) .draft-event-none{display:none}.cel-drafts select.draft-editorial-status,.cel-drafts select.draft-progress-select,.cel-drafts select.draft-illustration-status,.cel-drafts select.draft-activity-status{font-weight:600;min-width:125px;padding-right:24px}.cel-drafts select.draft-editorial-status:disabled{opacity:1}.cel-drafts select option{font-weight:500}.cel-drafts .draft-workflow>.draft-workflow-meter{display:none}.cel-drafts .draft-workflow-top{margin:8px 0 16px;gap:14px;padding:12px;background:#fcf8f3;border:1px solid #e8dfd3;border-radius:10px}.cel-drafts .draft-workflow-heading{display:flex;align-items:center;gap:9px;flex-wrap:wrap}.cel-drafts .draft-phase-label{background:#fff0df;color:#a85722;padding:5px 8px;border-radius:6px;font-size:12px;font-weight:600}.cel-drafts .draft-phase-label[data-done=true]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-workflow-top .draft-workflow-totals{flex-direction:row;align-items:center;gap:8px}.cel-drafts .draft-workflow-top .draft-workflow-percent{font-size:22px}.cel-drafts .draft-audio-checks{display:grid;gap:8px;margin:8px 0}.cel-drafts .draft-audio-checks[hidden]{display:none!important}.cel-drafts .draft-audio-checks .draft-editorial-label{justify-content:space-between;font-size:13px}.cel-drafts .draft-cover-workspace[hidden],.cel-drafts .draft-reference-download[hidden]{display:none!important}.cel-drafts .draft-cover-drawing{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,3fr);gap:16px}.cel-drafts .draft-cover-assets{display:flex;flex-wrap:wrap;align-items:start;gap:12px}.cel-drafts .draft-cover-assets .draft-media-slot{flex:1;min-width:150px}.cel-drafts .draft-cover-assets .media-preview{min-height:80px}.cel-drafts .draft-cover-assets img{max-height:140px;object-fit:contain}.cel-drafts .draft-cover-milestones{display:grid;gap:7px;margin-top:12px}.cel-drafts .draft-cover-milestones span{font-size:13px;color:#786354}.cel-drafts .draft-cover-milestones span[data-done=true]{color:#2f6a3b}.cel-drafts .draft-cover-milestones span[data-current=true]{color:#a85722;font-weight:600}@media(max-width:850px){.cel-drafts .draft-cover-drawing{grid-template-columns:1fr}}.cel-drafts .draft-act-title~.draft-coloring-indicator{display:inline-flex;align-self:flex-start;width:fit-content;margin-top:4px;white-space:normal}.cel-drafts .draft-coloring-line{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px}.cel-drafts .draft-coloring-indicator{font-size:12px;font-weight:600;color:#a85722;background:#fff0df;border-radius:6px;padding:5px 8px}.cel-drafts .draft-coloring-indicator[data-ready="1"]{color:#2f6a3b;background:#e5f5e8}.cel-drafts .draft-coloring-import{font-size:12px}
 .cel-drafts .draft-local-workflow .draft-workflow-group[open]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}.cel-drafts .draft-local-workflow .draft-workflow-group summary,.cel-drafts .draft-local-workflow .draft-group-meter{grid-column:1/-1}.cel-drafts .draft-local-workflow .draft-workflow-row{padding:5px 0}.cel-drafts .draft-local-workflow .draft-workflow-row select{min-height:34px}.cel-drafts .draft-cover-compact{display:flex;align-items:center;gap:14px;flex-wrap:wrap}.cel-drafts .draft-cover-status{padding:8px 0}.cel-drafts #cel-audio-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cel-drafts #cel-audio-rows .page-row{min-width:0;margin:0}.cel-drafts #cel-audio-rows .draft-audio-summary{grid-template-columns:26px minmax(0,1fr) 38px 38px}.cel-drafts #cel-audio-rows .draft-audio-summary audio{grid-column:1/-1;grid-row:2}.cel-drafts #cel-audio-rows .draft-audio-download{grid-column:3;grid-row:1}.cel-drafts #cel-audio-rows .draft-audio-gear{grid-column:4;grid-row:1}@media(max-width:1000px){.cel-drafts #cel-audio-rows,.cel-drafts .draft-local-workflow .draft-workflow-group[open]{grid-template-columns:1fr}}
 .cel-drafts .draft-workflow-top{flex-wrap:wrap}.cel-drafts .draft-workflow-top .draft-workflow-next{margin:0;padding:6px 10px;border:0;border-left:3px solid #e98932;flex:1;min-width:180px;background:transparent;gap:6px;font-size:13px}.cel-drafts .draft-workflow-totals{display:flex;align-items:flex-end;flex-direction:column;gap:2px;margin-left:auto}.cel-drafts .draft-workflow-totals small{color:#786354}
 .cel-drafts .draft-local-workflow .draft-workflow-row[hidden]{display:none!important}.cel-drafts .draft-local-workflow .draft-workflow-grid{display:block}.cel-drafts .draft-local-workflow .draft-workflow-top p{display:none}.cel-drafts .draft-workflow-grid{align-items:start}.cel-drafts .draft-text-next{color:#75421f;font-size:13px;margin:6px 0 12px}.cel-drafts .draft-illustration-row .draft-ill-milestones{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.cel-drafts .draft-ill-milestones span{font-size:11px;padding:4px 7px;border-radius:5px;background:#eee;color:#777}.cel-drafts .draft-ill-milestones span[data-done=true]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-ill-milestones span[data-current=true]{background:#fff0df;color:#a85722}
@@ -826,23 +830,27 @@ final class Celestin_Drafts {
   if($p){echo '<nav class="nav-tab-wrapper">';foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'">'.esc_html($label).'</a>';echo '</nav>';}
   echo '<div class="draft-panel"><form method="post" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><div class="draft-heading"><div class="draft-title-field"><label for="cel-draft-title">Titre de l’histoire</label><div class="draft-title-with-play">';self::quick_audio($d);echo '<input id="cel-draft-title" type="text" name="title" placeholder="Donne un titre à ton histoire…" value="'.esc_attr($p?$p->post_title:'').'">'.self::format_icons($d).'</div></div>';
-  if(in_array($tab,['original','info'],true)){
+  if(false){
    echo '<div class="draft-progress-field"><label for="cel-draft-progress">Statut d’avancement</label><select id="cel-draft-progress" class="draft-progress-select" data-status="'.esc_attr(self::status($d)).'" name="progress_status" onchange="this.dataset.status=this.value">';
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected(self::status($d),$key,false).'>'.esc_html($label).'</option>';
    echo '</select></div>';
-  }echo '</div>';
-  if(!in_array($tab,['history','audio','book','progress'],true))self::classification_panel($d);
+  }
+  $nextStats=self::workflow_stats($d,self::workflow_scope($d,'all'));
+  $nextLabel=$nextStats['next']?:((self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book'))?'Toutes les étapes sont validées':'Choisir une adaptation, si souhaité');
+  $nextGroup=$nextStats['phase']??'';
+  echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div></div>';
+  if($tab==='info')self::classification_panel($d);
   if(in_array($tab,['audio','book'],true)){
    $enabled=self::adaptation_enabled($d,$tab);
    echo '<div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>'.($tab==='audio'?'Prévoir une adaptation audio':'Prévoir une adaptation livre').'</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'>';
    echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections de l’adaptation">';
-   foreach(['text'=>'Texte','files'=>$tab==='audio'?'Fichiers audio':'Chemin de fer','artwork'=>$tab==='audio'?'Pochette audio':'Couvertures et illustrations','progress'=>'Avancement','classification'=>'Classement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
+   foreach(['text'=>'Texte','files'=>$tab==='audio'?'Fichiers audio':'Chemin de fer','artwork'=>$tab==='audio'?'Pochette audio':'Couvertures et illustrations','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
    echo '</div><section id="draft-section-progress" class="draft-subpanel" role="tabpanel" hidden>';
    $status=self::status($d,$tab);echo '<div hidden><select id="cel-adaptation-status" data-status="'.esc_attr($status).'">';
    foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status,$key,false).'>'.esc_html($label).'</option>';
    echo '</select></div>';
    self::workflow_panel($d,$tab);
-   echo '</section><section id="draft-section-classification" class="draft-subpanel" role="tabpanel" hidden>';self::classification_panel($d);echo '</section>';
+   echo '</section>';
    if($tab==='audio'){echo '<section id="draft-section-files" class="draft-subpanel" role="tabpanel" hidden>';self::audio_panel($d);echo '</section>';}
    echo '<section id="draft-section-artwork" class="draft-subpanel" role="tabpanel" hidden>';self::illustration_library($d,$tab);echo '</section>';
   
@@ -858,7 +866,18 @@ final class Celestin_Drafts {
    foreach($keys as $key)self::activity_row($d,$key);
    echo '</div><button type="button" class="button" id="cel-add-activity">+ Ajouter une activité</button><template id="cel-activity-template">';self::activity_row($d,'activity-placeholder');echo '</template>';
   }
-  if($tab==='original'){echo '<div class="draft-local-workflow">';self::workflow_panel($d,'original');echo '</div>';self::editor($p?$p->post_content:'','original');}
+  if($tab==='original'){
+   echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections du texte original">';
+   foreach(['text'=>'Rédaction','classification'=>'Identité et classement','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
+   echo '</div><section id="draft-section-text" class="draft-subpanel" role="tabpanel">';
+   self::editor($p?$p->post_content:'','original');
+   echo '</section><section id="draft-section-classification" class="draft-subpanel" role="tabpanel" hidden>';
+   self::classification_panel($d);
+   echo '<div class="draft-format-choice"><h3>Formats envisagés</h3><input type="hidden" name="draft_destinations_present" value="1">';
+   foreach(['audio'=>'Adaptation audio','book'=>'Adaptation livre'] as $kind=>$label)echo '<label><input type="checkbox" name="draft_destinations['.esc_attr($kind).']" value="1" '.checked(self::adaptation_enabled($d,$kind),true,false).'> '.esc_html($label).'</label>';
+   echo '</div></section><section id="draft-section-progress" class="draft-subpanel" role="tabpanel" hidden><div class="draft-local-workflow">';
+   self::workflow_panel($d,'original');echo '</div></section>';
+  }
   if($tab==='audio'||$tab==='book'){
    echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel"><div class="draft-editorial-toolbar">';
    self::editorial_select('adaptation_text_status',$d['adaptation_text_status'][$tab]??'todo','Statut du texte adapté');echo '</div><div class="draft-text-next" aria-live="polite"></div>';
@@ -1283,7 +1302,7 @@ final class Celestin_Drafts {
   saveForm.addEventListener('submit',e=>{
    if(skipReminder){skipReminder=false;return;}
    if(e.submitter&&e.submitter.value!=='save')return;
-   const missing=[...classification.querySelectorAll('.draft-tax-picker')].filter(g=>['cel_collection','cel_book_event'].includes(g.dataset.tax)&&!g.querySelector('.draft-tax-token'));
+   const missing=[...classification.querySelectorAll('.draft-tax-picker')].filter(g=>['cel_collection'].includes(g.dataset.tax)&&!g.querySelector('.draft-tax-token'));
    if(!missing.length)return;
    e.preventDefault();pendingSubmitter=e.submitter;
    dialog.querySelector('.draft-missing-labels').textContent=missing.map(g=>g.dataset.label).join(', ');
@@ -1292,7 +1311,7 @@ final class Celestin_Drafts {
   dialog.querySelector('.draft-save-anyway').addEventListener('click',()=>{dialog.close();skipReminder=true;saveForm.requestSubmit(pendingSubmitter||undefined);});
   dialog.querySelector('.draft-complete-classification').addEventListener('click',()=>{
    dialog.close();classification.open=true;
-   const missing=[...classification.querySelectorAll('.draft-tax-picker')].filter(g=>['cel_collection','cel_book_event'].includes(g.dataset.tax)&&!g.querySelector('.draft-tax-token'));
+   const missing=[...classification.querySelectorAll('.draft-tax-picker')].filter(g=>['cel_collection'].includes(g.dataset.tax)&&!g.querySelector('.draft-tax-token'));
    missing.forEach(g=>g.classList.add('is-missing'));missing[0]?.querySelector('.draft-tax-query')?.focus();
   });
  }

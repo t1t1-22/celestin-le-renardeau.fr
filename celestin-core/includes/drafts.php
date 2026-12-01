@@ -777,6 +777,7 @@ final class Celestin_Drafts {
    }
   }
   $d['history']=array_slice($d['history']??[],-100);
+  if(!$auto&&$tab==='audio'&&str_starts_with($action,'publish_activity_')&&self::adaptation_enabled($d,'audio')&&isset($v['audio_publication_present']))$d=self::publish_one_activity($id,$d,substr($action,17));
   if(!$auto&&$tab==='audio'&&in_array($action,['preview_audio','publish_audio','unpublish_audio'],true)){
    if(self::adaptation_enabled($d,'audio')&&isset($v['audio_publication_present']))$d=self::apply_audio_publication($id,$d,$title,$body,$action);
    else set_transient('cel_draft_publish_notice_'.get_current_user_id(),['error','Active d’abord l’adaptation audio.'],120);
@@ -785,7 +786,7 @@ final class Celestin_Drafts {
   if($auto){
    $stored=(array)get_post_meta($id,self::META,true);$savedPost=get_post($id);
    if($stored!=$d||!$savedPost||$savedPost->post_title!==$title||$savedPost->post_content!==$body)wp_send_json_error(['message'=>'Enregistrement incomplet. Réessaie.'],500);
-   wp_send_json_success(['id'=>$id,'url'=>self::url(['id'=>$id,'tab'=>$tab]),'icons'=>self::format_icons($d)]);
+   wp_send_json_success(['id'=>$id,'url'=>self::url(['id'=>$id,'tab'=>$tab]),'icons'=>self::format_icons($d),'publication_changes'=>self::publication_changes($d,$title,$body)]);
   }
   $redirect=['id'=>$id,'tab'=>$tab,'saved'=>1];
   if($tab==='original'&&in_array($action,['go_audio','go_book'],true)&&self::workflow_stats($d,self::workflow_scope($d,'original'))['pct']===100){
@@ -1197,6 +1198,8 @@ final class Celestin_Drafts {
 @media(max-width:480px){.cel-drafts .draft-pub-cover-files{grid-template-columns:repeat(2,minmax(0,1fr))}.cel-drafts .draft-pub-cover-file-preview{height:100px}.cel-drafts .draft-pub-cover-file{padding:7px}}
 .cel-drafts .draft-activity-icon-values{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap}.cel-drafts .draft-activity-icon-count{font-size:9px;line-height:1.15;font-weight:500}.cel-drafts .draft-stable-header .draft-title-with-play .draft-activity-icon-count{font-size:10px;font-weight:500}.cel-drafts .draft-cover-required{display:flex;gap:5px;align-items:center;color:#75421f;font-size:12px;margin:8px 0}
 @media(max-width:600px){.cel-drafts .draft-audio-artwork-fields .draft-cover-assets{grid-template-columns:repeat(auto-fit,minmax(min(135px,100%),1fr))}.cel-drafts .draft-audio-artwork-fields .draft-cover-assets .media-preview{height:110px}}
+.cel-drafts .draft-audio-header.is-publish-section .draft-heading{display:block!important}.cel-drafts .draft-audio-header.is-publish-section #cel-audio-progress-fields{display:none!important}.cel-drafts .draft-publish-layout{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}.cel-drafts .draft-publish-layout .draft-pub-card{padding:16px;margin-bottom:14px}.cel-drafts .draft-publish-layout .draft-pub-card h3{font-size:15px;margin-bottom:10px}.cel-drafts .draft-publish-layout .draft-pub-heading h3{margin:0}.cel-drafts .draft-publish-layout .draft-pub-heading{margin-bottom:10px}.cel-drafts .draft-pub-linked{color:#397447;font-size:12px}.cel-drafts .draft-publish-main .draft-pub-title-preview,.cel-drafts .draft-publish-main .draft-pub-summary-preview{display:block;width:100%;box-sizing:border-box;border:1px solid #e3d9cd;border-radius:7px;background:#fff;color:#5d4433;padding:9px!important;font-size:13px!important;font-weight:400!important;margin:5px 0 12px}.cel-drafts .draft-pub-content-item{display:flex;align-items:center;gap:9px;padding:10px;background:#fff;border:1px solid #e8dfd3;border-radius:8px;margin:8px 0;min-width:0}.cel-drafts .draft-pub-content-copy{flex:1;min-width:0;overflow-wrap:anywhere}.cel-drafts .draft-pub-content-copy strong{font-size:13px;color:#4f3929}.cel-drafts .draft-pub-content-copy select{display:block;width:100%;margin-top:5px}.cel-drafts .draft-pub-content-item>.button{flex:none}.cel-drafts .draft-pub-tile{background:#f3e7d8;border-radius:7px;width:33px;height:33px;display:grid;place-items:center;flex:none;color:#a65c29}.cel-drafts .draft-pub-tax-chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}.cel-drafts .draft-pub-status{background:#f0e9df;border-radius:7px;padding:10px;margin-bottom:10px;color:#a85722}.cel-drafts .draft-pub-status[data-status=publish]{color:#397447;background:#e8f2e8}.cel-drafts .draft-publish-side .draft-pub-check{padding:10px;border:1px solid #e9c5c1;background:#fbe9e7;border-radius:7px;margin:6px 0}.cel-drafts .draft-publish-side .draft-pub-check[data-ready=true]{background:#fff;border-color:#e4ded5}.cel-drafts .draft-pub-progress{height:5px;background:#e8dfd5;border-radius:6px;margin:12px 0;overflow:hidden}.cel-drafts .draft-pub-progress span{display:block;height:100%;background:#60916a}.cel-drafts .draft-pub-changes:not(:empty){font-size:12px;color:#397447;margin:10px 0}.cel-drafts .draft-pub-changes[data-changed=true]{color:#a85722}.cel-drafts .draft-pub-changes ul{margin:5px 0 5px 18px;list-style:disc}.cel-drafts .draft-publish-layout .button-primary{background:#75421f;border-color:#75421f;color:#fff}.cel-drafts .draft-publish-layout .button-primary:disabled{opacity:.55}
+@media(max-width:850px){.cel-drafts .draft-publish-layout{grid-template-columns:1fr}}
 </style>';
   if(!$p&&!isset($_GET['new'])){
    echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle ébauche</a>';
@@ -1424,25 +1427,65 @@ final class Celestin_Drafts {
   echo '</div><p class="description">Les activités non prêtes restent privées.</p></section>';
   self::published_activity_picker($chosen);
  }
+ static function publication_text($body){
+  return sanitize_textarea_field(html_entity_decode(wp_strip_all_tags(str_replace(['</p>','</div>','<br>','<br/>','<br />'],["</p>\n","</div>\n","\n","\n","\n"],$body)),ENT_QUOTES,'UTF-8'));
+ }
+ static function publication_changes($d,$title,$body){
+  $id=self::publication_story_id($d);if(!$id||get_post_status($id)!=='publish')return [];
+  $cfg=(array)($d['audio_publication']??[]);$cover=$d['covers']['audio_cover']??'';
+  $changes=[];
+  if(get_the_title($id)!==$title||get_post_meta($id,'_cel_f_resume',true)!==($d['summary']??''))$changes[]='Informations de l’histoire';
+  if((string)get_post_meta($id,'_cel_f_texte',true)!==(!empty($cfg['read_text'])?self::publication_text($body):''))$changes[]='Texte intégral';
+  foreach(['narration'=>['full','audio','Narration'],'teaser'=>['summary','resume_audio','Résumé audio']] as $key=>$info)if((string)get_post_meta($id,'_cel_f_'.$info[1],true)!==self::publication_audio_url($d,$info[0],absint($cfg[$key]??0),true))$changes[]=$info[2];
+  if((int)get_post_thumbnail_id($id)!==(int)($d['illustrations'][$cover]['image']??0))$changes[]='Pochette audio';
+  $pid=absint($d['activities'][$cover]['post_id']??0);
+  if(!$pid||get_post_status($pid)!=='publish'||(int)get_post_meta($pid,'_cel_section_image_principal',true)!==(int)($d['activities'][$cover]['image']??0))$changes[]='Coloriage obligatoire';
+  foreach(self::taxonomies() as $tax=>$label){
+   if(!is_object_in_taxonomy('cel_histoire',$tax))continue;
+   $old=wp_get_object_terms($id,$tax,['fields'=>'ids']);if(is_wp_error($old))continue;
+   $old=array_map('intval',$old);$new=array_map('intval',(array)($d['terms'][$tax]??[]));sort($old);sort($new);
+   if($old!==$new){$changes[]='Classement';break;}
+  }
+  $rel=(array)get_post_meta($id,'_cel_relations',true);
+  foreach((array)($cfg['characters']??[]) as $cid)if(!in_array((int)$cid,array_map('intval',(array)($rel['cel_personnage']??[])),true)){$changes[]='Personnages associés';break;}
+  return $changes;
+ }
  static function audio_publication_panel($d,$p){
-  $id=self::publication_story_id($d);$status=$id?get_post_status($id):'';
-  $settings=(array)($d['audio_publication']??[]);
+  $id=self::publication_story_id($d);$status=$id?get_post_status($id):'';$settings=(array)($d['audio_publication']??[]);
+  $title=$p?$p->post_title:'';$body=$p?$p->post_content:'';
   $notice=get_transient('cel_draft_publish_notice_'.get_current_user_id());if($notice){delete_transient('cel_draft_publish_notice_'.get_current_user_id());echo '<div class="notice notice-'.($notice[0]==='error'?'error':'success').' inline"><p>'.esc_html($notice[1]).'</p></div>';}
-  echo '<input type="hidden" name="audio_publication_present" value="1"><section class="draft-pub-card"><div class="draft-pub-heading"><h3>Contenus à publier</h3><span>'.esc_html($status==='publish'?'Publié sur le site':($status==='future'?'Publication programmée':($id?'Brouillon WordPress':'Non publié'))).'</span></div>';
-  echo '<p class="description">Les données proviennent de cette ébauche. La page publique conserve sa présentation actuelle.</p><div class="draft-pub-line"><strong>Titre et résumé écrit</strong><span>Texte original</span></div><div class="draft-pub-summary-preview">'.esc_html($d['summary']??'').'</div><div class="draft-pub-line"><strong>Classement</strong><span>Collection, mois, saison, âge, thèmes</span></div>';
-  foreach(['narration'=>'Narration complète','teaser'=>'Teaser / résumé audio'] as $key=>$label)echo '<label class="draft-pub-line"><strong>'.esc_html($label).'</strong><select class="draft-pub-audio-select" data-role="'.($key==='narration'?'full':'summary').'" data-selected="'.esc_attr($settings[$key]??0).'" name="audio_publish_'.esc_attr($key).'"><option value="0">Dernière version validée</option></select></label>';
-  echo '<div class="draft-pub-line"><strong>Illustration principale</strong><span class="draft-pub-cover-state">Onglet 3</span></div><label class="draft-pub-line"><strong>Lire le texte intégral original</strong><input type="checkbox" name="audio_publish_read_text" value="1" '.checked($settings['read_text']??true,true,false).'></label><div class="draft-pub-line"><strong>Activités liées</strong><button type="button" class="button" data-pub-section="activities">Gérer les activités</button></div></section>';
-  echo '<section class="draft-pub-card"><h3>Personnages associés</h3>';
+  echo '<input type="hidden" name="audio_publication_present" value="1"><div class="draft-publish-layout"><div class="draft-publish-main">';
+  echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Contenu de la mini-histoire</h3><span class="draft-pub-linked">↔ Lié à l’ébauche</span></div><label>Titre public<input class="draft-pub-title-preview" type="text" readonly value="'.esc_attr($title).'"></label><label>Résumé affiché sur le site<textarea class="draft-pub-summary-preview" rows="4" readonly>'.esc_textarea($d['summary']??'').'</textarea></label><div class="draft-pub-content-item"><div><strong>Classement de l’histoire</strong><div class="draft-pub-tax-chips">';
+  foreach(self::taxonomies() as $tax=>$label)foreach((array)($d['terms'][$tax]??[]) as $tid){$term=get_term((int)$tid,$tax);if($term&&!is_wp_error($term))echo self::category_chip($term->name,$tax);}
+  echo '</div></div><span class="draft-pub-linked">✓ Lié</span></div><button type="button" class="button" data-pub-section="text">Modifier les informations</button></section>';
+  echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Fichiers à publier</h3><small>Depuis les onglets 2 et 3</small></div>';
+  foreach(['narration'=>'Narration complète','teaser'=>'Résumé audio / teaser'] as $key=>$label)echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-format-audio"></span><label class="draft-pub-content-copy"><strong>'.esc_html($label).'</strong><small>Version validée à publier</small><select class="draft-pub-audio-select" data-role="'.($key==='narration'?'full':'summary').'" data-selected="'.esc_attr($settings[$key]??0).'" name="audio_publish_'.esc_attr($key).'"><option value="0">Dernière version validée</option></select></label><button type="button" class="button" data-pub-section="files">Voir</button></div>';
+  echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-format-image"></span><div class="draft-pub-content-copy"><strong>Pochette audio</strong><small class="draft-pub-cover-state">Onglet 3</small></div><button type="button" class="button" data-pub-section="artwork">Voir</button></div><div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-edit-page"></span><div class="draft-pub-content-copy"><strong>Lecture du texte intégral</strong><small>Récupéré depuis le texte original</small></div><label><input type="checkbox" name="audio_publish_read_text" value="1" '.checked($settings['read_text']??true,true,false).'> Afficher</label></div><div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-art"></span><div class="draft-pub-content-copy"><strong>Coloriage de la pochette</strong><small>Publié obligatoirement avec l’audio</small></div><button type="button" class="button" data-pub-section="activities">Voir</button></div></section>';
+  echo '<section class="draft-pub-card"><h3>Personnages de l’histoire</h3>';
   $chosen=self::publication_relation_ids(array_merge((array)($settings['characters']??[]),self::publication_linked_ids($d,'cel_personnage')),'cel_personnage');
   self::publication_picker($d,'cel_personnage','audio_publish_characters','Choisir les personnages',$chosen);
-  echo '<p class="description">Seules les fiches publiques apparaissent sur le site. Les associations depuis une fiche personnage fonctionnent aussi dans l’autre sens.</p></section>';
-  echo '<section class="draft-pub-card"><h3>Mise en ligne</h3><div class="draft-pub-checklist" aria-live="polite"></div><label>Publication<select name="audio_publish_mode"><option value="now" '.selected($settings['mode']??'now','now',false).'>Publier maintenant</option><option value="schedule" '.selected($settings['mode']??'now','schedule',false).'>Programmer</option></select></label><label class="draft-pub-date">Date et heure (heure du site)<input type="datetime-local" name="audio_publish_date" value="'.esc_attr($settings['date']??'').'"></label><div class="draft-pub-buttons"><button type="submit" class="button" name="operation" value="preview_audio">Préparer l’aperçu</button>';
+  echo '<p class="description">Seules les fiches publiques apparaissent sur le site.</p></section>';
+  echo '<section class="draft-pub-card"><div class="draft-pub-heading"><h3>Activités supplémentaires</h3><button type="button" class="button" data-pub-section="activities">Gérer</button></div><p class="description">Chaque activité a sa propre page dans la rubrique Activités et peut aussi être reliée à un livre. Tu peux la publier séparément.</p>';
+  $cover=$d['covers']['audio_cover']??'';$hasActivities=false;
+  foreach((array)($d['activities']??[]) as $key=>$a){
+   if($key===$cover||empty($a['title']))continue;$hasActivities=true;
+   $pid=absint($a['post_id']??0);$published=$pid&&get_post_type($pid)==='cel_coloriage'&&get_post_status($pid)==='publish';
+   $ready=in_array($a['status']??'',['ready','published'],true)&&(!empty($a['image'])||!empty($a['pdf']));
+   echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-art"></span><div class="draft-pub-content-copy"><strong>'.esc_html($a['title']).'</strong><small>'.esc_html($a['type']??'Activité').' · '.esc_html($published?'Publié':($ready?'Prêt à publier':'En préparation')).'</small>';
+   if($published)echo '<a href="'.esc_url(get_permalink($pid)).'" target="_blank" rel="noopener">Voir la fiche publique</a>';
+   echo '</div><button type="submit" class="button" name="operation" value="'.esc_attr('publish_activity_'.$key).'" '.disabled(!$ready,true,false).'>'.($published?'Mettre à jour l’activité':'Publier l’activité').'</button></div>';
+  }
+  if(!$hasActivities)echo '<small>Aucune activité supplémentaire pour le moment.</small>';
+  echo '</section></div><div class="draft-publish-side">';
+  echo '<section class="draft-pub-card"><h3>Mise en ligne</h3><div class="draft-pub-status" data-status="'.esc_attr($status).'">'.esc_html($status==='publish'?'Publié sur le site':($status==='future'?'Publication programmée':($id?'Brouillon WordPress':'Non publié'))).'</div><div class="draft-pub-changes" aria-live="polite"></div><div class="draft-pub-checklist" aria-live="polite"></div><div class="draft-pub-progress"><span></span></div></section>';
+  echo '<section class="draft-pub-card"><h3>Paramètres de publication</h3><small>Adresse de la page : '.esc_html($id?get_permalink($id):sanitize_title($title)).'</small><label>Publication<select name="audio_publish_mode"><option value="now" '.selected($settings['mode']??'now','now',false).'>Publier maintenant</option><option value="schedule" '.selected($settings['mode']??'now','schedule',false).'>Programmer</option></select></label><label class="draft-pub-date">Date et heure (heure du site)<input type="datetime-local" name="audio_publish_date" value="'.esc_attr($settings['date']??'').'"></label><div class="draft-pub-buttons"><button type="submit" class="button" name="operation" value="preview_audio">Préparer l’aperçu</button>';
   $preview=absint($d['audio_preview_id']??0);
   if($preview&&get_post_type($preview)==='cel_histoire'&&get_post_status($preview)==='draft'&&current_user_can('edit_post',$preview))echo '<a class="button" target="_blank" rel="noopener" href="'.esc_url(get_preview_post_link($preview)).'">Voir l’aperçu WordPress</a>';
   if($id&&$status==='publish')echo '<a class="button" target="_blank" rel="noopener" href="'.esc_url(get_permalink($id)).'">Voir la page publiée</a>';
   echo '<button type="submit" class="button button-primary" name="operation" value="publish_audio">'.($status==='publish'?'Mettre à jour le site':'Publier / programmer').'</button>';
   if(in_array($status,['publish','future'],true))echo '<button type="submit" class="button" name="operation" value="unpublish_audio">Retirer de la publication</button>';
-  echo '</div><small>La sauvegarde automatique reste privée. Seule une action de publication modifie la page publique.</small></section>';
+  echo '</div><small>La sauvegarde automatique reste privée. Seule une action de publication modifie la page publique.</small></section></div></div>';
+  echo '<input type="hidden" class="draft-pub-initial-changes" value="'.esc_attr(wp_json_encode(self::publication_changes($d,$title,$body))).'">';
  }
  static function publication_audio_url($d,$role,$selected=0,$validated=true){
   foreach(array_reverse((array)($d['audio_files']??[])) as $file){
@@ -1454,6 +1497,34 @@ final class Celestin_Drafts {
  }
  static function publication_notice($d,$kind,$message){
   set_transient('cel_draft_publish_notice_'.get_current_user_id(),[$kind,$message],120);return $d;
+ }
+ static function publish_one_activity($draftId,$d,$key){
+  if($key===($d['covers']['audio_cover']??'')||!isset($d['activities'][$key]))return self::publication_notice($d,'error','Activité introuvable ou coloriage réservé à la publication audio.');
+  $a=self::activity_defaults($d,$key);$type=get_post_type_object('cel_coloriage');
+  if(!$type||!current_user_can($type->cap->publish_posts)||!in_array($a['status'],['ready','published'],true)||!$a['title']||(!$a['image']&&!$a['pdf']))return self::publication_notice($d,'error','L’activité doit être prête, avec un titre et un fichier principal.');
+  $story=self::publication_story_id($d);if($story&&!current_user_can('edit_post',$story))return self::publication_notice($d,'error','Permission de modification de l’histoire manquante.');
+  $pid=absint($a['post_id']??0);
+  if($pid&&get_post_type($pid)==='cel_coloriage'){
+   $existing=(array)get_post_meta($pid,'_cel_relations',true);
+   foreach(['cel_livre','cel_histoire','cel_personnage'] as $kind)$a['relations'][$kind]=array_values(array_unique(array_merge((array)($a['relations'][$kind]??[]),(array)($existing[$kind]??[]))));
+  }
+  if($story)$a['relations']['cel_histoire']=array_values(array_unique(array_merge((array)($a['relations']['cel_histoire']??[]),[$story])));
+  $a['terms']=$d['terms']??[];$a['inherit_story_terms']=1;
+  $d=self::save_activities($draftId,['activities'=>[$key=>$a]],$d,false);
+  $pid=absint($d['activities'][$key]['post_id']??0);
+  if(!$pid||get_post_type($pid)!=='cel_coloriage'||!current_user_can('edit_post',$pid)||(int)get_post_meta($pid,'_cel_draft_source',true)!==$draftId||get_post_meta($pid,'_cel_draft_activity_key',true)!==$key||get_post_status($pid)==='trash')return self::publication_notice($d,'error','Impossible de publier cette activité.');
+  if(get_post_status($pid)!=='publish'){
+   $result=wp_update_post(['ID'=>$pid,'post_status'=>'publish','post_date'=>current_time('mysql'),'post_date_gmt'=>current_time('mysql',true)],true);
+   if(is_wp_error($result)||get_post_status($pid)!=='publish')return self::publication_notice($d,'error','Échec de la publication de l’activité.');
+  }
+  $d['activities'][$key]['status']='published';
+  $d['audio_activity_include']=array_values(array_unique(array_merge((array)($d['audio_activity_include']??[]),[$key])));
+  if($story){
+   $rel=(array)get_post_meta($story,'_cel_relations',true);
+   $rel['cel_coloriage']=array_values(array_unique(array_merge(array_map('intval',(array)($rel['cel_coloriage']??[])),[$pid])));
+   update_post_meta($story,'_cel_relations',$rel);
+  }
+  return self::publication_notice($d,'success','Activité publiée dans sa propre rubrique. Les contenus audio et texte de l’histoire restent inchangés.');
  }
  static function apply_audio_publication($draftId,$d,$title,$body,$action){
   $id=self::publication_story_id($d);$preview=$action==='preview_audio';$cfg=(array)($d['audio_publication']??[]);
@@ -1926,6 +1997,7 @@ final class Celestin_Drafts {
    const audioHeader=root.querySelector('.draft-audio-header'),activityActions=audioHeader?.querySelector('.draft-activity-action-bar'),titleLine=audioHeader?.querySelector('.draft-title-with-play');
    if(audioHeader&&activityActions&&titleLine){
     audioHeader.classList.toggle('is-activities-section',section==='activities');
+    audioHeader.classList.toggle('is-publish-section',section==='publish');
     if(activityActions.parentElement!==titleLine)titleLine.insertBefore(activityActions,titleLine.querySelector('.draft-format-icons'));
     activityActions.querySelectorAll('button').forEach(button=>button.disabled=!root.querySelector('#cel-adaptation-enabled')?.checked);
    }
@@ -2711,7 +2783,10 @@ final class Celestin_Drafts {
   syncCoverActivityFile('coloring_image','.draft-pub-coloring-preview','.draft-pub-coloring-state',coloring,'Tracé noir de la pochette','Tracé noir à importer');
   syncCoverActivityFile('image','.draft-pub-colored-preview','.draft-pub-colored-state',cover,'Illustration finale en couleurs','Illustration finale à importer');
   const coverState=root.querySelector('.draft-pub-cover-state');if(coverState)coverState.textContent=cover?'✓ Illustration finale disponible':'Illustration manquante';
-  const summaryPreview=root.querySelector('.draft-pub-summary-preview');if(summaryPreview)summaryPreview.textContent=root.querySelector('#draft-common-summary')?.value||'Résumé à compléter';
+  const summaryPreview=root.querySelector('.draft-pub-summary-preview');if(summaryPreview)summaryPreview.value=root.querySelector('#draft-common-summary')?.value||'';
+  const titlePreview=root.querySelector('.draft-pub-title-preview');if(titlePreview)titlePreview.value=root.querySelector('#cel-draft-title')?.value||'';
+  const chips=root.querySelector('.draft-pub-tax-chips'),source=root.querySelector('.draft-writing-tags');
+  if(chips&&source&&source.children.length){const html=source.innerHTML;if(chips.innerHTML!==html)chips.innerHTML=html;}
   const results={};
   root.querySelectorAll('.draft-pub-audio-select').forEach(select=>{
    const selected=select.dataset.initialized?select.value:select.dataset.selected||'0';
@@ -2725,9 +2800,18 @@ final class Celestin_Drafts {
   const checks=[['Étapes de production et dessin validées',completed],['Résumé écrit renseigné',!!root.querySelector('#draft-common-summary')?.value.trim()],['Narration validée',results.full],['Teaser validé',results.summary],['Illustration finale disponible',!!cover],['Coloriage obligatoire prêt',!!cover&&!!coloring]];
   const checklist=root.querySelector('.draft-pub-checklist');
   if(checklist){const signature=JSON.stringify(checks);if(checklist.dataset.signature!==signature){checklist.dataset.signature=signature;checklist.replaceChildren();checks.forEach(([label,ok])=>{const line=document.createElement('div');line.className='draft-pub-check';line.dataset.ready=String(!!ok);line.textContent=(ok?'✓ ':'➜ ')+label;checklist.append(line);});}}
+  const meter=root.querySelector('.draft-pub-progress span');if(meter)meter.style.width=Math.round(100*checks.filter(check=>!!check[1]).length/checks.length)+'%';
   const mode=root.querySelector('[name="audio_publish_mode"]');const date=root.querySelector('.draft-pub-date');if(date)date.hidden=mode?.value!=='schedule';
+  const publish=root.querySelector('button[value="publish_audio"]');if(publish)publish.disabled=!checks.every(check=>!!check[1]);
   refreshActivityProgressIcon();
  }
+ function renderPublicationChanges(changes){
+  const box=root.querySelector('.draft-pub-changes'),status=root.querySelector('.draft-pub-status');if(!box||status?.dataset.status!=='publish')return;
+  box.replaceChildren();if(!changes.length){box.textContent='✓ À jour avec le site';box.dataset.changed='false';return;}
+  box.dataset.changed='true';const title=document.createElement('strong');title.textContent='Modifications à publier';box.append(title);
+  const list=document.createElement('ul');changes.forEach(change=>{const li=document.createElement('li');li.textContent=change;list.append(li);});box.append(list);
+ }
+ const initialPublicationChanges=root.querySelector('.draft-pub-initial-changes');if(initialPublicationChanges){try{renderPublicationChanges(JSON.parse(initialPublicationChanges.value));}catch(e){}}
  function refreshExistingActivities(){
   const panel=root.querySelector('.draft-existing-activities');if(!panel)return;
   const filter=panel.querySelector('[data-activity-filter][aria-pressed="true"]')?.dataset.activityFilter||'all';
@@ -2821,6 +2905,7 @@ final class Celestin_Drafts {
      if(latest.key===saved){
       const icons=root.querySelector('.draft-heading .draft-format-icons');
       if(icons&&result.data.icons){const template=document.createElement('template');template.innerHTML=result.data.icons.trim();if(template.content.firstElementChild)icons.replaceWith(template.content.firstElementChild);}
+      if(Array.isArray(result.data.publication_changes))renderPublicationChanges(result.data.publication_changes);
       show('saved','✓ Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
      }else show('pending','Modifications à enregistrer…');
      return true;
@@ -2842,6 +2927,7 @@ final class Celestin_Drafts {
    const submitter=e.submitter;
    e.preventDefault();if(leaving)return;
    if(['publish_audio','unpublish_audio'].includes(submitter?.value)&&!window.confirm(submitter.value==='publish_audio'?'Confirmer la mise en ligne ou la mise à jour de la mini-histoire ?':'Retirer cette mini-histoire du site ?'))return;
+   if(submitter?.value?.startsWith('publish_activity_')&&!window.confirm('Publier ou mettre à jour uniquement cette activité ?'))return;
    leaving=true;
    const ok=await flushAll();if(!ok){leaving=false;return;}
    if((submitter?.value||'save')==='save'&&autoForm.querySelector('[name="tab"]')?.value!=='activities'){leaving=false;show('saved','✓ Modifications enregistrées');return;}

@@ -25,9 +25,9 @@ final class Celestin_Drafts {
   if(isset($d['adaptation_enabled'][$format]))return (bool)$d['adaptation_enabled'][$format];
   return !empty($d[$format])||!empty($d[$format.'_notes'])||($format==='audio'?(!empty($d['audio_files'])||!empty($d['source_audio_urls'])):!empty($d['pages']));
  }
- static function editorial_statuses(){return ['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','done'=>'Terminé','validated'=>'Validé'];}
+ static function editorial_statuses(){return ['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé','paused'=>'En pause'];}
  static function editorial_select($name,$value,$label){
-  $options=self::editorial_statuses();if(!isset($options[$value]))$value='todo';
+  $options=self::editorial_statuses();if($value==='done')$value='validated';if(!isset($options[$value]))$value='todo';
   echo '<label class="draft-editorial-label">'.esc_html($label).' <select class="draft-editorial-status" name="'.esc_attr($name).'" data-status="'.esc_attr($value).'">';
   foreach($options as $key=>$text)echo '<option value="'.esc_attr($key).'" '.selected($value,$key,false).'>'.esc_html($text).'</option>';
   echo '</select></label>';
@@ -74,7 +74,7 @@ final class Celestin_Drafts {
    if(self::audio_workflow_state($d,'summary')==='validated')return 'validated';
    foreach(array_reverse((array)($d['audio_files']??[])) as $file)if(!empty($file['id'])&&self::audio_role($file)==='summary'){
     if($step==='summary_record')return 'validated';
-    $state=$file['checks'][substr($step,8)]??'todo';return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction'],true)?$state:'todo');
+    $state=$file['checks'][substr($step,8)]??'todo';return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction','paused'],true)?$state:'todo');
    }
    return 'todo';
   }
@@ -83,7 +83,7 @@ final class Celestin_Drafts {
    $files=array_reverse((array)($d['audio_files']??[]));
    foreach($files as $file)if(!empty($file['id'])&&self::audio_role($file)==='full'){
     if($step==='record')return 'validated';
-    if(isset($file['checks'][$step])){$state=$file['checks'][$step];return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction'],true)?$state:'todo');}
+    if(isset($file['checks'][$step])){$state=$file['checks'][$step];return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction','paused'],true)?$state:'todo');}
     break;
    }
   }
@@ -100,7 +100,7 @@ final class Celestin_Drafts {
     if(isset($steps[$step])&&($levels[$status]??0)>=$steps[$step])$value='validated';
    }
   }
-  return in_array($value,['todo','working','review','correction','validated'],true)?$value:'todo';
+  return in_array($value,['todo','working','review','correction','validated','paused'],true)?$value:'todo';
  }
  static function workflow_scope($d,$format='all'){
   $groups=self::workflow_groups($d);
@@ -163,7 +163,7 @@ final class Celestin_Drafts {
    foreach($info[1] as $step=>$label){
     $state=self::workflow_state($d,$group,$step);
     echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'"'.($group==='audio'&&(in_array($step,['record','listen','listener','edit','summary_record','summary_listen','summary_listener','summary','cover'],true))?' disabled title="Statut synchronisé depuis les fichiers audio ou la pochette"':'').'>';
-    foreach(['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé'] as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
+    foreach(['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé','paused'=>'En pause'] as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
     echo '</select></label>';
    }
    echo '</details>';
@@ -468,7 +468,7 @@ final class Celestin_Drafts {
    foreach(self::workflow_scope($d,in_array($tab,['progress','illustrations'],true)?'all':$tab) as $group=>$info)foreach($info[1] as $step=>$label){
     if(!isset($v['workflow'][$group][$step]))continue;
     $state=sanitize_key($v['workflow'][$group][$step]);
-    if(in_array($state,['todo','working','review','correction','validated'],true))$d['workflow'][$group][$step]=$state;
+    if(in_array($state,['todo','working','review','correction','validated','paused'],true))$d['workflow'][$group][$step]=$state;
    }
   }
   if($tab==='original'&&isset($v['workflow']['writing']['write'])){

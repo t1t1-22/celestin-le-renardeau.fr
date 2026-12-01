@@ -70,7 +70,7 @@ final class Celestin_Drafts {
  }
  static function workflow_state($d,$group,$step){
   if($group==='audio'&&in_array($step,['edit','summary','cover'],true))return self::audio_workflow_state($d,$step);
-  if($group==='audio'&&$step==='record'&&self::audio_workflow_state($d,'edit')==='validated')return 'validated';
+  if($group==='audio'&&in_array($step,['record','listen','listener'],true)&&self::audio_workflow_state($d,'edit')==='validated')return 'validated';
   if(strpos($group,'ill-')===0&&$step==='coloring')return !empty($d['activities'][substr($group,4)]['image'])?'validated':'todo';
   $legacy=['design'=>'design','review'=>'review'];
   $value=$d['workflow'][$group][$step]??(($group==='book_finish'&&isset($legacy[$step]))?($d['workflow']['book'][$legacy[$step]]??'todo'):'todo');
@@ -137,7 +137,7 @@ final class Celestin_Drafts {
    echo '<details class="draft-workflow-group" '.(!$isIll||($stats['done']>0&&$stats['done']<$stats['total'])?'open':'').'><summary><strong>'.esc_html($info[0]).'</strong><span class="draft-group-count">'.esc_html($stats['done'].' / '.$stats['total']).'</span></summary><div class="draft-group-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
    foreach($info[1] as $step=>$label){
     $state=self::workflow_state($d,$group,$step);
-    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'"'.($group==='audio'&&in_array($step,['edit','summary','cover'],true)?' disabled title="Statut synchronisé depuis les fichiers audio ou la pochette"':'').'>';
+    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr('workflow['.$group.']['.$step.']').'" data-status="'.esc_attr($state).'"'.($group==='audio'&&(in_array($step,['edit','summary','cover'],true)||(in_array($step,['record','listen','listener'],true)&&self::audio_workflow_state($d,'edit')==='validated'))?' disabled title="Statut synchronisé depuis les fichiers audio ou la pochette"':'').'>';
     foreach(['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé'] as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
     echo '</select></label>';
    }
@@ -1075,7 +1075,30 @@ final class Celestin_Drafts {
  const illRows=root.querySelector('#cel-illustration-rows');if(illRows)new MutationObserver(records=>{records.forEach(record=>record.addedNodes.forEach(node=>{if(node.nodeType===1&&node.matches('.draft-illustration-row'))refreshIllustrationMilestones(node);}));}).observe(illRows,{childList:true});
  root.addEventListener('change',e=>{if(e.target.matches('.draft-illustration-status'))refreshIllustrationMilestones(e.target.closest('.draft-illustration-row'));});
  const textSelect=root.querySelector('[name="adaptation_text_status"]'),textNext=root.querySelector('.draft-text-next');
- if(textSelect&&textNext){const refresh=()=>{textNext.textContent=['done','validated'].includes(textSelect.value)?'Étape suivante : '+(root.querySelector('[name="tab"]').value==='audio'?'générer ou enregistrer la narration':'découper le texte en scènes à illustrer'):'';};textSelect.addEventListener('change',refresh);refresh();}
+ if(textSelect&&textNext){
+  const refresh=()=>{
+   const format=root.querySelector('[name="tab"]').value,group=format==='audio'?'audio':'book';
+   const complete=v=>['done','validated'].includes(v);
+   const full=[...root.querySelectorAll('.draft-audio-compact')].some(row=>row.querySelector('select[name$="[role]"]')?.value==='full'&&Number(row.querySelector('.media-id')?.value)>0&&complete(row.querySelector('select[name$="[status]"]')?.value));
+   const summary=[...root.querySelectorAll('.draft-audio-compact')].some(row=>row.querySelector('select[name$="[role]"]')?.value==='summary'&&Number(row.querySelector('.media-id')?.value)>0&&complete(row.querySelector('select[name$="[status]"]')?.value));
+   const cover=!!root.querySelector('[name="covers[audio_cover]"]')?.selectedOptions[0]?.dataset.image&&complete(root.querySelector('[name="audio_cover_status"]')?.value);
+   const rows=[...root.querySelectorAll('.draft-workflow-row')].filter(row=>row.dataset.key.startsWith(group+'/'));
+   rows.forEach(row=>{const step=row.dataset.key.split('/')[1],select=row.querySelector('select');let value=null;
+    if(step==='adapt')value=complete(textSelect.value)?'validated':textSelect.value;
+    if(format==='audio'){
+     if(['record','listen','listener'].includes(step)&&full)value='validated';
+     if(step==='edit')value=full?'validated':'todo';
+     if(step==='summary')value=summary?'validated':'todo';
+     if(step==='cover')value=cover?'validated':'todo';
+    }
+    if(value!==null&&[...select.options].some(o=>o.value===value)){select.value=value;select.dataset.status=value;}
+   });
+   const next=rows.find(row=>row.querySelector('select').value!=='validated');
+   textNext.textContent=next?'Étape suivante : '+next.dataset.label:'Toutes les étapes de cette phase sont validées.';
+   root.querySelector('.draft-workflow')?.dispatchEvent(new Event('change'));
+  };
+  root.addEventListener('change',e=>{if(e.target===textSelect||e.target.matches('.draft-audio-compact select,.draft-cover-select,[name="audio_cover_status"]'))refresh();});refresh();
+ }
  const workflow=root.querySelector('.draft-workflow');
  if(workflow){
   const refresh=()=>{

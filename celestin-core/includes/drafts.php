@@ -1760,7 +1760,7 @@ final class Celestin_Drafts {
    const sub=e.target.closest?.('.draft-cover-subtask');
    if(sub&&e.target.matches('.draft-cover-substate')){
     sub.dataset.manual='1';const flag=sub.querySelector('input[type="hidden"]');if(flag)flag.value='1';
-    if(workflow.closest('#cel-audio-progress-fields')&&e.isTrusted){
+    if(workflow.closest('#cel-audio-progress-fields')&&!e.target.disabled){
      const sequence=[...sub.closest('.draft-cover-task-children').querySelectorAll('.draft-cover-subtask')];
      precedingSteps(sequence,sub,e.target.value).forEach(item=>markStepValidated(item,'input[type="hidden"]'));
     }

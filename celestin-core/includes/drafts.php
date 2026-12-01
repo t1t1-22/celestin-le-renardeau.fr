@@ -2004,7 +2004,16 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    }
    if(empty($a['custom_terms']))$a['terms']=$source['terms']??[];
    $d=['activities'=>['activity-independent'=>$a],'workflow'=>['act-activity-independent'=>$states],'terms'=>$source['terms']??[],'linked_editor'=>true];
-  }else{$d=self::independent_activity_data($post);$a=$d['activities']['activity-independent'];$steps=self::activity_drawing_steps($a['type']);}
+  }else{
+   $d=self::independent_activity_data($post);
+   // New activities opened from a story start with its classification; existing activities keep their own terms.
+   $fromStory=absint($_GET['from_story']??0);
+   if(!$id&&$fromStory&&self::get($fromStory)&&current_user_can('edit_post',$fromStory)){
+    $source=(array)get_post_meta($fromStory,self::META,true);
+    $d['activities']['activity-independent']['terms']=self::activity_clean_terms($source['terms']??[]);
+   }
+   $a=$d['activities']['activity-independent'];$steps=self::activity_drawing_steps($a['type']);
+  }
   $info=[self::activity_drawing_title($a),$steps];$stats=self::workflow_stats($d,['act-activity-independent'=>$info]);
   echo '<p class="draft-story-back"><a class="draft-back" href="'.esc_url(self::activities_url()).'">← Toutes mes activités</a></p><h2 class="draft-current-story">'.esc_html($a['title']?:'Nouvelle activité').'</h2>';
   if($story)echo '<div class="draft-activity-card-origin draft-linked-editor-origin" data-linked="true"><span class="dashicons dashicons-book-alt" aria-hidden="true"></span><div><small>'.($cover?'Coloriage automatique · Histoire associée':'Histoire associée').'</small><strong>'.esc_html($story->post_title).'</strong></div><a class="button" href="'.esc_url(self::url($cover?['id'=>$storyId,'tab'=>'audio','section'=>'artwork']:['id'=>$storyId,'tab'=>'activities','focus_activity'=>$key])).'">Ouvrir l’histoire</a></div>';

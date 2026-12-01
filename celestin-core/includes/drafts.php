@@ -1303,12 +1303,14 @@ final class Celestin_Drafts {
   const emojiMaps={
    cel_book_event:[[/carnaval/,'🎭'],[/chandeleur/,'🥞'],[/epiphanie/,'👑'],[/fete de la musique/,'🎵'],[/fete des meres/,'🌷'],[/fete des peres/,'👔'],[/grands.meres/,'💐'],[/grands.peres/,'👴'],[/halloween/,'🎃'],[/noel/,'🎄'],[/nouvel an|saint.sylvestre/,'🎆'],[/paques/,'🐣'],[/rentree/,'🎒'],[/saint.nicolas/,'🎁'],[/vacances.*hiver/,'❄️'],[/vacances.*ete/,'☀️'],[/vacances.*printemps/,'🌸'],[/vacances.*automne|toussaint/,'🍂'],[/1er mai|premier mai|muguet/,'🌼'],[/fontaine/,'⛲'],[/anniversaire/,'🎂'],[/saint.valentin/,'💌'],[/14 juillet/,'🎇'],[/vacances/,'🧳']],
    cel_book_season:[[/printemps/,'🌸'],[/ete/,'☀️'],[/automne/,'🍂'],[/hiver/,'❄️']],
+   cel_book_month:[[/janvier/,'⛄'],[/fevrier/,'🥞'],[/mars/,'🌱'],[/avril/,'🐣'],[/mai/,'🌼'],[/juin/,'🍒'],[/juillet/,'🏖️'],[/aout/,'☀️'],[/septembre/,'🎒'],[/octobre/,'🎃'],[/novembre/,'🍂'],[/decembre/,'🎄']],
+   cel_book_age:[[/^0\s*[-–—àa]\s*3\b/,'👶'],[/^3\s*[-–—àa]\s*6\b/,'🧸'],[/^6\s*[-–—àa]\s*8\b/,'🎒'],[/^8\s*[-–—àa]\s*12\b/,'📚'],[/^0\s*[-–—àa]\s*6\b/,'🧸']],
    cel_collection:[[/crepes?/,'🥞'],[/patisserie|gateau/,'🧁'],[/cuisine|recette/,'🍳'],[/amitie/,'🤝'],[/famille/,'🏡'],[/emotion/,'💛'],[/aventure/,'🧭'],[/nature|environnement/,'🌿'],[/animaux/,'🐾'],[/ecole/,'🎒'],[/peur/,'😨'],[/joie/,'😊'],[/tristesse/,'💧'],[/colere/,'😠'],[/entraide|solidarite/,'🤝'],[/decouverte/,'🔎'],[/humour/,'😄'],[/tradition/,'🎉'],[/difference/,'🌈'],[/quotidien/,'🏠'],[/courage/,'💪'],[/partage/,'🤲']]
   };
   function decorateTerm(name){
    const rules=emojiMaps[group.dataset.tax];if(!rules||/^\p{Extended_Pictographic}/u.test(name))return name;
    const hit=rules.find(([pattern])=>pattern.test(normalize(name)));
-   return (hit?.[1]||(group.dataset.tax==='cel_book_event'?'🎉':group.dataset.tax==='cel_collection'?'🏷️':'🍃'))+' '+name;
+   return (hit?.[1]||(group.dataset.tax==='cel_book_event'?'🎉':group.dataset.tax==='cel_collection'?'🏷️':group.dataset.tax==='cel_book_month'?'📅':group.dataset.tax==='cel_book_age'?'📖':'🍃'))+' '+name;
   }
   function renderTerm(target,name){
    const decorated=decorateTerm(name),match=decorated.match(/^(\p{Extended_Pictographic}\uFE0F?(?:\u200D\p{Extended_Pictographic}\uFE0F?)*)\s+(.*)$/u);

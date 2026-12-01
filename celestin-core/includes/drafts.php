@@ -1735,11 +1735,33 @@ final class Celestin_Drafts {
    updateStats(rows,workflow.querySelector('.draft-workflow-percent'),workflow.querySelector('.draft-workflow-meter span'),workflow.querySelector('.draft-workflow-count'),workflow.querySelector('.draft-workflow-next-label'));
    workflow.querySelectorAll('.draft-workflow-group').forEach(g=>updateStats([...g.querySelectorAll('.draft-workflow-row')],null,g.querySelector('.draft-group-meter span'),g.querySelector('.draft-group-count')));
    workflow.querySelectorAll('.draft-overview-card[data-enabled="1"]').forEach(card=>{const keys=JSON.parse(card.dataset.keys);updateStats(rows.filter(r=>keys.includes(r.dataset.key)),card.querySelector('.draft-overview-percent'),card.querySelector('.draft-overview-meter span'),card.querySelector('.draft-overview-count'),card.querySelector('.draft-overview-next'),card.querySelector('.draft-overview-done'));});
-  };workflow.addEventListener('change',e=>{
+  };
+  function precedingSteps(sequence,current,state){
+   const index=sequence.indexOf(current);
+   return index>0&&['working','review','correction','validated'].includes(state)?sequence.slice(0,index):[];
+  }
+  function markStepValidated(row,flagSelector){
+   const field=row.querySelector('select');if(!field||field.disabled)return;
+   field.value='validated';field.dataset.status='validated';decorateStatus(field);
+   const flag=row.querySelector(flagSelector);if(flag){row.dataset.manual='1';flag.value='1';}
+  }
+  workflow.addEventListener('change',e=>{
    const sub=e.target.closest?.('.draft-cover-subtask');
-   if(sub&&e.target.matches('.draft-cover-substate')){sub.dataset.manual='1';const flag=sub.querySelector('input[type="hidden"]');if(flag)flag.value='1';}
+   if(sub&&e.target.matches('.draft-cover-substate')){
+    sub.dataset.manual='1';const flag=sub.querySelector('input[type="hidden"]');if(flag)flag.value='1';
+    if(workflow.closest('#cel-audio-progress-fields')&&e.isTrusted){
+     const sequence=[...sub.closest('.draft-cover-task-children').querySelectorAll('.draft-cover-subtask')];
+     precedingSteps(sequence,sub,e.target.value).forEach(item=>markStepValidated(item,'input[type="hidden"]'));
+    }
+   }
    const row=e.target.closest?.('.draft-workflow-row[data-key^="audio/"]'),flag=row?.querySelector('.draft-audio-manual-flag');
-   if(flag&&e.target.matches('select.draft-workflow-state')){row.dataset.manual='1';flag.value='1';}
+   if(flag&&e.target.matches('select.draft-workflow-state')){
+    row.dataset.manual='1';flag.value='1';
+    if(workflow.closest('#cel-audio-progress-fields')&&e.isTrusted){
+     const sequence=[...workflow.querySelectorAll('.draft-workflow-row[data-key^="audio/"]')].filter(item=>item.dataset.key!=='audio/cover');
+     precedingSteps(sequence,row,e.target.value).forEach(item=>markStepValidated(item,'.draft-audio-manual-flag'));
+    }
+   }
    refresh();
   });root.querySelector('#draft-common-summary')?.addEventListener('input',refresh);
   function refreshCoverSubtasks(){

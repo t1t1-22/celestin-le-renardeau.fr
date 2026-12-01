@@ -100,9 +100,8 @@ final class Celestin_Drafts {
   return $steps;
  }
  static function activity_drawing_steps($type){
-  $steps=self::cover_default_steps();
-  if(mb_strtolower(trim((string)$type))!=='coloriage')$steps['coloring']='Export de l’activité';
-  return $steps;
+  if(in_array(mb_strtolower(trim((string)$type)),['coloriage','illustration'],true))return self::cover_default_steps();
+  return ['ai'=>'Création du croquis / Trouver la référence','rule'=>'Création de la règle','design'=>'Dessin / création','layout'=>'Finalisation / mise en page','solution'=>'Création du fichier solution'];
  }
  static function activity_drawing_title($a){
   return 'Création de l’activité : '.($a['title']??'').' ('.($a['type']??'Activité').')';
@@ -1605,8 +1604,8 @@ final class Celestin_Drafts {
   wp_nonce_field('cel_independent_activity_save');echo '<input type="hidden" name="action" value="cel_independent_activity_save"><input type="hidden" name="activity_id" value="'.esc_attr($id).'"><div class="draft-shared-activities-layout"><div class="draft-shared-activities-main"><section class="draft-pub-card"><h3>Informations et fichiers</h3>';
   self::activity_row($d,'activity-independent',false);
   echo '</section></div><div class="draft-shared-activities-workflow"><section class="draft-pub-card"><h3>Atelier dessin · Activité</h3><div class="draft-workflow"><div class="draft-workflow-top"><div class="draft-workflow-next"><strong>Prochaine étape :</strong><span class="draft-independent-next">'.esc_html($stats['next']?:'Toutes les étapes sont validées').'</span></div><div class="draft-workflow-totals"><strong class="draft-independent-percent">'.esc_html($stats['pct']).'%</strong></div></div><div class="draft-workflow-meter"><span style="width:'.esc_attr($stats['pct']).'%"></span></div>';
-  self::activity_drawing_block($d,'act-activity-independent',$info);
-  echo '</div></section><section class="draft-pub-card"><h3>Mise en ligne</h3><button type="submit" class="button button-primary draft-independent-publish" name="operation" value="publish">'.($post&&$post->post_status==='publish'?'Mettre à jour le site':'Publier l’activité').'</button></section></div></div><div class="draft-savebar"><div class="draft-save-actions"><span class="draft-independent-save-state" role="status">'.($id&&$post->post_status==='draft'?'Enregistrement automatique':'Enregistrer les modifications').'</span><button class="button button-primary" name="operation" value="save">Enregistrer les modifications</button></div></div></form></div>';
+  echo '<div class="draft-activity-drawing-list">';self::activity_drawing_block($d,'act-activity-independent',$info);
+  echo '</div><template class="draft-activity-drawing-template">';self::activity_drawing_block([],'act-activity-placeholder',['Création de l’activité',self::activity_drawing_steps('Coloriage')]);echo '</template></div></section><section class="draft-pub-card"><h3>Mise en ligne</h3><button type="submit" class="button button-primary draft-independent-publish" name="operation" value="publish">'.($post&&$post->post_status==='publish'?'Mettre à jour le site':'Publier l’activité').'</button></section></div></div><div class="draft-savebar"><div class="draft-save-actions"><span class="draft-independent-save-state" role="status">'.($id&&$post->post_status==='draft'?'Enregistrement automatique':'Enregistrer les modifications').'</span><button class="button button-primary" name="operation" value="save">Enregistrer les modifications</button></div></div></form></div>';
   wp_enqueue_media();self::script();
   echo '<script>document.addEventListener("DOMContentLoaded",()=>{const f=document.querySelector(".draft-independent-form");if(!f)return;const fields=()=>[...f.querySelectorAll(".draft-workflow-state")],button=f.querySelector(".draft-independent-publish"),title=f.querySelector(".draft-act-title-input"),primary=f.querySelector("[data-activity-file=image]"),status=f.querySelector(".draft-independent-save-state");function refresh(){const all=fields(),done=all.filter(x=>x.value==="validated").length,pct=all.length?Math.round(done*100/all.length):0;f.querySelector(".draft-independent-percent").textContent=pct+"%";f.querySelector(".draft-workflow-meter span").style.width=pct+"%";f.querySelector(".draft-activity-drawing-count").textContent=done+" / "+all.length;f.querySelector(".draft-independent-next").textContent=all.find(x=>x.value!=="validated")?.getAttribute("aria-label")||"Toutes les étapes sont validées";button.disabled=done!==all.length||!title.value.trim()||!(Number(primary.querySelector(".media-id").value)||primary.querySelector(".draft-activity-pdf-value").value);}refresh();f.addEventListener("input",refresh);f.addEventListener("change",refresh);'.($id&&$post->post_status==='draft'?'let saved=new URLSearchParams(new FormData(f)).toString(),busy=false,leaving=false;f.addEventListener("submit",()=>{leaving=true;});setInterval(async()=>{if(busy||leaving)return;const data=new URLSearchParams(new FormData(f)),key=data.toString();if(key===saved)return;busy=true;status.textContent="Enregistrement…";try{const result=await fetch(ajaxurl,{method:"POST",credentials:"same-origin",body:data});const j=await result.json();if(!j.success)throw Error();saved=key;status.textContent="Enregistré automatiquement";}catch(e){status.textContent="Enregistrement impossible — réessaie";}finally{busy=false;}},1800);':'').'});</script>';
  }
@@ -2183,8 +2182,16 @@ final class Celestin_Drafts {
    list.append(block);
   }
   block.querySelector('.draft-activity-drawing-heading strong').textContent='Création de l’activité : '+(title||'Activité sans titre')+' ('+type+')';
-  const last=[...block.querySelectorAll('.draft-workflow-row')].find(el=>el.dataset.key.endsWith('/coloring'));
-  if(last){const label=type.toLowerCase()==='coloriage'?'Export coloriage':'Export de l’activité';last.dataset.label=label;last.querySelector('span').textContent=label;last.querySelector('select').setAttribute('aria-label',label);}
+  const drawingSteps={"coloriage":{"ai":"Création du croquis / Trouver la référence","line":"Tracé noir","flat":"Couleurs en aplat","shade":"Ombres et lumières","final":"Finalisation","coloring":"Export coloriage"},"other":{"ai":"Création du croquis / Trouver la référence","rule":"Création de la règle","design":"Dessin / création","layout":"Finalisation / mise en page","solution":"Création du fichier solution"}};
+  const desired=Object.entries(['coloriage','illustration'].includes(type.trim().toLowerCase())?drawingSteps.coloriage:drawingSteps.other);
+  const existing=[...block.querySelectorAll('.draft-workflow-row')];
+  if(existing.map(el=>el.dataset.key.split('/').pop()).join(',')!==desired.map(([key])=>key).join(',')){
+   const saved=Object.fromEntries(existing.map(el=>[el.dataset.key.split('/').pop(),el.querySelector('select').value]));
+   const sample=template.content.querySelector('.draft-workflow-row');
+   existing.forEach(el=>el.remove());
+   desired.forEach(([key,label])=>{const el=sample.cloneNode(true),select=el.querySelector('select');el.dataset.key=group+'/'+key;el.dataset.label=label;el.querySelector('span').textContent=label;select.name='workflow['+group+']['+key+']';select.setAttribute('aria-label',label);select.value=saved[key]||'todo';select.dataset.status=select.value;decorateStatus(select);block.append(el);});
+  }
+  const fields=[...block.querySelectorAll('.draft-workflow-state')];block.querySelector('.draft-activity-drawing-count').textContent=fields.filter(field=>field.value==='validated').length+' / '+fields.length;
   list.closest('.draft-workflow')?.dispatchEvent(new Event('change'));
  }
  function updateActivitySummary(row){

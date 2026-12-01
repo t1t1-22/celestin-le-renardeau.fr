@@ -1604,7 +1604,10 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 .cel-drafts .draft-character-main,.cel-drafts .draft-character-side{min-width:0}
 .cel-drafts .draft-character-portrait .cel-section-image{margin:0;padding:0;border:0;background:transparent}
 .cel-drafts .draft-character-portrait .cel-section-image h4,.cel-drafts .draft-character-portrait .cel-section-image .description{display:none}
-.cel-drafts .draft-character-portrait .cel-section-image-preview{max-height:230px;max-width:100%;object-fit:contain}
+.cel-drafts .draft-character-portrait .cel-section-image-preview{box-sizing:border-box;width:180px!important;height:180px!important;max-width:100%;max-height:none;aspect-ratio:1/1;object-fit:contain;border:1px solid #e8dfd3;border-radius:8px;background:#fff}
+.cel-drafts .draft-character-portrait .cel-section-image-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.cel-drafts .draft-character-portrait .cel-section-image-actions .button{font-size:12px;min-height:30px}
+@media(max-width:480px){.cel-drafts .draft-character-portrait .cel-section-image-preview{width:150px!important;height:150px!important}}
 .cel-drafts .draft-character-workflow{padding:12px!important}
 .cel-drafts .draft-character-workflow .draft-character-count{font-size:12px;color:#786354;margin:6px 0 12px}
 .cel-drafts .draft-character-workflow-group{margin:0 0 13px}

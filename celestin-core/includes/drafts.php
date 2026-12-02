@@ -1711,6 +1711,15 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
     if(isset($linked[$oldStory->ID])||get_post_meta($oldStory->ID,'_cel_audio_preview_source',true)||!current_user_can('edit_post',$oldStory->ID))continue;
     $legacy[]=$oldStory;
    }
+   // One-time cleanup of the two explicitly identified pre-workshop test stories.
+   if(current_user_can('manage_options')&&!get_option('cel_legacy_test_cleanup_20261202')){
+    $targets=['Quand la pluie change les plans','Une soirée pas comme les autres'];$remaining=[];$ok=true;
+    foreach($legacy as $oldStory){
+     if(!in_array($oldStory->post_title,$targets,true)){$remaining[]=$oldStory;continue;}
+     if(!EMPTY_TRASH_DAYS||!current_user_can('delete_post',$oldStory->ID)||get_post_meta($oldStory->ID,'_cel_draft_source',true)||!wp_trash_post($oldStory->ID)){$remaining[]=$oldStory;$ok=false;}
+    }
+    $legacy=$remaining;if($ok)update_option('cel_legacy_test_cleanup_20261202',1,false);
+   }
    if($legacy){
     echo '<details class="draft-pub-card" style="margin-top:16px"><summary><strong>Anciennes mini-histoires à reprendre dans l’atelier ('.count($legacy).')</strong></summary><p class="description">Rattache chaque ancienne fiche à l’atelier sans créer une nouvelle page publique.</p>';
     foreach($legacy as $oldStory){$import=wp_nonce_url(admin_url('admin-post.php?action=cel_draft_import_story&post='.$oldStory->ID),'cel_draft_import_story_'.$oldStory->ID);echo '<div class="draft-pub-line"><strong>'.esc_html($oldStory->post_title?:'Sans titre').'</strong><a class="button" href="'.esc_url($import).'">Reprendre dans l’atelier</a></div>';}

@@ -1731,10 +1731,10 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   echo '<p class="draft-story-back draft-story-back-button"><a class="draft-back button" href="'.esc_url(!empty($_GET['focus_activity'])?self::activities_url():self::url()).'">'.(!empty($_GET['focus_activity'])?'← Toutes mes activités':'← Toutes mes histoires').'</a></p>';
   echo '<div class="draft-story-topline draft-story-title-card"><div class="draft-title-with-play">';self::quick_audio($d);echo '<textarea id="cel-draft-title" form="cel-story-edit-form" name="title" rows="1" aria-label="Titre de l’histoire" placeholder="Donne un titre à ton histoire…">'.esc_textarea($p?$p->post_title:'').'</textarea></div><div class="draft-story-top-progress">'.self::format_icons($d).'</div></div>';
 
-  if($p){
+  {
    $tabIcons=['original'=>'edit-page','audio'=>'headphones','book'=>'book-alt','illustrations'=>'format-image','activities'=>'art','info'=>'info-outline','history'=>'backup','progress'=>'chart-bar'];
    echo '<nav class="nav-tab-wrapper draft-main-nav" aria-label="Sections de l’histoire">';
-   foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'"'.($tab===$k?' aria-current="page"':'').'><span class="dashicons dashicons-'.esc_attr($tabIcons[$k]??'admin-page').'" aria-hidden="true"></span><span>'.esc_html($label).'</span></a>';
+   foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'" data-story-tab="'.esc_attr($k).'"'.($tab===$k?' aria-current="page"':'').'><span class="dashicons dashicons-'.esc_attr($tabIcons[$k]??'admin-page').'" aria-hidden="true"></span><span>'.esc_html($label).'</span></a>';
    echo '</nav>';
   }
   echo '<div class="draft-panel'.($tab==='audio'?' draft-audio-panel':'').'"><form id="cel-story-edit-form" method="post" data-autosave-url="'.esc_url(admin_url('admin-ajax.php','relative')).'" action="'.esc_url(admin_url('admin-post.php')).'">';
@@ -4188,13 +4188,13 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   async function flush(){
    if(inFlight){await inFlight;return flush();}
    const data=snapshot();if(saved===null)saved=data.key;
-   if(data.key===saved)return true;
+   if(data.key===saved&&idField?.value&&idField.value!=='0')return true;
    show('saving','Enregistrement…');
    inFlight=(async()=>{
     try{
      const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',body:data.payload});
      const result=await response.json();if(!response.ok||!result.success)throw Error(result?.data?.message||'Enregistrement impossible.');
-     if(idField&&(!idField.value||idField.value==='0')){idField.value=String(result.data.id);if(result.data.url)history.replaceState(null,'',result.data.url);}
+     if(idField&&(!idField.value||idField.value==='0')){idField.value=String(result.data.id);if(result.data.url)history.replaceState(null,'',result.data.url);root.querySelectorAll('.draft-main-nav a[data-story-tab]').forEach(link=>{const url=new URL(link.href,location.href);url.searchParams.set('id',idField.value);link.href=url.href;});}
      saved=data.key;lastError=0;
      const latest=snapshot();
      if(latest.key===saved){
@@ -4250,7 +4250,8 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   root.addEventListener('click',async e=>{
    const link=e.target.closest('.draft-main-nav a,.draft-back,.draft-pub-card a.button,.draft-pub-cover-activity a');
    if(!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||link.target==='_blank')return;
-   if(snapshot().key===saved&&!inFlight)return;
+   const needsId=link.matches('[data-story-tab]')&&(!idField?.value||idField.value==='0');
+   if(!needsId&&snapshot().key===saved&&!inFlight)return;
    e.preventDefault();if(leaving)return;leaving=true;
    if(await flushAll())window.location.assign(link.href);else leaving=false;
   });

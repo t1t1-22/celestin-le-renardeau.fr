@@ -801,7 +801,7 @@ final class Celestin_Drafts {
    if(!is_array($row)||!preg_match('/^(s[0-9]+|e[0-9]+|front|back)$/D',(string)$key))continue;
    $item=['format'=>absint($row['format']??1)===2?2:1,'kind'=>in_array($row['kind']??'',['drawing','mixed','text','motif','blank'],true)?$row['kind']:'drawing','position'=>($row['position']??'')==='after'?'after':'before','title'=>sanitize_text_field($row['title']??''),'notes'=>sanitize_textarea_field($row['notes']??''),'text'=>sanitize_textarea_field($row['text']??''),'steps'=>[]];
    foreach(['reference','line','image'] as $f)$item[$f]=self::media($row[$f]??0,'image');
-   foreach(['ai','line','flat','shade','final','coloring','write','proof','approve','motif','raccord','composition'] as $step){$state=$row['steps'][$step]??'todo';$item['steps'][$step]=in_array($state,$valid,true)?$state:'todo';}
+   foreach(['parameters','ai','line','flat','shade','final','coloring','write','proof','approve','motif','raccord','composition'] as $step){$state=$row['steps'][$step]??'todo';$item['steps'][$step]=in_array($state,$valid,true)?$state:'todo';}
    $b['items'][$key]=$item;
    if(($key==='front'||str_starts_with($key,'s'))&&$item['line']){
     $ak='book-'.$key;if(isset($d['detached_activity_keys'][$ak]))continue;
@@ -1932,7 +1932,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 
  const pageKinds={drawing:'Illustration',mixed:'Texte et illustration',text:'Texte uniquement',motif:'Motif',blank:'Page blanche'};
  const pageTasks={drawing,mixed:{write:'Rédiger le texte',proof:'Vérifier le texte',ai:'Croquis / référence',line:'Tracé noir',flat:'Couleurs en aplat',shade:'Ombres et lumières',final:'Finalisation',composition:'Valider la composition'},text:{write:'Rédiger le texte',proof:'Vérifier et corriger',approve:'Valider le texte'},motif:{motif:'Créer ou choisir le motif',raccord:'Vérifier le raccord',approve:'Valider le motif'},blank:{}};
- function tasks(k){return pageTasks[item(k).kind]||drawing;}
+ function tasks(k){const labels=pageTasks[item(k).kind]||drawing;return /^s\d+$/.test(k)?{parameters:'Enregistrement des paramètres de la scène',...labels}:labels;}
  function pagePct(k){return Object.keys(tasks(k)).length?percent(item(k).steps,tasks(k)):100;}
  function titleFor(x){return (x.number?'Scène '+x.number+' · ':'')+(item(x.k).title||'Titre à définir');}
  function orderedGroups(rows){let extras=b.page_order.filter(k=>b.items[k]).map(k=>({k}));return [['front','Première de couverture',[{k:'front'}]],['before','Avant l’histoire',extras.filter(x=>item(x.k).position!=='after')],['story','Les scènes',rows],['after','Après l’histoire',extras.filter(x=>item(x.k).position==='after')],['back','Quatrième de couverture',[{k:'back'}]]];}

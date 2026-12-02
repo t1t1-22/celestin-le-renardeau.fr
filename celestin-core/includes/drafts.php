@@ -1609,6 +1609,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 .cel-drafts .draft-character-form .cel-form-panel[hidden]{display:none!important}
 .cel-drafts .draft-character-editor .draft-shared-activities-layout{grid-template-columns:minmax(0,7fr) minmax(270px,3fr);margin:0;gap:16px;align-items:start}
 .cel-drafts .draft-character-main,.cel-drafts .draft-character-side{min-width:0}
+.cel-drafts .draft-character-editor:has(.draft-character-universe-block:not([hidden])){background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important}.cel-drafts .draft-character-editor:has(.draft-character-universe-block:not([hidden])) .draft-shared-activities-layout{gap:20px}.cel-drafts .draft-character-editor:has(.draft-character-universe-block:not([hidden])) .draft-character-main>section[data-panel=identite]{border:1px solid #e8dfd3;border-radius:12px;box-shadow:0 2px 6px rgba(80,52,30,.09);padding:18px}.cel-drafts .draft-character-editor:has(.draft-character-universe-block:not([hidden])) .draft-character-main>.draft-character-universe-block{margin-top:24px}
 .cel-drafts .draft-character-title-card{flex-wrap:nowrap;gap:12px;padding:10px 14px}
 .cel-drafts .draft-character-title-card .cel-person-live-name{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
 .cel-drafts .draft-character-title-card .draft-story-top-progress{flex:none}

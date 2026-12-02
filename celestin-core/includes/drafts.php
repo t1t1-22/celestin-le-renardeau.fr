@@ -1842,7 +1842,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   if($tab==='book'){
    $enabled=self::adaptation_enabled($d,'book');
    echo '<div class="draft-adaptation-toggle draft-audio-activation"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>Créer une adaptation livre</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'><select id="cel-adaptation-status" hidden><option value="production">En production</option></select><div class="draft-adaptation-nav" role="tablist">';
-   foreach(['text'=>'1- Adaptation du texte','files'=>'2- Les scènes','artwork'=>'3- Couverture','final'=>'4- Rendu final','publish'=>'5- Mise en ligne'] as $section=>$label)echo '<button type="button" class="draft-subtab" data-section="'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
+   foreach(['text'=>'1- Adaptation du texte','files'=>'2- Les scènes','artwork'=>'3- Pages hors histoire','final'=>'4- Rendu final','publish'=>'5- Mise en ligne'] as $section=>$label)echo '<button type="button" class="draft-subtab" data-section="'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
    echo '</div>';self::book_workspace($d);
   }
   if($tab==='illustrations'){

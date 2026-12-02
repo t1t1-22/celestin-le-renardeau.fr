@@ -786,6 +786,45 @@ final class Celestin_Drafts {
   echo '<button type="button" class="button draft-act-close'.($audio?' button-primary':'').'">'.($audio?'Terminer les modifications':'Fermer').'</button></div>';
   echo '</div>';
  }
+
+ static function book_workspace($d){
+  $b=(array)($d['book_workspace']??[]);
+  echo '<div class="draft-book-workspace"><input type="hidden" name="book_workspace_present" value="1"><input type="hidden" name="book_workspace_json" id="cel-book-data" value="'.esc_attr(wp_json_encode($b)).'"><div id="cel-book-interface"></div></div>';
+  echo '<style>.cel-drafts .bk-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;align-items:start}.cel-drafts .bk-card{background:#f9f5ef;border:1px solid #e8dfd3;border-radius:10px;padding:14px;margin:12px 0;box-shadow:0 2px 6px #50341e0b}.cel-drafts .bk-card h3{margin:0 0 12px;color:#75421f}.cel-drafts .bk-head{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;text-align:left;background:#eee5d8;border:0;border-radius:7px;padding:12px;color:#75421f;cursor:pointer;font-weight:600}.cel-drafts .bk-body{padding:10px 0}.cel-drafts .bk-step{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px;margin:5px 0;border-radius:6px;border:1px solid #e8dfd3;background:#fff}.cel-drafts .bk-step select{max-width:125px}.cel-drafts .bk-next{background:#fbe9e7;color:#b43c3c}.cel-drafts .bk-done{color:#397347;background:#e8f2e6}.cel-drafts .bk-files{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.cel-drafts .bk-file{border:1px dashed #d4c3b0;padding:9px;border-radius:7px;min-width:0}.cel-drafts .bk-file img{width:100%;height:auto}.cel-drafts .bk-file a{overflow-wrap:anywhere}.cel-drafts .bk-muted{font-size:12px;color:#8c7564}.cel-drafts .bk-track{height:6px;background:#e9dfd3;border-radius:9px;overflow:hidden;margin:8px 0}.cel-drafts .bk-track i{display:block;background:#a85722;height:100%}.cel-drafts .bk-card label{display:block;margin:8px 0}.cel-drafts .bk-card textarea{min-height:65px}.cel-drafts .bk-card [hidden]{display:none!important}@media(max-width:850px){.cel-drafts .bk-grid{grid-template-columns:1fr}}</style>';
+ }
+ static function save_book_workspace($v,$d,$id){
+  if(empty($v['book_workspace_present']))return $d;
+  $raw=json_decode((string)($v['book_workspace_json']??''),true);if(!is_array($raw))return $d;
+  $old=(array)($d['book_workspace']??[]);$b=['items'=>[],'steps'=>[],'pdfs'=>[],'audios'=>[],'points'=>[],'plans'=>[]];
+  $valid=['todo','working','review','correction','validated','paused'];
+  foreach((array)($raw['items']??[]) as $key=>$row){
+   if(!is_array($row)||!preg_match('/^(s[0-9]+|e[0-9]+|front|back)$/D',(string)$key))continue;
+   $item=['title'=>sanitize_text_field($row['title']??''),'notes'=>sanitize_textarea_field($row['notes']??''),'text'=>sanitize_textarea_field($row['text']??''),'steps'=>[]];
+   foreach(['reference','line','image'] as $f)$item[$f]=self::media($row[$f]??0,'image');
+   foreach(['ai','line','flat','shade','final','coloring'] as $step){$state=$row['steps'][$step]??'todo';$item['steps'][$step]=in_array($state,$valid,true)?$state:'todo';}
+   $b['items'][$key]=$item;
+   if(($key==='front'||str_starts_with($key,'s'))&&$item['line']){
+    $ak='book-'.$key;if(isset($d['detached_activity_keys'][$ak]))continue;
+    $prev=self::activity_defaults($d,$ak);$title=$item['title']?:($key==='front'?'Première de couverture':'Scène '.substr($key,1));
+    $d['illustrations'][$ak]=['title'=>$title,'description'=>$item['notes'],'reference'=>$item['reference'],'image'=>$item['image'],'status'=>'idea'];
+    $prev['title']=$prev['title']?:$title;$prev['image']=$item['line'];$prev['model']=$item['image'];$prev['type']='Coloriage';$prev['inherit_story_terms']=empty($prev['custom_terms']);if($prev['inherit_story_terms'])$prev['terms']=$d['terms']??[];
+    $prev['relations']['cel_personnage']=self::story_character_ids($d);
+    $prev['status']=$item['image']&&!in_array(false,array_map(static fn($x)=>$x==='validated',$item['steps']),true)?'ready':'production';
+    $d['activities'][$ak]=$prev;$d['activity_destinations'][$ak]=['book'=>true,'audio'=>false];
+    foreach($item['steps'] as $step=>$state)$d['workflow']['ill-'.$ak][$step]=$state;
+   }
+  }
+  foreach((array)($raw['steps']??[]) as $k=>$state)if(in_array($state,$valid,true))$b['steps'][sanitize_key($k)]=$state;
+  foreach(['pdfs','audios'] as $f)foreach(array_unique(array_map('absint',(array)($raw[$f]??[]))) as $mid){if(get_post_type($mid)!=='attachment')continue;$mime=get_post_mime_type($mid);if(($f==='pdfs'&&$mime==='application/pdf')||($f==='audios'&&str_starts_with((string)$mime,'audio/')))$b[$f][]=$mid;}
+  $b['pdf']=in_array(absint($raw['pdf']??0),$b['pdfs'],true)?absint($raw['pdf']):0;
+  $b['audio']=in_array(absint($raw['audio']??0),$b['audios'],true)?absint($raw['audio']):0;
+  $b['pages']=absint($raw['pages']??0);$b['detected']=absint($raw['detected']??0);$b['backtext']=sanitize_textarea_field($raw['backtext']??'');
+  foreach((array)($raw['points']??[]) as $point)if(is_string($point))$b['points'][]=sanitize_text_field($point);
+  $b['mode']=($raw['mode']??'')==='schedule'?'schedule':'now';$b['date']=sanitize_text_field($raw['date']??'');
+  foreach((array)($raw['plans']??[]) as $key=>$plan)if(isset($d['activities']['book-'.$key])&&is_array($plan))$b['plans'][$key]=['mode'=>in_array($plan['mode']??'',['draft','with_book','now','schedule'],true)?$plan['mode']:'draft','date'=>sanitize_text_field($plan['date']??'')];
+  $d['book_workspace']=$b;return $d;
+ }
+
  static function save(){
   if(!current_user_can('manage_options'))wp_die('Accès refusé.');
   $auto=wp_doing_ajax();
@@ -843,13 +882,13 @@ final class Celestin_Drafts {
     $d['audio_files']=$files;
    }else{
     $pages=[];foreach((array)($v['pages']??[]) as $row){$row=(array)$row;$txt=self::clean($row['text']??'');$img=self::media($row['image']??0,'image');$note=sanitize_textarea_field($row['note']??'');if($txt!==''||$img||$note!=='')$pages[]=['text'=>$txt,'image'=>$img,'note'=>$note,'layout'=>($row['layout']??'')==='double'?'double':'single'];}
-    $d['pages']=$pages;
+    if(isset($v['pages']))$d['pages']=$pages;
    }
   }
   if($tab==='info'){
    foreach(['summary','idea','characters','setting','audience'] as $k)$d[$k]=sanitize_textarea_field($v[$k]??'');
   }
-  if(in_array($tab,['original','audio'],true)&&isset($v['summary']))$d['summary']=sanitize_textarea_field($v['summary']);
+  if(in_array($tab,['original','audio','book'],true)&&isset($v['summary']))$d['summary']=sanitize_textarea_field($v['summary']);
   if(isset($v['story_characters_present'])){$d['story_characters']=self::publication_relation_ids($v['story_characters']??[],'cel_personnage');$d['audio_publication']['characters']=$d['story_characters'];}
   if(isset($v['draft_classification_present'])){
    foreach(self::taxonomies() as $tax=>$label){$ids=[];foreach((array)($v['terms'][$tax]??[]) as $t){$t=absint($t);if($t&&term_exists($t,$tax))$ids[]=$t;}$d['terms'][$tax]=array_values(array_unique($ids));}
@@ -970,6 +1009,7 @@ final class Celestin_Drafts {
     foreach($steps as $i=>$step)$d['workflow']['ill-'.$key][$step]=$i<$level?'validated':($i===$level&&$level>0?'working':'todo');
    }
   }
+  if($tab==='book'&&self::adaptation_enabled($d,'book'))$d=self::save_book_workspace($v,$d,$id);
   $d['history']=array_slice($d['history']??[],-100);
   if(!$auto&&$tab==='activities'&&str_starts_with($action,'publish_activity_')&&isset($v['shared_activities_present']))$d=self::publish_one_activity($id,$d,substr($action,17));
   if(!$auto&&$tab==='activities'&&str_starts_with($action,'publish_associated_')&&isset($v['shared_activities_present']))$d=self::publish_associated_activity($id,$d,substr($action,19));
@@ -988,7 +1028,7 @@ final class Celestin_Drafts {
    $redirect['tab']=$action==='go_audio'?'audio':'book';wp_safe_redirect(self::url($redirect));exit;
   }
   $section=sanitize_key($v['draft_subsection']??'');
-  $allowed=$tab==='original'?['classification','text']:($tab==='audio'?['text','files','artwork','publish','progress']:($tab==='book'?['text','files','artwork','progress']:[]));
+  $allowed=$tab==='original'?['classification','text']:($tab==='audio'?['text','files','artwork','publish','progress']:($tab==='book'?['text','files','artwork','final','publish']:[]));
   if(in_array($section,$allowed,true))$redirect['section']=$section;
   wp_safe_redirect(self::url($redirect));exit;
  }
@@ -1788,31 +1828,22 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    echo '</fieldset></div></div>';
   }else{if($tab!=='book')echo '<div class="draft-title-next"><small>Prochaine étape globale</small><strong>'.esc_html(($nextGroup?$nextGroup.' · ':'').$nextLabel).'</strong></div>';echo '</div>';}
   if($tab==='info')self::classification_panel($d);
-  if(in_array($tab,['original','audio'],true)){
+  if(in_array($tab,['original','audio','book'],true)){
    echo '<dialog class="draft-identity-dialog draft-identity-panel" aria-labelledby="draft-identity-title"><div class="draft-identity-dialog-head"><h2 id="draft-identity-title">Identité et classement</h2><button type="button" class="button draft-identity-close" aria-label="Fermer">×</button></div>';
    self::classification_panel($d,true);
    self::story_character_picker($d);
    echo '<div class="draft-format-choice"><h3>Formats envisagés</h3>'.($tab==='original'?'<input type="hidden" name="draft_destinations_present" value="1">':'').'';
-   foreach(['audio'=>'Adaptation audio','book'=>'Adaptation livre'] as $kind=>$label)echo '<label><input type="checkbox" name="draft_destinations['.esc_attr($kind).']" value="1" '.checked(self::adaptation_enabled($d,$kind),true,false).($tab==='audio'?' disabled':'').'> '.esc_html($label).'</label>';
+   foreach(['audio'=>'Adaptation audio','book'=>'Adaptation livre'] as $kind=>$label)echo '<label><input type="checkbox" name="draft_destinations['.esc_attr($kind).']" value="1" '.checked(self::adaptation_enabled($d,$kind),true,false).($tab!=='original'?' disabled':'').'> '.esc_html($label).'</label>';
    echo '</div><div class="draft-dialog-actions"><small>Les modifications seront conservées lors de l’enregistrement de la fiche.</small><button type="button" class="button button-primary draft-identity-close">Appliquer</button></div></dialog>';
   }
   if($tab==='audio'){
    echo '<fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'>';
   }
   if($tab==='book'){
-   $enabled=self::adaptation_enabled($d,$tab);
-   echo '<div class="draft-adaptation-toggle"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>'.($tab==='audio'?'Prévoir une adaptation audio':'Prévoir une adaptation livre').'</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'>';
-   echo '<div class="draft-adaptation-nav" role="tablist" aria-label="Sections de l’adaptation">';
-   foreach(['text'=>'Texte','files'=>$tab==='audio'?'Fichiers audio':'Chemin de fer','artwork'=>$tab==='audio'?'Pochette audio':'Couvertures et illustrations','progress'=>'Avancement'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
-   echo '</div><section id="draft-section-progress" class="draft-subpanel" role="tabpanel" hidden>';
-   $status=self::status($d,$tab);echo '<div hidden><select id="cel-adaptation-status" data-status="'.esc_attr($status).'">';
-   foreach(self::statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status,$key,false).'>'.esc_html($label).'</option>';
-   echo '</select></div>';
-   self::workflow_panel($d,$tab);
-   echo '</section>';
-   if($tab==='audio'){echo '<section id="draft-section-files" class="draft-subpanel" role="tabpanel" hidden>';self::audio_panel($d);echo '</section>';}
-   echo '<section id="draft-section-artwork" class="draft-subpanel" role="tabpanel" hidden>';self::illustration_library($d,$tab);echo '</section>';
-  
+   $enabled=self::adaptation_enabled($d,'book');
+   echo '<div class="draft-adaptation-toggle draft-audio-activation"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>Créer une adaptation livre</strong></label><span class="draft-adaptation-hint">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><fieldset id="cel-adaptation-fields" '.disabled(!$enabled,true,false).'><select id="cel-adaptation-status" hidden><option value="production">En production</option></select><div class="draft-adaptation-nav" role="tablist">';
+   foreach(['text'=>'1- Adaptation du texte','files'=>'2- Les scènes','artwork'=>'3- Couverture','final'=>'4- Rendu final','publish'=>'5- Mise en ligne'] as $section=>$label)echo '<button type="button" class="draft-subtab" data-section="'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
+   echo '</div>';self::book_workspace($d);
   }
   if($tab==='illustrations'){
    self::illustration_library($d);
@@ -1832,16 +1863,14 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   }
   if($tab==='audio'||$tab==='book'){
    echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel"><div class="draft-editorial-toolbar">';
-   if($tab==='book')self::editorial_select('adaptation_text_status',$d['adaptation_text_status'][$tab]??'todo','Statut du texte adapté');echo '</div><div class="draft-text-next" aria-live="polite"'.($tab==='audio'?' hidden':'').'></div>';
+   if($tab==='book')echo '<div class="bk-grid" id="cel-book-writing"><div class="bk-card"><label>Résumé de l’histoire<textarea name="summary">'.esc_textarea($d['summary']??'').'</textarea></label><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><button type="button" class="button draft-identity-open">Modifier</button></div><div class="draft-writing-tags"></div></div></div><div id="cel-book-writing-steps"></div></div><div class="bk-card"><button type="button" class="button" data-bk-mark="start">Début de scène</button> <button type="button" class="button" data-bk-mark="end">Fin de scène</button> <button type="button" class="button" data-bk-mark="wrap">Encadrer la sélection</button></div>';echo '</div><div class="draft-text-next" aria-live="polite"'.($tab==='audio'?' hidden':'').'></div>';
    if(empty($d[$tab]))echo '<button name="operation" value="copy" class="button">Dupliquer le texte original</button>';
    self::editor($d[$tab]??'',$tab);
    echo '<label>Annotations et commentaires<textarea name="notes">'.esc_textarea($d[$tab.'_notes']??'').'</textarea></label>';
    if($tab==='audio'){
     echo '<p>Balises de narration : [pause], [whispers], [laughs] – à adapter au modèle ElevenLabs utilisé.</p><button type="button" class="button" id="cel-copy-script">Copier le texte audio</button></section>';
    }else{
-    echo '</section><section id="draft-section-files" class="draft-subpanel" role="tabpanel" hidden><h2>Chemin de fer</h2><p>Sélectionne un passage dans le texte, puis ajoute-le comme page ou double page. Les blocs sont indépendants du texte principal.</p><button type="button" class="button" id="cel-add-page">+ Section / illustration</button><div id="cel-page-rows">';
-    foreach($d['pages']??[] as $i=>$row)self::page_row($i,$row);
-    echo '</div></section>';
+    echo '</section>';
    }
   }
   if(in_array($tab,['audio','book'],true))echo '</fieldset>';
@@ -1858,6 +1887,62 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   echo '</form></div></div>';
   if(in_array($tab,['audio','book','illustrations','activities'],true))wp_enqueue_media();
   self::script();
+  if($tab==='book'){?>
+ <script>
+ document.addEventListener('DOMContentLoaded',()=>{
+ const field=document.getElementById('cel-book-data'),root=document.getElementById('cel-book-interface');if(!field||!root)return;
+ const form=field.closest('form');let b={};try{b=JSON.parse(field.value)||{}}catch(e){}
+ for(const k of ['items','steps','plans'])if(!b[k]||Array.isArray(b[k]))b[k]={};
+ for(const k of ['pdfs','audios','points'])if(!Array.isArray(b[k]))b[k]=[];
+ const drawing={ai:'Création du croquis / Trouver la référence',line:'Tracé noir',flat:'Couleurs en aplat',shade:'Ombres et lumières',final:'Finalisation',coloring:'Export coloriage'};
+ const writing={adapt:'Adapter le texte',scenes:'Délimiter les scènes',proof:'Vérifier et corriger le texte',approve:'Valider le texte adapté'};
+ const finishing={design:'Réaliser la mise en page InDesign',review:'Vérifier la mise en page',pdf:'Valider le PDF final',points:'Rédiger et vérifier Dans ce livre…',audio_text:'Préparer le résumé audio',audio_record:'Enregistrer le résumé audio',audio:'Écouter et valider le résumé audio'};
+ const publication={information:'Vérifier les informations du livre',viewer:'Vérifier la visionneuse',publish:'Valider la mise en ligne'};
+ const options={todo:'À faire',working:'En cours',review:'À vérifier',correction:'À corriger',validated:'✓ Validé',paused:'En pause'};
+ const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+ const ed=()=>window.tinymce?.get('cel_draft_book'),area=()=>document.getElementById('cel_draft_book');
+ function content(){let e=ed();return e&&e.initialized&&!e.isHidden()?e.getContent():area()?.value||'';}
+ function setContent(html){let e=ed();if(e&&e.initialized&&!e.isHidden()){e.setContent(html);e.save();}else if(area())area().value=html;}
+ function sync(){field.value=JSON.stringify(b);field.dispatchEvent(new Event('input',{bubbles:true}));}
+ const make=title=>({title,notes:'',text:'',steps:{},reference:0,line:0,image:0});
+ function item(k,title=''){return b.items[k]||(b.items[k]=make(title));}
+ item('front','Première de couverture');item('back','Quatrième de couverture');
+ let opened=new Set(),assets={};let section='text';
+ function parse(){let html=content(),re=/\[DÉBUT SCÈNE (\d+)\]([\s\S]*?)\[FIN SCÈNE \1\]/g,seen=new Set(),out=[];for(const m of html.matchAll(re)){let k='s'+m[1];if(seen.has(k))continue;seen.add(k);item(k);out.push({k,html:m[2],number:out.length+1});}return out;}
+ function plain(html){const d=document.createElement('div');d.innerHTML=html;return d.textContent||'';}
+ function percent(states,labels){return Math.round(100*Object.keys(labels).filter(k=>states[k]==='validated').length/Math.max(1,Object.keys(labels).length));}
+ function stepList(states,labels,key){let first=Object.keys(labels).find(k=>states[k]!=='validated');return Object.entries(labels).map(([k,l])=>'<div class="bk-step '+(states[k]==='validated'?'bk-done':k===first?'bk-next':'')+'"><span>'+(k===first?'➜ ':states[k]==='validated'?'✓ ':'')+esc(l)+'</span><select data-bk-step="'+key+':'+k+'">'+Object.entries(options).map(([v,t])=>'<option value="'+v+'" '+((states[k]||'todo')===v?'selected':'')+'>'+t+'</option>').join('')+'</select></div>').join('');}
+ function progress(states,labels){let p=percent(states,labels);return '<strong>'+p+' %</strong><div class="bk-track"><i style="width:'+p+'%"></i></div>';}
+ function asset(k,f,label){let id=item(k)[f]||0,a=assets[id];return '<div class="bk-file"><strong>'+label+'</strong><p>'+(a?.url?'<img src="'+esc(a.url)+'" alt="">':id?'Fichier '+id:'Aucun fichier')+'</p><button type="button" class="button" data-bk-pick="'+k+':'+f+'">Choisir</button> '+(id?'<button type="button" class="button" data-bk-remove="'+k+':'+f+'">Retirer</button>':'')+'</div>';}
+ function titleFor(x){return (x.number?'Scène '+x.number+' · ':'')+(item(x.k).title||'Titre à définir');}
+ function head(x){return '<button type="button" class="bk-head" data-bk-open="'+x.k+'"><span>'+(opened.has(x.k)?'▾':'▸')+' '+esc(titleFor(x))+'</span><span>'+percent(item(x.k).steps,drawing)+' %</span></button>';}
+ function sceneGrid(rows,heading){return '<div class="bk-grid"><div class="bk-card"><h3>'+heading+'</h3>'+rows.map(x=>{let o=item(x.k);return '<div class="bk-card">'+head(x)+(opened.has(x.k)?'<div class="bk-body"><label>Titre<input type="text" data-bk-title="'+x.k+'" value="'+esc(o.title)+'"></label>'+(x.number?'<label>Texte de la scène<textarea data-bk-scene="'+x.k+'">'+esc(plain(x.html))+'</textarea></label><p class="bk-muted">Texte synchronisé avec l’adaptation livre.</p>':x.k==='back'?'<label>Texte de quatrième de couverture<textarea data-bk-field="backtext">'+esc(b.backtext||'')+'</textarea></label>':x.k.startsWith('e')?'<label>Texte de la page<textarea data-bk-extra="'+x.k+'">'+esc(o.text)+'</textarea></label>':'')+'<div class="bk-files">'+asset(x.k,'reference','Croquis / référence')+asset(x.k,'line','Tracé noir')+asset(x.k,'image','Illustration finale')+'</div><label>Notes<textarea data-bk-note="'+x.k+'">'+esc(o.notes)+'</textarea></label></div>':'')+'</div>';}).join('')+'</div><div class="bk-card"><h3>Étapes de création</h3>'+rows.map(x=>{let o=item(x.k),n=Object.keys(drawing).find(k=>o.steps[k]!=='validated');return '<div class="bk-card">'+head(x)+(opened.has(x.k)?progress(o.steps,drawing)+stepList(o.steps,drawing,x.k):'<div class="bk-step '+(n?'bk-next':'bk-done')+'">'+(n?'➜ '+drawing[n]:'✓ Illustration validée')+'</div>')+'</div>';}).join('')+'</div></div>';}
+ function fileList(kind,label){let selected=kind==='pdfs'?'pdf':'audio';return '<div class="bk-card"><h3>'+label+'</h3><button type="button" class="button" data-bk-import="'+kind+'">+ Importer un fichier</button>'+b[kind].map(id=>{let a=assets[id]||{};return '<div class="bk-card"><strong>'+esc(a.title||('Fichier '+id))+'</strong> '+(a.url?'<a href="'+esc(a.url)+'" target="_blank" rel="noopener">'+(kind==='pdfs'?'Voir le PDF':'Ouvrir le fichier')+'</a>':'')+(kind==='audios'&&a.url?'<audio controls preload="none" src="'+esc(a.url)+'"></audio>':'')+'<label><input type="checkbox" data-bk-valid="'+selected+':'+id+'" '+(Number(b[selected])===Number(id)?'checked':'')+'> Version validée</label><button type="button" class="button" data-bk-delete="'+kind+':'+id+'">Retirer</button></div>';}).join('')+'</div>';}
+ function render(){let rows=parse();root.hidden=section==='text';const w=document.getElementById('cel-book-writing-steps');if(w)w.innerHTML='<div class="bk-card"><h3>Étapes d’adaptation du texte</h3>'+progress(b.steps,writing)+stepList(b.steps,writing,'global')+'</div>';
+ if(section==='files')root.innerHTML=sceneGrid(rows,'Les scènes ('+rows.length+')')+sceneGrid(Object.keys(b.items).filter(k=>k.startsWith('e')).map(k=>({k})),'Pages hors histoire')+'<button type="button" class="button" data-bk-add="extra">+ Ajouter une page</button>';
+ if(section==='artwork')root.innerHTML=sceneGrid([{k:'front'},{k:'back'}],'Couverture');
+ if(section==='final')root.innerHTML='<div class="bk-grid"><div>'+fileList('pdfs','Fichier PDF final du livre')+'<div class="bk-card"><h3>Nombre de pages</h3><p>Détecté : '+(b.detected||'—')+'</p><label>Nombre retenu (modifiable)<input type="number" min="1" data-bk-field="pages" value="'+esc(b.pages||b.detected||'')+'"></label></div><div class="bk-card"><h3>Dans ce livre…</h3>'+b.points.map((p,i)=>'<div class="bk-step"><input type="text" data-bk-point="'+i+'" value="'+esc(p)+'"><button type="button" class="button" data-bk-point-remove="'+i+'">×</button></div>').join('')+'<button type="button" class="button" data-bk-add="point">+ Ajouter un élément</button></div>'+fileList('audios','Résumé audio du livre')+'</div><div class="bk-card"><h3>Étapes de finalisation</h3>'+progress(b.steps,finishing)+stepList(b.steps,finishing,'global')+'</div></div>';
+ if(section==='publish')root.innerHTML='<div class="bk-grid"><div><div class="bk-card"><h3>Publication du livre</h3><p>PDF : '+(b.pdf?'✓ Version sélectionnée':'À valider')+' · '+(b.pages||b.detected||'—')+' pages</p><p>Résumé audio : '+(b.audio?'✓ Version sélectionnée':'À valider')+'</p><label>Publication<select data-bk-field="mode"><option value="now">Publier immédiatement</option><option value="schedule" '+(b.mode==='schedule'?'selected':'')+'>Programmer</option></select></label><label>Date et heure<input type="datetime-local" data-bk-field="date" value="'+esc(b.date||'')+'"></label></div><div class="bk-card"><h3>Coloriages liés au livre</h3>'+Object.keys(b.items).filter(k=>(k==='front'||rows.some(x=>x.k===k))&&item(k).line).map(k=>{let p=b.plans[k]||{mode:'draft',date:''};return '<div class="bk-card"><strong>'+esc(item(k).title||k)+'</strong><select data-bk-plan="'+k+'">'+Object.entries({draft:'Conserver en préparation',with_book:'Publier avec le livre',now:'Publier immédiatement',schedule:'Programmer séparément'}).map(([v,l])=>'<option value="'+v+'" '+(p.mode===v?'selected':'')+'>'+l+'</option>').join('')+'</select>'+(p.mode==='schedule'?'<input type="datetime-local" data-bk-plan-date="'+k+'" value="'+esc(p.date)+'">':'')+'</div>';}).join('')+'</div></div><div class="bk-card"><h3>Étapes de mise en ligne</h3>'+progress(b.steps,publication)+stepList(b.steps,publication,'global')+'<p class="bk-muted">La programmation est enregistrée en préparation. La publication effective du livre sera activée après vérification de cette version.</p></div></div>';
+ }
+ function loadAsset(id){if(!id||assets[id]||!window.wp?.media)return;let a=wp.media.attachment(id);a.fetch().done(()=>{assets[id]=a.toJSON();if(section!=='text'&&!root.contains(document.activeElement))render();});}
+ Object.values(b.items).forEach(o=>['reference','line','image'].forEach(f=>loadAsset(o[f])));[...b.pdfs,...b.audios].forEach(loadAsset);
+ async function countPdf(id){b.detected=0;if(!id)return;try{if(!window.pdfjsLib){await new Promise((ok,no)=>{let script=document.createElement('script');script.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';script.onload=ok;script.onerror=no;document.head.append(script);});}let a=assets[id];if(!a){let obj=wp.media.attachment(id);await obj.fetch();a=assets[id]=obj.toJSON();}pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';let task=pdfjsLib.getDocument({url:a.url,isEvalSupported:false});let doc=await task.promise;if(Number(b.pdf)===Number(id)){b.detected=doc.numPages;sync();render();}await task.destroy();}catch(e){if(Number(b.pdf)===Number(id)){sync();render();}}}
+ form.addEventListener('click',e=>{let t=e.target.closest('button');if(!t)return;let ds=t.dataset;
+ if(t.matches('.draft-subtab')){section=t.dataset.section;render();return;}
+ if(ds.bkOpen){opened.has(ds.bkOpen)?opened.delete(ds.bkOpen):opened.add(ds.bkOpen);render();}
+ if(ds.bkMark){let html=content(),n=Math.max(0,...Array.from(html.matchAll(/\[DÉBUT SCÈNE (\d+)\]/g),m=>Number(m[1])),...Object.keys(b.items).filter(k=>k.startsWith('s')).map(k=>Number(k.slice(1))))+1;let editor=ed(),selection=editor?.selection?.getContent()||'';if(ds.bkMark==='end'){let starts=Array.from(html.matchAll(/\[DÉBUT SCÈNE (\d+)\]/g),m=>m[1]),ends=new Set(Array.from(html.matchAll(/\[FIN SCÈNE (\d+)\]/g),m=>m[1]));n=starts.reverse().find(x=>!ends.has(x));if(!n)return;}let marker=ds.bkMark==='start'?'[DÉBUT SCÈNE '+n+']':ds.bkMark==='end'?'[FIN SCÈNE '+n+']':'[DÉBUT SCÈNE '+n+']'+selection+'[FIN SCÈNE '+n+']';if(editor&&!editor.isHidden()){editor.insertContent(marker);editor.save();}else{let a=area();let selected=a.value.slice(a.selectionStart,a.selectionEnd);if(ds.bkMark==='wrap')marker='[DÉBUT SCÈNE '+n+']'+selected+'[FIN SCÈNE '+n+']';a.setRangeText(marker,a.selectionStart,a.selectionEnd,'end');}parse();b.steps.scenes='review';sync();render();}
+ if(ds.bkPick||ds.bkImport){if(!window.wp?.media)return;let [k,f]=(ds.bkPick||'').split(':'),kind=ds.bkImport;let picker=wp.media({title:'Choisir un fichier',library:{type:kind==='pdfs'?'application/pdf':kind==='audios'?'audio':'image'},multiple:false});picker.on('select',()=>{let a=picker.state().get('selection').first().toJSON();assets[a.id]=a;if(kind){if(!b[kind].includes(a.id))b[kind].push(a.id);b.steps[kind==='pdfs'?'pdf':'audio']='review';}else{item(k)[f]=a.id;item(k).steps[f==='reference'?'ai':f==='line'?'line':'final']='review';}sync();render();});picker.open();}
+ if(ds.bkRemove){let [k,f]=ds.bkRemove.split(':');item(k)[f]=0;item(k).steps[f==='reference'?'ai':f==='line'?'line':'final']='todo';sync();render();}
+ if(ds.bkDelete){let [k,id]=ds.bkDelete.split(':');b[k]=b[k].filter(x=>Number(x)!==Number(id));let f=k==='pdfs'?'pdf':'audio';if(Number(b[f])===Number(id)){b[f]=0;b.steps[f]='todo';if(f==='pdf')b.detected=0;}sync();render();}
+ if(ds.bkAdd==='point'){b.points.push('');sync();render();}if(ds.bkAdd==='extra'){let k='e'+Date.now();item(k,'Nouvelle page');opened.add(k);sync();render();}
+ if(ds.bkPointRemove!==undefined){b.points.splice(Number(ds.bkPointRemove),1);b.steps.points='review';sync();render();}
+ });
+ form.addEventListener('input',e=>{let t=e.target,ds=t.dataset;if(ds.bkTitle)item(ds.bkTitle).title=t.value;else if(ds.bkNote)item(ds.bkNote).notes=t.value;else if(ds.bkExtra)item(ds.bkExtra).text=t.value;else if(ds.bkPoint!==undefined){b.points[Number(ds.bkPoint)]=t.value;b.steps.points='review';}else if(ds.bkField)b[ds.bkField]=t.value;else if(ds.bkPlanDate){b.plans[ds.bkPlanDate]??={mode:'schedule'};b.plans[ds.bkPlanDate].date=t.value;}else if(ds.bkScene){let id=ds.bkScene.slice(1),re=new RegExp('(\\[DÉBUT SCÈNE '+id+'\\])[\\s\\S]*?(\\[FIN SCÈNE '+id+'\\])');setContent(content().replace(re,(_,a,z)=>a+esc(t.value).replace(/\n/g,'<br>')+z));b.steps.approve='review';}else return;sync();});
+ form.addEventListener('change',e=>{let t=e.target,ds=t.dataset;if(ds.bkStep){let [k,f]=ds.bkStep.split(':');(k==='global'?b.steps:item(k).steps)[f]=t.value;sync();render();}if(ds.bkValid){let [k,id]=ds.bkValid.split(':');b[k]=t.checked?Number(id):0;b.steps[k]=t.checked?'validated':'review';if(k==='pdf'){b.pages=0;void countPdf(b.pdf);}sync();render();}if(ds.bkPlan){b.plans[ds.bkPlan]={...(b.plans[ds.bkPlan]||{}),mode:t.value};sync();render();}if(ds.bkTitle)render();});
+ section=form.querySelector('.draft-subtab[aria-selected=true]')?.dataset.section||'text';render();sync();
+ });
+ </script>
+<?php }
  }
  static function quick_audio($d){
   $url='';$fallback='';$files=array_reverse((array)($d['audio_files']??[]));usort($files,static fn($a,$b)=>(int)in_array($b['status']??'',['done','validated'],true)<=>(int)in_array($a['status']??'',['done','validated'],true));foreach($files as $file){

@@ -2119,7 +2119,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
  function blockCaption(z,rows,g){const scene=blockScene(z,rows,g);return (z.slot==='text'?'Texte':'Illustration')+(scene?' de la scène '+scene.number:'');}
  function blockName(z,rows,g){const scene=blockScene(z,rows,g);return scene?(item(scene.k).title||'Titre à définir'):elementTitle(z.id);}
  function activityToggle(z){if(z.slot==='text'||item(z.id).kind==='text')return '';return '<label class="bk-inline-activity"><input type="checkbox" data-bk-activity="'+esc(z.id)+'" '+(item(z.id).activity?'checked':'')+'> <span>Utiliser comme activité</span></label>';}
- function spreadTitleMarkup(g,rows){return spreadTitles(g,rows).map(t=>'<div>'+esc(t)+'</div>').join('');}
+ function spreadTitleMarkup(g,rows){const scenes=spreadScenes(g,rows);if(scenes.length)return '<div title="'+esc(scenes.map(titleFor).join(' / '))+'">'+esc(scenes.map(x=>'Scène '+x.number).join(' · '))+'</div>';return spreadTitles(g,rows).map(t=>'<div>'+esc(t)+'</div>').join('');}
  function spreadLabel(g){return g.length===1?(g[0].k==='front'?'Première de couverture':g[0].k==='back'?'Quatrième de couverture':'Page '+g[0].pageNo):'Pages '+g[0].pageNo+' – '+g[1].pageNo;}
 
  function selectedSpread(rows){let groups=bookSpreads(rows),g=groups.find(g=>g.some(p=>p.k===physicalSelected));if(!g){g=groups[0];physicalSelected=g[0].k;}return g;}

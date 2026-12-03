@@ -885,7 +885,11 @@ final class Celestin_Drafts {
 .cel-drafts .bk-free-block.round img{border-radius:50%}
 .cel-drafts .bk-free-paper{container-type:inline-size}
 .cel-drafts .bk-free-block.text{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0}
-.cel-drafts .bk-free-copy{font-size:2cqw;line-height:1.35;white-space:pre-wrap;text-align:justify;text-align-last:left;overflow-wrap:anywhere;width:100%;min-width:0;flex-shrink:0;box-sizing:border-box}
+.cel-drafts .bk-free-copy{font-size:var(--bk-copy-size,1.9cqw)!important;line-height:1.32!important;white-space:pre-wrap;text-align:justify;text-align-last:left;overflow-wrap:break-word;width:100%;min-width:0;flex-shrink:0;box-sizing:border-box}
+.cel-drafts .bk-free-copy :is(p,div,span,strong,b,em,i,u,s,strike,li,ul,ol,blockquote,sub,sup,h1,h2,h3,h4,h5,h6){font-size:inherit!important;line-height:inherit!important;text-align:inherit!important;text-align-last:inherit!important}
+.cel-drafts .bk-free-copy :is(p,div,blockquote,ul,ol){padding:0;min-height:0}
+.cel-drafts .bk-free-copy p{margin-block:0 .45em!important}
+.cel-drafts .bk-free-copy p:last-child{margin-bottom:0!important}
 .cel-drafts .bk-free-copy[data-bk-overflow]{outline:1px dashed #b78a5c}
 .cel-drafts .bk-scene-title-edit{display:flex;align-items:center;gap:6px;margin:3px 0}.cel-drafts .bk-scene-title-edit span{white-space:nowrap}.cel-drafts .bk-scene-title-edit input{width:100%;min-width:0}.cel-drafts .bk-free-copy p,.cel-drafts .bk-free-copy div,.cel-drafts .bk-free-copy blockquote{margin:0 0 .45em}.cel-drafts .bk-free-copy p:last-child,.cel-drafts .bk-free-copy div:last-child{margin-bottom:0}.cel-drafts .bk-free-copy h1,.cel-drafts .bk-free-copy h2,.cel-drafts .bk-free-copy h3,.cel-drafts .bk-free-copy h4,.cel-drafts .bk-free-copy h5,.cel-drafts .bk-free-copy h6{font-size:1.12em;margin:0 0 .35em}
 .cel-drafts .bk-free-block .bk-compose-text{width:100%;height:100%;box-sizing:border-box;padding:0}
@@ -2130,7 +2134,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
  function finishDeco(e){let d=decoDrag;if(!d||e.pointerId!==d.pointer)return;decoDrag=null;d.el.classList.remove('moving','resizing');let o=item(d.id);o.deco_positions??={};o.deco_positions[d.part]={x:Math.round(d.x*100)/100,y:Math.round(d.y*100)/100,size:Math.round(d.size*100)/100};sync();render();}
  root.addEventListener('pointerup',finishDeco);root.addEventListener('pointercancel',finishDeco);
  const fittedText=new WeakMap();
- function fitBookText(el){const block=el.parentElement,page=el.closest('.bk-free-paper');if(!block||!page||!block.clientWidth||!block.clientHeight||!page.clientWidth)return;const nominal=page.clientWidth*0.02;let low=0.1,high=nominal;el.style.fontSize=high+'px';const fits=()=>el.scrollHeight<=block.clientHeight+1&&el.scrollWidth<=block.clientWidth+1;if(!fits()){for(let i=0;i<15;i++){let mid=(low+high)/2;el.style.fontSize=mid+'px';if(fits())low=mid;else high=mid;}el.style.fontSize=low+'px';}el.toggleAttribute('data-bk-overflow',!fits());}
+ function fitBookText(el){const block=el.parentElement,page=el.closest('.bk-free-paper');if(!block||!page||!block.clientWidth||!block.clientHeight||!page.clientWidth)return;const nominal=page.clientWidth*0.019;let low=0.1,high=nominal;const size=v=>el.style.setProperty('--bk-copy-size',v+'px');size(high);const fits=()=>Math.max(el.scrollHeight,el.offsetHeight)<=block.clientHeight&&el.scrollWidth<=block.clientWidth;if(!fits()){size(low);for(let i=0;i<15;i++){let mid=(low+high)/2;size(mid);if(fits())low=mid;else high=mid;}size(low);}el.toggleAttribute('data-bk-overflow',!fits());}
  const textResize=new ResizeObserver(entries=>{for(const entry of entries){const el=entry.target.querySelector(':scope > .bk-free-copy');if(el)fitBookText(el);}});
  function refreshBookText(){form.querySelectorAll('.bk-free-copy').forEach(el=>{const block=el.parentElement;if(!fittedText.has(block)){fittedText.set(block,true);textResize.observe(block);}fitBookText(el);});}
  const textChanges=new MutationObserver(records=>{for(const record of records){for(const node of record.removedNodes){if(node.nodeType!==1)continue;if(fittedText.has(node))textResize.unobserve(node);node.querySelectorAll('.bk-free-block.text').forEach(block=>textResize.unobserve(block));}}refreshBookText();});

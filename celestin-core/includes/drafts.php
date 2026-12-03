@@ -2010,14 +2010,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
  function item(k,title=''){let o=b.items[k]||(b.items[k]=make(title));if(o.activity===undefined)o.activity=!k.includes('-a')&&(k==='front'||/^s\d+$/.test(k));return o;}
  item('front','Première de couverture');item('back','Quatrième de couverture');
  if(!Array.isArray(b.page_order))b.page_order=[];
- if(!b.structure_initialized){
-  // Never recreate existing scene, cover or extra-page records.
-  if(!Object.keys(b.items).some(k=>/^e\d+$/.test(k))){
-   const defaults=[['e101','Motif de garde avant','motif',2,'before'],['e102','Page blanche','blank',1,'before'],['e103','Page de titre et logo','mixed',1,'before'],['e104','Dédicace','text',1,'before'],['e105','Le dernier mot de Célestin','mixed',1,'after'],['e106','Motif de garde arrière','motif',2,'after']];
-   defaults.forEach(([k,title,kind,format,position])=>{if(!b.items[k])b.items[k]={...make(title),kind,format,position};});
-  }
-  b.structure_initialized=true;
- }
+ if(!b.structure_initialized){b.structure_initialized=true;}
  Object.keys(b.items).filter(k=>/^e\d+$/.test(k)).forEach(k=>{if(!b.page_order.includes(k))b.page_order.push(k);});
 
  let opened=new Set(),assets={};let section='text';
@@ -2077,7 +2070,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 
  let physicalSelected='front',physicalSerial=0;
  function physicalId(prefix='p'){return prefix+Date.now()+String(++physicalSerial).padStart(4,'0');}
- function initPhysical(rows){if(Array.isArray(b.physical_pages)&&b.physical_pages.length>=2)return;let old=legacyPagination(rows),hasWork=Object.entries(b.items).some(([k,a])=>!['front','back'].includes(k)&&(a.reference||a.line||a.image||Object.keys(a.steps||{}).length||a.layout||a.text||k.startsWith('e')||k.includes('-a')));if(hasWork){b.physical_pages=old.map(p=>({id:['front','back'].includes(p.k)?p.k:physicalId(),blocks:legacyBlocks(p,rows).map(z=>({...z,uid:physicalId('z')}))}));}else{let n=Math.max(2,Math.ceil(rows.length/2)*2);b.physical_pages=[{id:'front',blocks:[{uid:physicalId('z'),id:'front',slot:'art',x:0,y:0,w:100,h:100}]},...Array.from({length:n},()=>({id:physicalId(),blocks:[]})),{id:'back',blocks:[{uid:physicalId('z'),id:'back',slot:'art',x:0,y:0,w:100,h:100}]}];}}
+ function initPhysical(rows){if(Array.isArray(b.physical_pages)&&b.physical_pages.length>=2)return;let explicit=(z)=>{let a=item(z.id),owner=item(z.id.split('-a')[0]);if(a.placements?.[z.slot]?.target)return true;if(z.slot==='text')return /^e/.test(z.id)?!!String(a.text||'').trim():z.id==='back'?!!String(b.backtext||'').trim():!!owner.layout&&['text','mixed','separate','reverse','panorama'].includes(owner.layout);return !!(a.reference||a.line||a.image||a.asset_title||Object.values(a.steps||{}).some(s=>s&&s!=='todo')||owner.layout||z.id.includes('-a'));};let old=legacyPagination(rows),mapped=old.map(p=>({id:['front','back'].includes(p.k)?p.k:physicalId(),blocks:legacyBlocks(p,rows).filter(explicit).map(z=>({...z,uid:physicalId('z')}))})),hasWork=mapped.some(p=>!['front','back'].includes(p.id)&&p.blocks.length)||Array.isArray(b.composition_order)&&b.composition_order.length>0;if(hasWork){b.physical_pages=mapped;}else{let n=Math.max(2,Math.ceil(rows.length/2)*2);b.physical_pages=[mapped.find(p=>p.id==='front')||{id:'front',blocks:[]},...Array.from({length:n},()=>({id:physicalId(),blocks:[]})),mapped.find(p=>p.id==='back')||{id:'back',blocks:[]}];}}
  function pagination(rows){initPhysical(rows);return b.physical_pages.map(p=>({k:p.id,title:p.id==='front'?'Première de couverture':p.id==='back'?'Quatrième de couverture':'Page',physical:p}));}
  function freeBlocks(p,rows=parse()){if(!p?.physical)return [];return p.physical.blocks.filter(z=>b.items[z.id]&&(!item(z.id).outside||z.slot==='text'));}
  function physicalPage(id){return b.physical_pages.find(p=>p.id===id);}

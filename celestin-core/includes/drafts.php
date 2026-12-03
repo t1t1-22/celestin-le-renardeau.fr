@@ -2051,8 +2051,8 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
  if(!p||p.auto)return [];
  let key=pageRef(p),out=[],l=layoutOf(p.k),part=p.part||1,o=item(p.k),ids=elements(p.k).filter(k=>!item(k).outside),main=ids.find(k=>!['deco','pattern'].includes(item(k).asset_type))||ids.find(k=>item(k).asset_type==='pattern');
  const put=(id,slot,box,pan=false)=>{let stored=item(id).placements?.[slot];if(stored&&stored.target!==key)return;if(!stored&&item(p.k).shared)return;out.push({id,slot,pan,...(stored||box)});};
- const textOnly=l==='text'||l==='separate'&&part===1||l==='reverse'&&part===2,mixed=l==='mixed',pan=l==='panorama'||l==='pattern_double';
- if(main&&!textOnly&&!['blank','blank_double'].includes(l))put(main,pan&&part===2?'art2':'art',{x:0,y:0,w:100,h:mixed?65:100},pan);
+ const textOnly=l==='text'||l==='separate'&&part===1||l==='reverse'&&part===2,mixed=l==='mixed',pan=l==='panorama',doublePattern=l==='pattern_double';
+ if(main&&!textOnly&&!['blank','blank_double'].includes(l))put(main,(pan||doublePattern)&&part===2?'art2':'art',{x:0,y:0,w:100,h:mixed?65:100},pan);
  if(textOnly||mixed||l==='panorama'&&part===1)put(p.k,'text',mixed?{x:8,y:69,w:84,h:27}:pan?{x:8,y:8,w:75,h:35}:{x:10,y:10,w:80,h:80});
  ids.filter(id=>id!==main&&(!p.part||['full','double',part===1?'left':'right'].includes(item(id).location||'full'))).forEach((id,i)=>{let d=item(id).deco_positions?.[part]||{},size=d.size||18;put(id,part===2&&item(id).location==='double'?'art2':'art',{x:d.x??Math.min(76,6+i*23),y:d.y??76,w:size,h:size});});
  for(const [id,a] of Object.entries(b.items))for(const [slot,pos] of Object.entries(a.placements||{})){if(pos.target===key&&!out.some(z=>z.id===id&&z.slot===slot)&&(!a.outside||slot==='text'))out.push({id,slot,...pos});}

@@ -19,6 +19,14 @@ final class Celestin_Core {
 
     static function init(): void {
         add_action('init', [__CLASS__, 'register']);
+        // GD handles ordinary PNG/JPEG/WebP uploads without ImageMagick resource-policy failures.
+        add_filter('wp_image_editors', static function ($editors) {
+            if (!extension_loaded('gd')) return $editors;
+            return array_values(array_unique(array_merge(['WP_Image_Editor_GD'], $editors)));
+        });
+        add_filter('image_memory_limit', static function ($limit) {
+            return wp_convert_hr_to_bytes($limit) >= 512 * MB_IN_BYTES || $limit === '-1' ? $limit : '512M';
+        });
         add_action('admin_head-edit.php', [__CLASS__, 'story_cards_style']);
         add_filter('manage_cel_histoire_posts_columns', [__CLASS__, 'story_columns']);
         add_filter('manage_cel_coloriage_posts_columns', [__CLASS__, 'activity_columns']);

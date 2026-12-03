@@ -880,7 +880,10 @@ final class Celestin_Drafts {
 @container(max-width:560px){.cel-drafts .bk-compose-grid{grid-template-columns:1fr}.cel-drafts .bk-compose-right{position:static;max-height:none}.cel-drafts .bk-compose-element{flex-wrap:wrap}}
 
 .cel-drafts .bk-vertical-grid{grid-template-columns:minmax(155px,.8fr) minmax(0,2fr) minmax(235px,1.25fr);gap:12px}
-.cel-drafts .bk-vertical{position:sticky;top:44px;min-width:0}
+.cel-drafts .bk-vertical{position:sticky;top:44px;min-width:0;align-self:start;display:flex;flex-direction:column;max-height:calc(100dvh - 56px);overflow:hidden;box-sizing:border-box}
+.cel-drafts .bk-vertical>h3,.cel-drafts .bk-vertical>.bk-rail-tools{flex:0 0 auto;position:relative;z-index:2;background:#fff}
+.cel-drafts .bk-vertical>.bk-compose-strip{flex:1 1 auto;min-height:0!important;max-height:none!important;overflow-y:auto;overflow-x:hidden}
+.cel-drafts .bk-vertical>.bk-compose-strip>.bk-compose-tile,.cel-drafts .bk-vertical>.bk-compose-strip>.bk-rail-category{flex-shrink:0}
 .cel-drafts .bk-rail-tools{display:grid;gap:6px;margin:10px 0}
 .cel-drafts .bk-vertical .bk-compose-strip{display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto;max-height:calc(100dvh - 220px);min-height:180px;overscroll-behavior:contain}
 .cel-drafts .bk-vertical .bk-real-spread .bk-rail-page{width:auto;flex:1;min-width:0}
@@ -926,7 +929,7 @@ final class Celestin_Drafts {
 .cel-drafts .bk-free-block:hover .bk-free-handle{opacity:1}
 @media(pointer:coarse){.cel-drafts .bk-free-handle{opacity:1}}
 @container(max-width:850px){.cel-drafts .bk-vertical-grid{grid-template-columns:minmax(130px,.75fr) minmax(0,2fr)}.cel-drafts .bk-vertical-grid .bk-compose-right{grid-column:2;position:static;max-height:none}.cel-drafts .bk-vertical{grid-row:1/3}}
-@container(max-width:450px){.cel-drafts .bk-vertical-grid{grid-template-columns:1fr}.cel-drafts .bk-vertical-grid .bk-compose-right{grid-column:auto}.cel-drafts .bk-vertical{position:static;grid-row:auto}.cel-drafts .bk-vertical .bk-compose-strip{max-height:260px}}
+@container(max-width:450px){.cel-drafts .bk-vertical-grid{grid-template-columns:1fr}.cel-drafts .bk-vertical-grid .bk-compose-right{grid-column:auto}.cel-drafts .bk-vertical{position:sticky;top:44px;grid-row:auto;z-index:5;max-height: min(45dvh,340px)}.cel-drafts .bk-vertical .bk-compose-strip{max-height:260px}}
 </style>';
  }
  static function save_book_workspace($v,$d,$id){

@@ -865,6 +865,16 @@ final class Celestin_Drafts {
 .cel-drafts .bk-vertical .bk-compose-pair .bk-compose-paper{width:100%;height:auto;aspect-ratio:1}
 .cel-drafts .bk-vertical .bk-rail-page:only-child{max-width:50%}
 .cel-drafts .bk-rail-category{font-size:11px;text-transform:uppercase;color:#8f7a62;font-weight:600}
+.cel-drafts .bk-vertical .bk-compose-strip{gap:7px;padding:5px 2px}
+.cel-drafts .bk-vertical .bk-compose-tile{padding:5px;margin:0}
+.cel-drafts .bk-vertical .bk-compose-pair{max-width:164px;margin:0 auto;padding:3px;gap:2px;box-shadow:none}
+.cel-drafts .bk-vertical .bk-rail-page{max-width:76px}
+.cel-drafts .bk-vertical .bk-rail-page:only-child{width:76px;max-width:76px;flex:0 1 76px}
+.cel-drafts .bk-vertical .bk-rail-page strong{font-size:10px;line-height:1.2;margin:3px 1px 0}
+.cel-drafts .bk-vertical .bk-rail-page small{font-size:10px;line-height:1.2;margin-top:2px}
+.cel-drafts .bk-vertical .bk-real-spread-label{font-size:10px;line-height:1.2;margin-top:4px}
+.cel-drafts .bk-vertical .bk-rail-category{margin:5px 0 0;line-height:1.3}
+
 .cel-drafts .bk-free-block{position:absolute;display:grid;place-items:center;overflow:visible;box-sizing:border-box}
 .cel-drafts .bk-free-block .bk-abstract-art{display:block;width:100%;height:100%;min-width:0;min-height:0;pointer-events:none}.cel-drafts .bk-free-block.pan .bk-abstract-art{position:absolute;width:200%;max-width:none;left:0}.cel-drafts .bk-free-block.pan-2 .bk-abstract-art{left:-100%}.cel-drafts .bk-free-block.round .bk-abstract-art{border-radius:50%}.cel-drafts .bk-free-block img{width:100%;height:100%;object-fit:contain;pointer-events:none;user-select:none;min-width:0;min-height:0}
 .cel-drafts .bk-free-block.pan{overflow:hidden}.cel-drafts .bk-free-block.pan img{position:absolute;width:200%;max-width:none;object-fit:cover;left:0}.cel-drafts .bk-free-block.pan-2 img{left:-100%}

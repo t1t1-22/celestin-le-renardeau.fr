@@ -27,6 +27,29 @@ final class Celestin_Core {
         add_filter('image_memory_limit', static function ($limit) {
             return wp_convert_hr_to_bytes($limit) >= 512 * MB_IN_BYTES || $limit === '-1' ? $limit : '512M';
         });
+        // Keep the original artwork, but limit expensive synchronous thumbnail generation.
+        // WordPress still generates the core sizes used by the media picker and public site.
+        add_filter('intermediate_image_sizes_advanced', static function ($sizes, $metadata, $attachment_id) {
+            if (!in_array(get_post_mime_type($attachment_id), ['image/png','image/jpeg','image/webp'], true)) return $sizes;
+            return array_intersect_key($sizes, array_flip(['thumbnail','medium','medium_large','large']));
+        }, 99, 3);
+        // Record the actual failure in the container error log, without exposing it publicly.
+        add_action('wp_ajax_upload-attachment', static function () {
+            if (!current_user_can('upload_files')) return;
+            $started = microtime(true);
+            register_shutdown_function(static function () use ($started) {
+                $error = error_get_last();
+                $fatal = $error && in_array($error['type'], [E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR,E_USER_ERROR], true);
+                error_log('[Celestin upload] HTTP '.http_response_code().' duration='.round(microtime(true)-$started,2).'s peak='.memory_get_peak_usage(true).($fatal?' fatal='.$error['message']:''));
+            });
+        }, 0);
+        add_action('admin_enqueue_scripts', static function () {
+            // Compress only the transfer copy of oversized PNG/JPEG before it reaches PHP.
+            // Keep normal-size artwork and transparent PNG unchanged in format.
+            if (!current_user_can('upload_files')) return;
+            wp_enqueue_script('plupload');
+            wp_enqueue_script('celestin-upload-resize', plugin_dir_url(__FILE__).'assets/upload-resize.js', ['plupload'], '1.0.0', true);
+        });
         add_action('admin_head-edit.php', [__CLASS__, 'story_cards_style']);
         add_filter('manage_cel_histoire_posts_columns', [__CLASS__, 'story_columns']);
         add_filter('manage_cel_coloriage_posts_columns', [__CLASS__, 'activity_columns']);

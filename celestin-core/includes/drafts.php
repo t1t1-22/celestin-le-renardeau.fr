@@ -853,6 +853,20 @@ final class Celestin_Drafts {
 .cel-drafts .bk-compose-section summary strong{float:right}.cel-drafts .bk-compose-section summary small{display:block;font-weight:400;color:#897864;margin-top:5px}
 .cel-drafts .bk-compose-fields{padding:12px}.cel-drafts .bk-compose-fields label{display:block;margin:10px 0}.cel-drafts .bk-compose-fields input[type=text],.cel-drafts .bk-compose-fields textarea,.cel-drafts .bk-compose-fields select{display:block;width:100%;max-width:100%;border:1px solid #ded5c8;border-radius:6px;background:#fff}.cel-drafts .bk-compose-fields textarea{min-height:80px}
 .cel-drafts .bk-compose-element{display:flex;gap:10px;align-items:center;border:1px solid #e7ded2;border-radius:9px;padding:12px;margin:10px 0;background:#fff}
+.cel-drafts .bk-compose-center>.bk-compose-section{margin:7px 0;border-radius:7px}
+.cel-drafts .bk-compose-center .bk-page-list-head{padding:5px 8px;gap:5px;min-height:0}
+.cel-drafts .bk-compose-center .bk-page-list-head strong{font-size:12px;line-height:1.3}
+.cel-drafts .bk-compose-center .bk-page-list-head .button,.cel-drafts .bk-compose-center .bk-compose-actions .button{min-height:25px!important;height:auto;line-height:1.25!important;padding:4px 7px!important;font-size:11px!important;border-radius:5px}
+.cel-drafts .bk-compose-center>.bk-compose-section>.bk-compose-fields{padding:5px 7px;gap:4px;margin:0}
+.cel-drafts .bk-compose-center .bk-compose-element{padding:5px 7px;margin:3px 0;gap:8px;border-radius:6px;min-height:0}
+.cel-drafts .bk-compose-center .bk-compose-element .bk-compose-thumb{width:34px;height:34px;border-radius:4px}
+.cel-drafts .bk-compose-center .bk-compose-copy small{display:block;font-size:10px;line-height:1.2}
+.cel-drafts .bk-compose-center .bk-compose-copy strong{font-size:12px;line-height:1.3}
+.cel-drafts .bk-compose-center .bk-compose-actions{gap:4px}
+.cel-drafts .bk-compose-center .bk-element-trash{color:#96745c!important}
+.cel-drafts .bk-compose-center .bk-element-trash:hover{color:#a63636!important}
+.cel-drafts .bk-compose-center .bk-element-trash .dashicons{font-size:14px;width:14px;height:14px}
+.cel-drafts .bk-compose-center>.bk-compose-section>.bk-compose-fields>.bk-muted{margin:4px 0;font-size:11px}
 .cel-drafts .bk-compose-thumb{width:55px;height:55px;flex:none;display:grid;place-items:center;background:#f3eee6;border-radius:6px;color:#91a584;overflow:hidden}.cel-drafts .bk-compose-thumb img{width:100%;height:100%;object-fit:contain}.cel-drafts .bk-compose-copy{flex:1;min-width:0;overflow-wrap:anywhere}.cel-drafts .bk-compose-copy strong{display:block}.cel-drafts .bk-compose-actions{flex-direction:column;align-items:flex-end;flex:none}.cel-drafts .bk-compose-actions .button{font-size:11px}.cel-drafts .bk-compose-actions .dashicons{font-size:16px;vertical-align:middle}
 .cel-drafts .bk-compose-right .bk-step{flex-wrap:wrap}.cel-drafts .bk-compose-right .bk-step select{max-width:100%;width:100%}
 .cel-drafts .bk-compose-dialog{width:min(680px,92vw);max-height:88vh;overflow:auto;background:#fffdfa;border:1px solid #e8dfd3;border-radius:12px;color:#594737;padding:18px;box-shadow:0 15px 70px #251b1644}

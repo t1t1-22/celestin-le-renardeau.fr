@@ -3177,6 +3177,25 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
  }
  static function page_row($i,$r){$n='pages['.$i.']';echo '<div class="page-row"><strong class="page-label">Section '.esc_html($i+1).'</strong> <select class="page-layout" name="'.esc_attr($n.'[layout]').'"><option value="single" '.selected($r['layout'],'single',false).'>Page simple</option><option value="double" '.selected($r['layout'],'double',false).'>Double page</option></select><textarea class="page-text" name="'.esc_attr($n.'[text]').'" placeholder="Passage du texte">'.esc_textarea(wp_strip_all_tags($r['text'])).'</textarea><input type="hidden" class="media-id" name="'.esc_attr($n.'[image]').'" value="'.esc_attr($r['image']).'"><button type="button" class="button cel-media" data-kind="image">Associer une illustration</button><textarea name="'.esc_attr($n.'[note]').'" placeholder="Consignes illustration">'.esc_textarea($r['note']).'</textarea><div class="spread '.($r['layout']==='single'?'single':'').'"><div class="page-preview">'.esc_html(wp_strip_all_tags($r['text'])).'</div><div class="media-preview">'.($r['image']?wp_get_attachment_image($r['image'],'medium'):'Illustration à ajouter').'</div></div><button type="button" class="button cel-remove">Retirer</button> <button type="button" class="button cel-up">↑</button> <button type="button" class="button cel-down">↓</button></div>';}
  static function script(){?>
+ <style>
+ body:has(.cel-drafts) .media-modal{inset: max(42px,8vh) max(24px,12vw) max(24px,8vh);border-radius:14px;overflow:hidden;box-shadow:0 18px 70px #30282044}
+ body:has(.cel-drafts) .media-modal-content{border-radius:14px;background:#fffdfa}
+ body:has(.cel-drafts) .media-modal-backdrop{background:#302820;opacity:.55}
+ body:has(.cel-drafts) .media-frame-title{background:#f5efe6;border-bottom:1px solid #e8dfd3}
+ body:has(.cel-drafts) .media-frame-title h1{font-size:19px;color:#75421f}
+ body:has(.cel-drafts) .media-frame-content,body:has(.cel-drafts) .media-frame-toolbar .media-toolbar{background:#fffdfa}
+ body:has(.cel-drafts) .media-frame .attachments-browser .media-toolbar{background:#faf7f1}
+ body:has(.cel-drafts) .media-frame .attachment .attachment-preview{border-radius:6px;overflow:hidden;box-shadow:0 0 0 1px #e4d9cb}
+ body:has(.cel-drafts) .media-frame .attachment.selected{box-shadow:inset 0 0 0 2px #a88c69}
+ body:has(.cel-drafts) .media-frame .attachment.details{box-shadow:inset 0 0 0 2px #80664c}
+ body:has(.cel-drafts) .media-frame .attachment .check{background:#80664c;box-shadow:0 0 0 1px #80664c}
+ body:has(.cel-drafts) .media-frame .media-sidebar{background:#f5efe6;border-color:#e4d9cb}
+ body:has(.cel-drafts) .media-frame .button-primary{background:#80664c;border-color:#80664c;color:white}
+ body:has(.cel-drafts) .media-frame .button-primary:hover{background:#674e39;border-color:#674e39}
+ body:has(.cel-drafts) .media-frame input:focus,body:has(.cel-drafts) .media-frame select:focus{border-color:#a88c69;box-shadow:0 0 0 1px #a88c69}
+ @media(max-width:900px){body:has(.cel-drafts) .media-modal{inset:42px 12px 12px}}
+ </style>
+
  <script>
  document.addEventListener('DOMContentLoaded',()=>{
  const root=document.querySelector('.cel-drafts');if(!root)return;

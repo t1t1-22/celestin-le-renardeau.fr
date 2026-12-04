@@ -1412,7 +1412,7 @@ final class Celestin_Drafts {
   $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
   $token=trim((string)getenv($bridge!==''?'CELESTIN_CODEX_PROOFREAD_TOKEN':'CELESTIN_OPENAI_API_KEY'));
   if($token===''){
-   wp_send_json_error('La connexion à Codex doit être configurée sur le serveur.',503);
+   wp_send_json_error('La connexion à Choupinou doit être configurée sur le serveur.',503);
   }
 
   $payload=$bridge!==''?['text'=>$text]:self::proofread_openai_payload($text);
@@ -1424,7 +1424,7 @@ final class Celestin_Drafts {
    'body'=>wp_json_encode($payload),
   ]);
   if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200){
-   wp_send_json_error('Codex est indisponible pour le moment. Réessaie dans un instant.',502);
+   wp_send_json_error('Choupinou est indisponible pour le moment. Réessaie dans un instant.',502);
   }
   $result=json_decode(wp_remote_retrieve_body($response),true);
   if($bridge===''){
@@ -1443,7 +1443,7 @@ final class Celestin_Drafts {
 
   $corrections=$result['corrections']??null;
   if(!is_array($corrections)||!array_is_list($corrections)){
-   wp_send_json_error('Codex n’a renvoyé aucune suggestion exploitable.',502);
+   wp_send_json_error('Choupinou n’a renvoyé aucune suggestion exploitable.',502);
   }
   $comments=[];
   foreach($corrections as $correction){
@@ -1455,7 +1455,7 @@ final class Celestin_Drafts {
    $category=($correction['category']??'')==='style'?'style':'correction';
    $comments[]=['excerpt'=>$excerpt,'replacement'=>$replacement,'context'=>$context,'category'=>$category];
   }
-  if($corrections&&!$comments)wp_send_json_error('Codex n’a renvoyé aucune suggestion exploitable.',502);
+  if($corrections&&!$comments)wp_send_json_error('Choupinou n’a renvoyé aucune suggestion exploitable.',502);
   wp_send_json_success(['corrections'=>$comments]);
  }
  private static function proofread_openai_payload($text){
@@ -1497,7 +1497,7 @@ final class Celestin_Drafts {
   ?>
   <div class="draft-proofread-toolbar">
    <button type="button" class="button draft-proofread-start" aria-controls="draft-proofread-comments" aria-expanded="false" aria-describedby="draft-proofread-sharing">
-    <span class="dashicons dashicons-edit" aria-hidden="true"></span> Relire et améliorer avec Codex
+    <span class="dashicons dashicons-edit" aria-hidden="true"></span> Relire et améliorer avec Choupinou
    </button>
    <span id="draft-proofread-sharing">Le passage sélectionné ou le texte entier sera envoyé à OpenAI pour relecture.</span>
   </div>
@@ -1507,7 +1507,7 @@ final class Celestin_Drafts {
   ?>
   <aside class="draft-proofread-comments" id="draft-proofread-comments" aria-labelledby="draft-proofread-title" hidden>
    <header class="draft-proofread-heading">
-    <h2 id="draft-proofread-title">Commentaires de Codex</h2>
+    <h2 id="draft-proofread-title">Commentaires de Choupinou</h2>
     <button type="button" class="button draft-proofread-close" aria-label="Fermer les commentaires">
      <span class="dashicons dashicons-no-alt" aria-hidden="true"></span>
     </button>

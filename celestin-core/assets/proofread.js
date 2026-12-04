@@ -1,0 +1,208 @@
+(() => {
+    const section = document.querySelector('.draft-proofread');
+    const anchors = window.CelestinProofreadAnchors;
+    if (!section || !anchors) return;
+
+    const field = section.querySelector('#cel_draft_original');
+    const start = section.querySelector('.draft-proofread-start');
+    const sidebar = section.querySelector('.draft-proofread-comments');
+    const status = section.querySelector('.draft-proofread-status');
+    const list = section.querySelector('.draft-proofread-list');
+    const close = section.querySelector('.draft-proofread-close');
+    const getEditor = () => window.tinymce?.get(field.id);
+    const editorEvents = 'input change SetContent Undo Redo';
+    const changedMessage = 'Le texte a changé depuis la relecture. Relance la vérification pour actualiser les commentaires.';
+    let request;
+    let snapshot;
+    let watchedEditor;
+    let comments = [];
+    let activeComment;
+    let stale = false;
+
+    function clearReview() {
+        snapshot?.clear();
+        snapshot = undefined;
+        watchedEditor?.off(editorEvents, checkReview);
+        watchedEditor = undefined;
+        activeComment = undefined;
+        stale = false;
+        comments = [];
+        list.replaceChildren();
+    }
+
+    function checkReview() {
+        if (!snapshot || snapshot.isCurrent()) return;
+        snapshot.clear();
+        snapshot = undefined;
+        activeComment?.card.classList.remove('is-active');
+        activeComment = undefined;
+        if (comments.length) {
+            stale = true;
+            status.textContent = changedMessage;
+        }
+    }
+
+    function highlightPassages() {
+        if (snapshot?.isCurrent()) {
+            snapshot.highlight(comments.map(comment => comment.anchor).filter(Boolean), activeComment?.anchor);
+        }
+    }
+
+    function updateStatus() {
+        const count = comments.length;
+        status.textContent = !count
+            ? 'Tous les commentaires sont résolus.'
+            : stale ? changedMessage
+                : count === 1 ? '1 correction proposée.' : `${count} corrections proposées.`;
+    }
+
+    function showPassage(comment) {
+        checkReview();
+        const anchor = snapshot ? comment.anchor : anchors.capture(getEditor(), field, {whole: true})
+            .locate(comment.correction, undefined, {strictContext: true});
+        if (!anchor?.reveal()) {
+            status.textContent = 'Ce passage ne peut plus être repéré avec certitude. Relance la vérification si besoin.';
+            return;
+        }
+        activeComment?.card.classList.remove('is-active');
+        activeComment = comment;
+        comment.card.classList.add('is-active');
+        highlightPassages();
+        updateStatus();
+    }
+
+    function resolveComment(comment) {
+        const index = comments.indexOf(comment);
+        comments.splice(index, 1);
+        comment.card.remove();
+        if (activeComment === comment) activeComment = undefined;
+        highlightPassages();
+        updateStatus();
+        (comments[index]?.resolve || comments[index - 1]?.resolve || close).focus();
+    }
+
+    function addComment(correction, used) {
+        const card = document.createElement('li');
+        card.className = 'draft-proofread-card';
+
+        const excerpt = document.createElement('q');
+        excerpt.className = 'draft-proofread-excerpt';
+        excerpt.textContent = correction.excerpt;
+
+        const replacement = document.createElement('strong');
+        replacement.className = 'draft-proofread-replacement';
+        replacement.textContent = correction.replacement;
+
+        const actions = document.createElement('div');
+        actions.className = 'draft-proofread-card-actions';
+
+        const locate = document.createElement('button');
+        locate.type = 'button';
+        locate.className = 'button-link';
+        locate.textContent = 'Voir le passage';
+        locate.setAttribute('aria-label', `Voir le passage « ${correction.excerpt} »`);
+
+        const resolve = document.createElement('button');
+        resolve.type = 'button';
+        resolve.className = 'button-link';
+        resolve.textContent = 'Résoudre';
+        resolve.setAttribute('aria-label', `Résoudre la correction de « ${correction.excerpt} »`);
+
+        const comment = {correction, card, resolve, anchor: snapshot?.locate(correction, used)};
+        locate.addEventListener('click', () => showPassage(comment));
+        resolve.addEventListener('click', () => resolveComment(comment));
+        actions.append(locate, resolve);
+        card.append(excerpt, replacement, actions);
+        list.append(card);
+        comments.push(comment);
+    }
+
+    close.addEventListener('click', () => {
+        request?.abort();
+        request = undefined;
+        start.removeAttribute('aria-disabled');
+        clearReview();
+        section.classList.remove('is-reviewing');
+        start.setAttribute('aria-expanded', 'false');
+        sidebar.hidden = true;
+        start.focus();
+    });
+
+    field.addEventListener('input', checkReview);
+    const editorWrap = field.closest('.wp-editor-wrap');
+    if (editorWrap) {
+        const modeObserver = new MutationObserver(checkReview);
+        modeObserver.observe(editorWrap, {attributes: true, attributeFilter: ['class']});
+    }
+
+    start.addEventListener('click', async () => {
+        if (request) return;
+        clearReview();
+        const editor = getEditor();
+        const review = anchors.capture(editor, field);
+        const passage = review.text;
+
+        sidebar.hidden = false;
+        section.classList.add('is-reviewing');
+        start.setAttribute('aria-expanded', 'true');
+        if (!passage) {
+            status.textContent = 'Écris quelques lignes avant de lancer la vérification.';
+            return;
+        }
+        if ([...passage].length > 15000) {
+            status.textContent = 'Sélectionne un passage de 15 000 caractères maximum.';
+            return;
+        }
+
+        const controller = new AbortController();
+        request = controller;
+        start.setAttribute('aria-disabled', 'true');
+        status.textContent = 'Codex relit le texte…';
+        try {
+            const response = await fetch(window.ajaxurl, {
+                method: 'POST',
+                body: new URLSearchParams({
+                    action: 'cel_draft_proofread',
+                    nonce: section.dataset.nonce,
+                    text: passage,
+                }),
+                signal: controller.signal,
+            });
+            const payload = await response.json();
+            if (request !== controller) return;
+            if (!response.ok || !payload.success) {
+                status.textContent = typeof payload.data === 'string'
+                    ? payload.data : 'La vérification a échoué. Réessaie dans un instant.';
+                return;
+            }
+            if (!Array.isArray(payload.data?.corrections)) {
+                throw new Error('Invalid proofreading response');
+            }
+            if (!review.isCurrent()) {
+                status.textContent = changedMessage;
+                return;
+            }
+            if (!payload.data.corrections.length) {
+                status.textContent = 'Aucune faute repérée.';
+                return;
+            }
+
+            snapshot = review;
+            watchedEditor = editor;
+            watchedEditor?.on(editorEvents, checkReview);
+            const used = new Set();
+            payload.data.corrections.forEach(correction => addComment(correction, used));
+            highlightPassages();
+            updateStatus();
+        } catch {
+            if (request === controller) {
+                status.textContent = 'La vérification a échoué. Réessaie dans un instant.';
+            }
+        } finally {
+            if (request === controller) {
+                request = undefined;
+                start.removeAttribute('aria-disabled');
+            }
+        }
+    });
+})();

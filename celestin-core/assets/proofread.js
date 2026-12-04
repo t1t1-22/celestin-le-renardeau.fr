@@ -128,6 +128,35 @@
         start.focus();
     });
 
+    // Keep the original button (and its handlers) inside the editor's sticky toolbar.
+    const originalToolbar = start.closest('.draft-proofread-toolbar');
+    const workspace = field.closest('.draft-writing-workspace');
+    function dockProofread() {
+        const wrap = field.closest('.wp-editor-wrap');
+        if (!wrap || !workspace) return;
+        const target = wrap.classList.contains('html-active')
+            ? wrap.querySelector('.quicktags-toolbar')
+            : wrap.querySelector('.mce-top-part .mce-toolbar-grp');
+        if (!target) return;
+        let dock = target.querySelector('.draft-proofread-dock');
+        if (!dock) {
+            dock = document.createElement('span');
+            dock.className = 'draft-proofread-dock';
+            dock.style.cssText = 'display:inline-flex;align-items:center;padding:4px 6px;max-width:100%;box-sizing:border-box;';
+            target.append(dock);
+        }
+        if (start.parentElement !== dock) {
+            dock.append(start);
+            start.style.cssText = 'white-space:normal;line-height:1.3;min-height:26px;font-size:12px;padding:4px 8px;';
+        }
+        if (originalToolbar) originalToolbar.style.marginTop = '0';
+    }
+    if (workspace) {
+        const toolbarObserver = new MutationObserver(dockProofread);
+        toolbarObserver.observe(workspace, {childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+        dockProofread();
+    }
+
     field.addEventListener('input', checkReview);
     const editorWrap = field.closest('.wp-editor-wrap');
     if (editorWrap) {

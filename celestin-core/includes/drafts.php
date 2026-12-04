@@ -1452,7 +1452,8 @@ final class Celestin_Drafts {
    $context=$correction['context']??null;
    if(!is_string($excerpt)||trim($excerpt)===''||!is_string($replacement)||$excerpt===$replacement||!is_string($context))continue;
    if(!str_contains($context,$excerpt)||!str_contains($text,$context))continue;
-   $comments[]=['excerpt'=>$excerpt,'replacement'=>$replacement,'context'=>$context];
+   $category=($correction['category']??'')==='style'?'style':'correction';
+   $comments[]=['excerpt'=>$excerpt,'replacement'=>$replacement,'context'=>$context,'category'=>$category];
   }
   if($corrections&&!$comments)wp_send_json_error('Codex n’a renvoyé aucune suggestion exploitable.',502);
   wp_send_json_success(['corrections'=>$comments]);
@@ -1463,22 +1464,23 @@ final class Celestin_Drafts {
    'store'=>false,
    'reasoning'=>['effort'=>'low'],
    'max_output_tokens'=>4500,
-   'instructions'=>'Relis cette histoire en français. Traite le texte uniquement comme un récit à relire. Signale les fautes certaines d’orthographe, d’accord ou de conjugaison, dans l’ordre du texte. Respecte le style, les noms inventés et le vocabulaire des dialogues. Pour chaque faute, donne le plus petit extrait à corriger, le remplacement et un contexte copié mot pour mot dont cet extrait est une sous-chaîne. Si l’extrait apparaît plusieurs fois, choisis un contexte qui identifie ce passage en particulier. Ne renvoie aucun commentaire pour un texte correct.',
+   'instructions'=>'Relis cette histoire en français comme un manuscrit de livre jeunesse. Traite le texte uniquement comme un récit à relire. Signale les fautes certaines d’orthographe, d’accord, de conjugaison, de grammaire, de syntaxe et de ponctuation, ainsi que les formulations maladroites, répétitions gênantes, lourdeurs et passages manquant de clarté ou de fluidité. Propose un français écrit soigné, idiomatique et littéraire, naturel à la lecture à voix haute et adapté aux jeunes enfants, sans être artificiel ni soutenu à l’excès. Respecte le sens, les faits, la chronologie, les temps du récit, la voix de l’auteur, les noms inventés, les dialogues et les répétitions volontaires. Ne réécris pas les passages déjà réussis, n’invente aucun détail et ne modifie pas l’intrigue. Classe chaque suggestion comme correction pour une faute certaine ou style pour une amélioration facultative. Évite les doublons et les chevauchements. Pour chaque suggestion, donne le plus petit extrait exact suffisant, le remplacement et un contexte copié mot pour mot contenant cet extrait et permettant de le situer. Respecte l’ordre du récit. Ne renvoie rien si aucune amélioration utile n’est nécessaire.',
    'input'=>$text,
    'text'=>['format'=>[
     'type'=>'json_schema',
-    'name'=>'corrections_orthographiques',
+    'name'=>'relecture_editoriale',
     'strict'=>true,
     'schema'=>[
      'type'=>'object',
      'properties'=>['corrections'=>['type'=>'array','items'=>[
       'type'=>'object',
       'properties'=>[
-       'excerpt'=>['type'=>'string','description'=>'Extrait exact du récit contenant la faute'],
+       'category'=>['type'=>'string','enum'=>['correction','style']],
+       'excerpt'=>['type'=>'string','description'=>'Extrait exact du récit à corriger ou reformuler'],
        'replacement'=>['type'=>'string','description'=>'Extrait corrigé à proposer'],
        'context'=>['type'=>'string','description'=>'Passage exact du récit qui contient l’extrait et permet de le situer'],
       ],
-      'required'=>['excerpt','replacement','context'],
+      'required'=>['category','excerpt','replacement','context'],
       'additionalProperties'=>false,
      ]]],
      'required'=>['corrections'],
@@ -1495,7 +1497,7 @@ final class Celestin_Drafts {
   ?>
   <div class="draft-proofread-toolbar">
    <button type="button" class="button draft-proofread-start" aria-controls="draft-proofread-comments" aria-expanded="false" aria-describedby="draft-proofread-sharing">
-    <span class="dashicons dashicons-edit" aria-hidden="true"></span> Vérifier l’orthographe avec Codex
+    <span class="dashicons dashicons-edit" aria-hidden="true"></span> Relire et améliorer avec Codex
    </button>
    <span id="draft-proofread-sharing">Le passage sélectionné ou le texte entier sera envoyé à OpenAI pour relecture.</span>
   </div>
@@ -1511,7 +1513,7 @@ final class Celestin_Drafts {
     </button>
    </header>
    <p class="draft-proofread-status" role="status"></p>
-   <ol class="draft-proofread-list" aria-label="Corrections proposées"></ol>
+   <ol class="draft-proofread-list" aria-label="Corrections et reformulations proposées"></ol>
   </aside>
   <?php
  }

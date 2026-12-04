@@ -15,7 +15,7 @@ Le workflow existant déploie le projet Docker. Les volumes WordPress et MariaDB
 
 ## Relecture des histoires avec Codex
 
-Dans l’onglet **Texte original**, le bouton **Vérifier l’orthographe avec Codex** envoie le passage sélectionné ou le texte entier à OpenAI (jusqu’à 15 000 caractères). Les corrections s’affichent dans la marge droite. **Voir le passage** sélectionne l’extrait dans l’éditeur et **Résoudre** retire le commentaire.
+Dans l’onglet **Texte original**, le bouton **Relire et améliorer avec Codex** envoie le passage sélectionné ou le texte entier à OpenAI (jusqu’à 15 000 caractères). La relecture éditoriale distingue les corrections certaines des reformulations facultatives, adaptées au style d’un livre jeunesse. Les suggestions s’affichent dans la marge droite. **Voir le passage** sélectionne l’extrait, **Accepter** applique le remplacement s’il peut être situé sans ambiguïté et sans altérer la mise en forme, et **Résoudre** retire le commentaire sans modifier le texte. Les passages traversant plusieurs éléments de mise en forme doivent être modifiés manuellement.
 
 ### Utiliser Codex déjà connecté sur le serveur
 
@@ -39,3 +39,10 @@ Exécuter le pont depuis le compte de service non privilégié qui dispose du CL
 ### Utiliser directement l’API OpenAI
 
 Laisser `CELESTIN_CODEX_PROOFREAD_URL` vide et renseigner `CELESTIN_OPENAI_API_KEY` dans le fichier `.env` privé du déploiement, avec une clé autorisée à utiliser le modèle `gpt-5.3-codex`. Appliquer la configuration WordPress avec `docker compose -p celestin up -d --no-deps wordpress`.
+
+Si le pont est installé dans `/usr/local/lib/celestin/` via le service `celestin-codex`, actualiser cette copie après une modification du script, puis redémarrer le service :
+
+```sh
+install -m 755 scripts/codex-proofread-bridge.py /usr/local/lib/celestin/codex-proofread-bridge.py
+systemctl restart celestin-codex
+```

@@ -945,6 +945,11 @@ final class Celestin_Drafts {
 .cel-drafts .bk-free-copy[data-bk-overflow]{outline:1px dashed #b78a5c}
 .cel-drafts .bk-scene-title-edit{display:flex;align-items:center;gap:6px;margin:3px 0}.cel-drafts .bk-scene-title-edit span{white-space:nowrap}.cel-drafts .bk-scene-title-edit input{width:100%;min-width:0}.cel-drafts .bk-free-copy p,.cel-drafts .bk-free-copy div,.cel-drafts .bk-free-copy blockquote{margin:0 0 .45em}.cel-drafts .bk-free-copy p:last-child,.cel-drafts .bk-free-copy div:last-child{margin-bottom:0}.cel-drafts .bk-free-copy h1,.cel-drafts .bk-free-copy h2,.cel-drafts .bk-free-copy h3,.cel-drafts .bk-free-copy h4,.cel-drafts .bk-free-copy h5,.cel-drafts .bk-free-copy h6{font-size:1.12em;margin:0 0 .35em}
 .cel-drafts .bk-free-block .bk-compose-text{width:100%;height:100%;box-sizing:border-box;padding:0}
+.cel-drafts .bk-compose-strip .bk-free-block.text{z-index:3;overflow:hidden}
+.cel-drafts .bk-compose-strip .bk-free-block .bk-compose-text{display:flex!important;flex-direction:column;justify-content:center;align-items:stretch;gap:4%;padding:5%;width:100%;height:100%;min-height:0;min-width:0}
+.cel-drafts .bk-compose-strip .bk-free-block .bk-compose-text>i{display:block!important;flex:0 0 5%;width:100%;min-height:1px;max-height:2px;background:#a99b89!important;border-radius:2px;opacity:1;visibility:visible}
+.cel-drafts .bk-compose-strip .bk-free-block .bk-compose-text>i:last-child{width:72%}
+.cel-drafts .bk-compose-strip .bk-free-block.text.bk-text-overlay{padding:0}
 .cel-drafts .bk-free-block.editable{cursor:grab;touch-action:none;outline:1px dashed transparent}
 .cel-drafts .bk-free-block.editable:hover,.cel-drafts .bk-free-block.editable:focus-within{outline-color:transparent;z-index:5}
 .cel-drafts .bk-free-settings{position:absolute;top:3px;right:3px;z-index:8;display:grid;place-items:center;width:25px;height:25px;padding:0;border:1px solid #d8cbb9;border-radius:6px;background:#fffdfa;color:#80664c;box-shadow:0 2px 6px #70533625;opacity:0;cursor:pointer}

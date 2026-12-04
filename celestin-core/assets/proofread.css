@@ -1,0 +1,139 @@
+.draft-proofread-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 14px;
+    margin-top: 16px;
+    color: #69564a;
+}
+
+.draft-proofread-toolbar .dashicons {
+    vertical-align: middle;
+}
+
+.draft-proofread-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "editor";
+    gap: 16px;
+    align-items: start;
+}
+
+.draft-proofread.is-reviewing .draft-proofread-layout {
+    grid-template-columns: minmax(0, 1fr) clamp(220px, 24%, 320px);
+    grid-template-areas: "editor comments";
+}
+
+.draft-proofread-editor {
+    grid-area: editor;
+    min-width: 0;
+}
+
+.draft-proofread-comments {
+    grid-area: comments;
+    position: sticky;
+    top: 46px;
+    max-height: calc(100dvh - 60px);
+    overflow: auto;
+    margin-top: 18px;
+    border: 1px solid #e6ddd3;
+    border-radius: 14px;
+    background: #fcf8f3;
+    color: #4a382c;
+}
+
+.draft-proofread-comments[hidden] {
+    display: none;
+}
+
+.draft-proofread-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e6ddd3;
+}
+
+.draft-proofread-heading h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 650;
+    color: #633b22;
+}
+
+.draft-proofread-heading .button {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 30px;
+    min-height: 30px;
+    padding: 0;
+}
+
+.draft-proofread-status {
+    padding: 0 12px;
+}
+
+.draft-proofread-list {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 0 12px 12px;
+    list-style: none;
+}
+
+.draft-proofread-list:empty {
+    display: none;
+}
+
+.draft-proofread-card {
+    display: grid;
+    gap: 8px;
+    margin: 0;
+    padding: 10px;
+    overflow-wrap: anywhere;
+    border: 1px solid #e8dfd3;
+    border-left: 3px solid #c3913d;
+    border-radius: 9px;
+    background: #fff;
+}
+
+.draft-proofread-card.is-active {
+    border-color: #b57923;
+    background: #fff9ec;
+}
+
+.draft-proofread-excerpt,
+.draft-proofread-replacement {
+    margin: 0;
+    white-space: pre-wrap;
+}
+
+.draft-proofread-excerpt {
+    color: #69564a;
+}
+
+.draft-proofread-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+}
+
+.draft-proofread-card-actions .button-link {
+    text-underline-offset: 2px;
+}
+
+@media (max-width: 1000px) {
+    .draft-proofread.is-reviewing .draft-proofread-layout {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "comments" "editor";
+        gap: 0;
+    }
+
+    .draft-proofread-comments {
+        position: static;
+        max-height: 38dvh;
+    }
+}

@@ -15,6 +15,27 @@ Le workflow existant déploie le projet Docker. Les volumes WordPress et MariaDB
 
 ## Relecture des histoires avec Codex
 
-Le bouton **Vérifier l’orthographe avec Codex** de l’onglet **Texte original** affiche les suggestions pour le passage sélectionné ou le texte entier (jusqu’à 15 000 caractères). Le texte est envoyé à OpenAI après confirmation.
+Dans l’onglet **Texte original**, le bouton **Vérifier l’orthographe avec Codex** envoie le passage sélectionné ou le texte entier à OpenAI (jusqu’à 15 000 caractères). Les corrections s’affichent dans la marge droite. **Voir le passage** sélectionne l’extrait dans l’éditeur et **Résoudre** retire le commentaire.
 
-Pour activer la relecture, renseigner `CELESTIN_OPENAI_API_KEY` dans le fichier `.env` privé du déploiement, avec une clé autorisée à utiliser le modèle `gpt-5.3-codex`. Recréer ensuite le conteneur WordPress avec `docker compose -p celestin up -d --no-deps wordpress`.
+### Utiliser Codex déjà connecté sur le serveur
+
+Exécuter le pont depuis le compte de service non privilégié qui dispose du CLI Codex connecté. Le script utilise sa connexion existante. Il requiert Python 3 et une version récente du CLI qui prend en charge les options d’exécution isolée.
+
+1. Relever l’adresse privée de l’hôte Docker accessible depuis WordPress. Avec le pont Docker par défaut, la commande suivante donne cette adresse.
+
+   ```sh
+   docker network inspect bridge --format '{{(index .IPAM.Config 0).Gateway}}'
+   ```
+
+2. Générer un jeton de service avec `openssl rand -hex 32`. Configurer sa valeur dans l’environnement du service qui lance le pont et dans `CELESTIN_CODEX_PROOFREAD_TOKEN` du fichier `.env` privé du déploiement. Dans ce même fichier, renseigner `CELESTIN_CODEX_PROOFREAD_URL` avec `http://ADRESSE_PRIVÉE:8765/proofread`.
+3. Lancer la commande suivante avec le jeton présent dans l’environnement du compte de service. Configurer son superviseur habituel pour la relancer au redémarrage. Le port 8765 doit être accessible au conteneur WordPress sur le réseau privé.
+
+   ```sh
+   python3 scripts/codex-proofread-bridge.py --bind ADRESSE_PRIVÉE
+   ```
+
+4. Appliquer la configuration WordPress avec `docker compose -p celestin up -d --no-deps wordpress`.
+
+### Utiliser directement l’API OpenAI
+
+Laisser `CELESTIN_CODEX_PROOFREAD_URL` vide et renseigner `CELESTIN_OPENAI_API_KEY` dans le fichier `.env` privé du déploiement, avec une clé autorisée à utiliser le modèle `gpt-5.3-codex`. Appliquer la configuration WordPress avec `docker compose -p celestin up -d --no-deps wordpress`.

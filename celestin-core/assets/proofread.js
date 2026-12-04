@@ -18,6 +18,7 @@
     let comments = [];
     let activeComment;
     let stale = false;
+    let applying = false;
 
     function clearReview() {
         snapshot?.clear();
@@ -31,7 +32,7 @@
     }
 
     function checkReview() {
-        if (!snapshot || snapshot.isCurrent()) return;
+        if (applying || !snapshot || snapshot.isCurrent()) return;
         snapshot.clear();
         snapshot = undefined;
         activeComment?.card.classList.remove('is-active');
@@ -53,7 +54,7 @@
         status.textContent = !count
             ? 'Tous les commentaires sont résolus.'
             : stale ? changedMessage
-                : count === 1 ? '1 correction proposée.' : `${count} corrections proposées.`;
+                : count === 1 ? '1 suggestion proposée.' : `${count} suggestions proposées.`;
     }
 
     function showPassage(comment) {
@@ -81,9 +82,42 @@
         (comments[index]?.resolve || comments[index - 1]?.resolve || close).focus();
     }
 
+    function acceptComment(comment) {
+        checkReview();
+        const anchor = snapshot?.isCurrent() ? comment.anchor : anchors.capture(getEditor(), field, {whole: true})
+            .locate(comment.correction, undefined, {strictContext: true});
+        applying = true;
+        let accepted = false;
+        try {
+            accepted = !!anchor?.replace(comment.correction.replacement);
+        } finally {
+            applying = false;
+        }
+        if (!accepted) {
+            status.textContent = 'Ce passage ne peut pas être remplacé sans risque (texte modifié, plusieurs mises en forme ou passage ambigu). Utilise Voir le passage pour le modifier manuellement.';
+            return;
+        }
+        snapshot?.clear();
+        snapshot = undefined;
+        activeComment?.card.classList.remove('is-active');
+        activeComment = undefined;
+        const fresh = anchors.capture(getEditor(), field, {whole: true});
+        const used = new Set();
+        for (const other of comments) {
+            if (other !== comment) other.anchor = fresh.locate(other.correction, used, {strictContext: true});
+        }
+        snapshot = fresh;
+        stale = comments.some(other => other !== comment && !other.anchor);
+        resolveComment(comment);
+    }
+
     function addComment(correction, used) {
         const card = document.createElement('li');
         card.className = 'draft-proofread-card';
+        const category = document.createElement('span');
+        category.className = 'draft-proofread-category';
+        category.textContent = correction.category === 'style' ? 'Reformulation' : 'Correction';
+        category.style.cssText = 'font-size:11px;font-weight:600;color:' + (correction.category === 'style' ? '#546e96' : '#8b5e32');
 
         const excerpt = document.createElement('q');
         excerpt.className = 'draft-proofread-excerpt';
@@ -108,11 +142,18 @@
         resolve.textContent = 'Résoudre';
         resolve.setAttribute('aria-label', `Résoudre la correction de « ${correction.excerpt} »`);
 
+        const accept = document.createElement('button');
+        accept.type = 'button';
+        accept.className = 'button';
+        accept.textContent = 'Accepter';
+        accept.setAttribute('aria-label', `Accepter la suggestion pour « ${correction.excerpt} »`);
+        resolve.title = 'Retirer le commentaire sans modifier le texte';
         const comment = {correction, card, resolve, anchor: snapshot?.locate(correction, used)};
+        accept.addEventListener('click', () => acceptComment(comment));
         locate.addEventListener('click', () => showPassage(comment));
         resolve.addEventListener('click', () => resolveComment(comment));
-        actions.append(locate, resolve);
-        card.append(excerpt, replacement, actions);
+        actions.append(locate, accept, resolve);
+        card.append(category, excerpt, replacement, actions);
         list.append(card);
         comments.push(comment);
     }
@@ -212,7 +253,7 @@
                 return;
             }
             if (!payload.data.corrections.length) {
-                status.textContent = 'Aucune faute repérée.';
+                status.textContent = 'Aucune correction ni reformulation utile repérée.';
                 return;
             }
 

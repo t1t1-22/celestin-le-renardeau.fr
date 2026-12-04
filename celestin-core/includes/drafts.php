@@ -1077,6 +1077,7 @@ final class Celestin_Drafts {
   if($id)$post['ID']=$id;
   $id=wp_insert_post(wp_slash($post),true);if(is_wp_error($id))wp_die(esc_html($id->get_error_message()));
   if($creationToken&&!$p)update_post_meta($id,'_cel_draft_creation_token',$creationToken);
+  $manualVersion=$action==='save'&&(!$auto||($v['manual_version']??'')==='1');
   $versionAllowed=!$auto||time()-(int)($d['last_auto_version'][$tab]??0)>=300;
   if($tab==='original'&&$old!==$body&&$versionAllowed){$d['history'][]=['id'=>wp_generate_uuid4(),'date'=>current_time('mysql'),'tab'=>'original','content'=>$old];$d['last_auto_version'][$tab]=time();}
   if($tab==='original'&&isset($v['draft_destinations_present'])){
@@ -1228,6 +1229,10 @@ final class Celestin_Drafts {
    }
   }
   if($tab==='book'&&self::adaptation_enabled($d,'book'))$d=self::save_book_workspace($v,$d,$id);
+  $versionCreated=$manualVersion&&($tab==='original'||(in_array($tab,['audio','book'],true)&&self::adaptation_enabled($d,$tab)));
+  if($versionCreated){
+   $d['history'][]=['id'=>wp_generate_uuid4(),'date'=>current_time('mysql'),'tab'=>$tab,'content'=>$tab==='original'?$body:$d[$tab],'manual'=>true];
+  }
   $d['history']=array_slice($d['history']??[],-100);
   if(!$auto&&$tab==='activities'&&str_starts_with($action,'schedule_activity_')){$key=substr($action,18);$date=sanitize_text_field($v['book_activity_schedule'][$key]??'');$when=strtotime($date);if(!$when||$when<=current_time('timestamp'))$d=self::publication_notice($d,'error','Choisis une date future.');elseif(str_starts_with($key,'book-')&&$key!=='book-front'&&self::publication_activity_state($d,$key)['ready']){$a=self::activity_defaults($d,$key);$d=self::save_activities($id,['activities'=>[$key=>$a]],$d,false);$pid=absint($d['activities'][$key]['post_id']??0);$type=get_post_type_object('cel_coloriage');if($pid&&$type&&current_user_can($type->cap->publish_posts)&&current_user_can('edit_post',$pid)&&get_post_status($pid)!=='publish'){$local=str_replace('T',' ',$date).':00';$result=wp_update_post(['ID'=>$pid,'post_status'=>'future','post_date'=>$local,'post_date_gmt'=>get_gmt_from_date($local)],true);$d=self::publication_notice($d,is_wp_error($result)?'error':'success',is_wp_error($result)?'Programmation impossible.':'Activité programmée.');}}}
   if(!$auto&&$tab==='activities'&&str_starts_with($action,'publish_activity_')&&isset($v['shared_activities_present']))$d=self::publish_one_activity($id,$d,substr($action,17));
@@ -1240,7 +1245,7 @@ final class Celestin_Drafts {
   if($auto){
    $stored=(array)get_post_meta($id,self::META,true);$savedPost=get_post($id);
    if($stored!=$d||!$savedPost||$savedPost->post_title!==$title||$savedPost->post_content!==$body)wp_send_json_error(['message'=>'Enregistrement incomplet. Réessaie.'],500);
-   wp_send_json_success(['id'=>$id,'url'=>self::url(['id'=>$id,'tab'=>$tab]),'icons'=>self::format_icons($d),'publication_changes'=>self::publication_changes($d,$title,$body)]);
+   wp_send_json_success(['id'=>$id,'url'=>self::url(['id'=>$id,'tab'=>$tab]),'version_created'=>$versionCreated,'icons'=>self::format_icons($d),'publication_changes'=>self::publication_changes($d,$title,$body)]);
   }
   $redirect=['id'=>$id,'tab'=>$tab,'saved'=>1];
   if($tab==='original'&&in_array($action,['go_audio','go_book'],true)&&self::workflow_stats($d,self::workflow_scope($d,'original'))['pct']===100){
@@ -2222,7 +2227,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   }
   if($tab==='progress')self::workflow_panel($d);
   if($tab==='history'){
-   echo '<h2>Versions datées</h2>';foreach(array_reverse($d['history']??[]) as $h)echo '<details><summary>'.esc_html($h['date'].' · '.($tabs[$h['tab']]??$h['tab'])).'</summary><div>'.wp_kses_post($h['content']).'</div><button type="submit" class="button" name="version" value="'.esc_attr($h['id']).'" onclick="this.form.operation.value=\'restore\'">Restaurer cette version</button></details>';
+   echo '<h2>Versions datées</h2>';foreach(array_reverse($d['history']??[]) as $h)echo '<details><summary>'.esc_html($h['date'].' · '.($tabs[$h['tab']]??$h['tab']).(!empty($h['manual'])?' · Enregistrement manuel':'')).'</summary><div>'.wp_kses_post($h['content']).'</div><button type="submit" class="button" name="version" value="'.esc_attr($h['id']).'" onclick="this.form.operation.value=\'restore\'">Restaurer cette version</button></details>';
    echo '<input type="hidden" name="operation" value="restore">';
   }else echo '<div class="draft-savebar"><div class="draft-save-actions">'.'<span class="draft-autosave-indicator" role="status" aria-live="polite">Enregistrement automatique</span>'.'<button class="button button-primary" name="operation" value="save">Enregistrer les modifications</button></div></div>';
   echo '</form></div></div>';
@@ -4908,10 +4913,11 @@ window.CelProjectEstimate={update};
    if(now.key===saved&&!inFlight)return;
    if(!inFlight&&Date.now()-changedAt>=1200&&Date.now()-lastError>=8000&&!root.querySelector('dialog[open]'))void flush();
   }
-  async function flush(){
-   if(inFlight){await inFlight;return flush();}
+  async function flush(manualVersion=false){
+   if(inFlight){await inFlight;return flush(manualVersion);}
    const data=snapshot();if(saved===null)saved=data.key;
-   if(data.key===saved&&idField?.value&&idField.value!=='0')return true;
+   if(!manualVersion&&data.key===saved&&idField?.value&&idField.value!=='0')return true;
+   if(manualVersion)data.payload.set('manual_version','1');
    show('saving','Enregistrement…');
    inFlight=(async()=>{
     try{
@@ -4926,7 +4932,7 @@ window.CelProjectEstimate={update};
       if(Array.isArray(result.data.publication_changes))renderPublicationChanges(result.data.publication_changes);
       show('saved','✓ Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
      }else show('pending','Modifications à enregistrer…');
-     return true;
+     return result.data;
     }catch(error){lastError=Date.now();show('error',error.message||'Non enregistré · réessai automatique');return false;}
    })();
    try{return await inFlight;}finally{inFlight=null;}
@@ -4966,8 +4972,13 @@ window.CelProjectEstimate={update};
    if(['publish_audio','unpublish_audio'].includes(submitter?.value)&&!window.confirm(submitter.value==='publish_audio'?'Confirmer la mise en ligne ou la mise à jour de la mini-histoire ?':'Retirer cette mini-histoire du site ?'))return;
    if((submitter?.value?.startsWith('publish_activity_')||submitter?.value?.startsWith('publish_associated_'))&&!window.confirm('Publier ou mettre à jour uniquement cette activité ?'))return;
    leaving=true;
-   const ok=await flushAll();if(!ok){leaving=false;return;}
-   if((submitter?.value||'save')==='save'){leaving=false;show('saved','✓ Modifications enregistrées');return;}
+   if((submitter?.value||'save')==='save'){
+    const result=await flush(true);
+    leaving=false;
+    if(result&&snapshot().key===saved)show('saved',result.version_created?'✓ Modifications enregistrées · Version créée':'✓ Modifications enregistrées');
+    return;
+   }
+   if(!await flushAll()){leaving=false;return;}
    nativeSubmit=true;autoForm.requestSubmit(submitter||undefined);
   });
   root.addEventListener('click',async e=>{

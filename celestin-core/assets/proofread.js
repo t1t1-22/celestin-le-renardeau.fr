@@ -144,15 +144,15 @@
 
         const accept = document.createElement('button');
         accept.type = 'button';
-        accept.className = 'button';
-        accept.textContent = 'Accepter';
-        accept.setAttribute('aria-label', `Accepter la suggestion pour « ${correction.excerpt} »`);
+        accept.className = 'button button-primary';
+        accept.textContent = 'Accepter le changement';
+        accept.setAttribute('aria-label', `Accepter le changement pour « ${correction.excerpt} »`);
         resolve.title = 'Retirer le commentaire sans modifier le texte';
         const comment = {correction, card, resolve, anchor: snapshot?.locate(correction, used)};
         accept.addEventListener('click', () => acceptComment(comment));
         locate.addEventListener('click', () => showPassage(comment));
         resolve.addEventListener('click', () => resolveComment(comment));
-        actions.append(locate, accept, resolve);
+        actions.append(locate, resolve, accept);
         card.append(category, excerpt, replacement, actions);
         list.append(card);
         comments.push(comment);

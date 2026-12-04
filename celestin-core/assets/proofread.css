@@ -137,3 +137,16 @@
         max-height: 38dvh;
     }
 }
+
+.draft-proofread .draft-proofread-dock {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.draft-proofread .draft-proofread-dock .button {
+    white-space: normal;
+    line-height: 1.3;
+    min-height: 26px;
+    font-size: 12px;
+    padding: 4px 8px;
+}

@@ -110,16 +110,20 @@
         return matches;
     }
 
-    function capture(editor, field, {whole = false} = {}) {
+    function capture(editor, field, {whole = false, selectionOnly = false} = {}) {
         const body = editor && !editor.isHidden() ? editor.getBody() : null;
         const document = body?.ownerDocument ?? field.ownerDocument;
         const window = document.defaultView;
         const html = body?.innerHTML ?? field.value;
         const selection = body && !whole ? editor.selection.getRng() : null;
+        const visualSelection = selection && !selection.collapsed && body.contains(selection.commonAncestorContainer)
+            ? selection : null;
+        const codeSelection = !whole && field.selectionStart !== field.selectionEnd;
+        if (selectionOnly && !(body ? visualSelection : codeSelection)) return null;
         const source = body
-            ? visualText(body, selection && !selection.collapsed && body.contains(selection.commonAncestorContainer) ? selection : null)
-            : codeText(html, whole || field.selectionStart === field.selectionEnd ? 0 : field.selectionStart,
-                whole || field.selectionStart === field.selectionEnd ? html.length : field.selectionEnd, document);
+            ? visualText(body, visualSelection)
+            : codeText(html, codeSelection ? field.selectionStart : 0,
+                codeSelection ? field.selectionEnd : html.length, document);
 
         function isCurrent() {
             const currentEditor = field.ownerDocument.defaultView.tinymce?.get(field.id) ?? editor;

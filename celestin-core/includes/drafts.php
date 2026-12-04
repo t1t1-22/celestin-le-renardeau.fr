@@ -486,7 +486,7 @@ final class Celestin_Drafts {
    $html.='<span class="draft-format-icon" data-format="'.esc_attr($format).'" data-tone="'.esc_attr($tone).'" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'">'.($format==='audio'?'<svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/></svg>':'<span class="dashicons dashicons-'.esc_attr($info[0]).'" aria-hidden="true"></span>').'<small>'.esc_html($pct).'%</small></span>';
   }
   $activity=self::activity_progress($d);
-  if($activity['count']||($_GET['tab']??'')==='activities'){
+  { // Toujours afficher les activités avec les autres indicateurs, même à 0 / 0.
    $label='Activités : '.$activity['pct'].' % · '.$activity['created'].' / '.$activity['count'].' activités créées';
    $html.='<span class="draft-format-icon draft-format-activity" data-format="activities" data-tone="neutral" title="'.esc_attr($label).'" aria-label="'.esc_attr($label).'"><span class="dashicons dashicons-art" aria-hidden="true"></span><span class="draft-activity-icon-values"><small>'.esc_html($activity['pct']).'%</small><span class="draft-activity-icon-count">'.esc_html($activity['created'].' / '.$activity['count']).' activités créées</span></span></span>';
   }

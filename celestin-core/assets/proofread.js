@@ -227,7 +227,7 @@
         const controller = new AbortController();
         request = controller;
         start.setAttribute('aria-disabled', 'true');
-        status.textContent = 'Codex relit le texte…';
+        status.textContent = 'Choupinou relit le texte…';
         try {
             const response = await fetch(window.ajaxurl, {
                 method: 'POST',

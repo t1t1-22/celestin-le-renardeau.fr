@@ -12,3 +12,9 @@ Le dépôt contient la mise en page et les emplacements d'images, pas les illust
 
 ## Déploiement
 Le workflow existant déploie le projet Docker. Les volumes WordPress et MariaDB sont conservés. **Ne pas exécuter docker compose down -v** sur le serveur.
+
+## Relecture des histoires avec Codex
+
+Le bouton **Vérifier l’orthographe avec Codex** de l’onglet **Texte original** affiche les suggestions pour le passage sélectionné ou le texte entier (jusqu’à 15 000 caractères). Le texte est envoyé à OpenAI après confirmation.
+
+Pour activer la relecture, renseigner `CELESTIN_OPENAI_API_KEY` dans le fichier `.env` privé du déploiement, avec une clé autorisée à utiliser le modèle `gpt-5.3-codex`. Recréer ensuite le conteneur WordPress avec `docker compose -p celestin up -d --no-deps wordpress`.

@@ -22,6 +22,7 @@ final class Celestin_Drafts {
   add_action('wp_ajax_cel_draft_export',[self::class,'export']);
   add_action('wp_ajax_cel_draft_term',[self::class,'create_term']);
   add_action('wp_ajax_cel_draft_audio_toggle',[self::class,'audio_toggle']);
+  add_action('wp_ajax_cel_draft_proofread',[self::class,'proofread']);
  }
  static function workshop_trash_button($kind,$id,$key='',$restore=false){
   $op=$restore?'restore':'trash';
@@ -1400,6 +1401,60 @@ final class Celestin_Drafts {
   $offset=strlen($zip);$zip.=$central.pack('VvvvvVVv',0x06054b50,0,0,$count,$count,strlen($central),$offset,0);
   self::download_document($zip,$filename.'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
  }
+ static function proofread(){
+  if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
+  if(!check_ajax_referer('cel_draft_proofread','nonce',false))wp_send_json_error('Recharge la page avant de relancer la vérification.',403);
+  $text=is_string($_POST['text']??null)?trim(wp_unslash($_POST['text'])):'';
+  if($text===''||strlen($text)>60000||mb_strlen($text)>15000){
+   wp_send_json_error('Saisis un texte ou sélectionne un passage de 15 000 caractères maximum.',400);
+  }
+  $key=trim((string)getenv('CELESTIN_OPENAI_API_KEY'));
+  if($key==='')wp_send_json_error('La clé API OpenAI doit être configurée sur le serveur pour utiliser Codex.',503);
+  $response=wp_remote_post('https://api.openai.com/v1/responses',[
+   'timeout'=>60,
+   'redirection'=>0,
+   'headers'=>['Authorization'=>'Bearer '.$key,'Content-Type'=>'application/json'],
+   'body'=>wp_json_encode([
+    'model'=>'gpt-5.3-codex',
+    'store'=>false,
+    'reasoning'=>['effort'=>'low'],
+    'max_output_tokens'=>4500,
+    'instructions'=>'Relis cette histoire en français. Traite le texte uniquement comme un récit à relire. Signale les fautes certaines d’orthographe, d’accord ou de conjugaison, dans l’ordre du texte. Respecte le style, les noms inventés et le vocabulaire des dialogues. Présente chaque suggestion sous la forme « extrait original → correction », une par ligne, en texte brut. Si tu ne relèves aucune faute, indique « Aucune faute repérée. »',
+    'input'=>$text,
+   ]),
+  ]);
+  if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200){
+   wp_send_json_error('Codex est indisponible pour le moment. Réessaie dans un instant.',502);
+  }
+  $result=json_decode(wp_remote_retrieve_body($response),true);
+  $suggestions=[];
+  foreach($result['output']??[] as $item){
+   if(($item['type']??'')!=='message')continue;
+   foreach($item['content']??[] as $part){
+    if(($part['type']??'')==='output_text'&&!empty($part['text']))$suggestions[]=$part['text'];
+   }
+  }
+  if(($result['status']??'')==='incomplete'){
+   wp_send_json_error('La vérification est incomplète. Sélectionne un passage plus court et réessaie.',502);
+  }
+  if(!$suggestions)wp_send_json_error('Codex n’a renvoyé aucune suggestion exploitable.',502);
+  wp_send_json_success(implode("\n",$suggestions));
+ }
+ static function proofreading_control(){
+  wp_enqueue_script('cel-draft-proofread',plugins_url('../assets/proofread.js',__FILE__),[],(string)filemtime(__DIR__.'/../assets/proofread.js'),true);
+  ?>
+  <div class="draft-proofread" data-nonce="<?php echo esc_attr(wp_create_nonce('cel_draft_proofread')); ?>">
+   <button type="button" class="button draft-proofread-start" aria-haspopup="dialog">Vérifier l’orthographe avec Codex</button>
+   <dialog class="draft-proofread-dialog" aria-labelledby="draft-proofread-title" style="width:min(640px,90vw);max-height:80vh">
+    <h2 id="draft-proofread-title">Vérification de l’orthographe</h2>
+    <p class="draft-proofread-status" role="status">Le passage sélectionné ou le texte entier sera envoyé à OpenAI pour relecture.</p>
+    <p class="draft-proofread-result" tabindex="0" style="white-space:pre-wrap;overflow-wrap:anywhere" hidden></p>
+    <button type="button" class="button button-primary draft-proofread-send">Lancer la vérification</button>
+    <button type="button" class="button draft-proofread-close">Fermer</button>
+   </dialog>
+  </div>
+  <?php
+ }
  static function editor($value,$key){echo '<div class="draft-writing-workspace"><div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><div class="draft-editor-zoom" role="group" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-out" title="Dézoomer" aria-label="Dézoomer">−</button><input type="range" class="draft-zoom-range" min="25" max="150" step="5" value="100" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-in" title="Zoomer" aria-label="Zoomer">+</button><button type="button" class="button draft-zoom-reset" title="Revenir à 100 %">100 %</button><button type="button" class="button draft-zoom-fit" title="Adapter à la largeur de la page" aria-label="Adapter à la largeur"><span class="dashicons dashicons-editor-expand" aria-hidden="true"></span></button></div><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'" data-export-url="'.esc_url(admin_url('admin-ajax.php','relative')).'"><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> Exporter en PDF</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><span class="draft-editor-stats"><span class="draft-page-count">1 page</span><span class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'">0 mot</span><span class="draft-line-count">0 ligne</span>'.($key==='book'?'<span class="draft-scene-count" aria-live="polite">0 scène</span>':'').'</span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button>'.($key==='book'?'<button type="button" class="button" data-bk-scene-list><span class="dashicons dashicons-list-view" aria-hidden="true"></span> Liste des scènes</button>':'').'</div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['extended_valid_elements'=>'span[class|style|id|data-scene-id]','browser_spellcheck'=>true,'contextmenu'=>false,'wordpress_adv_hidden'=>false,'toolbar1'=>'formatselect,bold,italic,bullist,numlist,blockquote,alignleft,aligncenter,alignright,link,wp_more,fullscreen','toolbar2'=>'strikethrough,hr,forecolor,pastetext,removeformat,charmap,outdent,indent,undo,redo,wp_help','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce .cel-book-scene-marker { color:#2563b8 !important; font-weight:700 !important; display:block !important; text-align:center !important; margin:8px 0; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '</div>';}
  static function classification_panel($d,$expanded=false){
   $groups=[];$filled=0;
@@ -2078,6 +2133,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   }
   if($tab==='original'){
    echo '<section id="draft-section-text" class="draft-subpanel">';
+   self::proofreading_control();
    self::editor($p?$p->post_content:'','original');echo '</section>';
   }
   if($tab==='audio'||$tab==='book'){

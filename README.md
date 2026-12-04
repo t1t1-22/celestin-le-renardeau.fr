@@ -15,7 +15,7 @@ Le workflow existant déploie le projet Docker. Les volumes WordPress et MariaDB
 
 ## Relecture des histoires avec Codex
 
-Dans l’onglet **Texte original**, le bouton **Relire et améliorer avec Codex** envoie le passage sélectionné ou le texte entier à OpenAI (jusqu’à 15 000 caractères). La relecture éditoriale distingue les corrections certaines des reformulations facultatives, adaptées au style d’un livre jeunesse. Les suggestions s’affichent dans la marge droite. **Voir le passage** sélectionne l’extrait, **Accepter** applique le remplacement s’il peut être situé sans ambiguïté et sans altérer la mise en forme, et **Résoudre** retire le commentaire sans modifier le texte. Les passages traversant plusieurs éléments de mise en forme doivent être modifiés manuellement.
+Dans l’onglet **Texte original**, le bouton **Relire et améliorer avec Choupinou** envoie le passage sélectionné ou le texte entier à OpenAI (jusqu’à 15 000 caractères). La relecture éditoriale distingue les corrections certaines des reformulations facultatives, adaptées au style d’un livre jeunesse. Les suggestions s’affichent dans la marge droite. **Voir le passage** sélectionne l’extrait, **Accepter** applique le remplacement s’il peut être situé sans ambiguïté et sans altérer la mise en forme, et **Résoudre** retire le commentaire sans modifier le texte. Les passages traversant plusieurs éléments de mise en forme doivent être modifiés manuellement.
 
 ### Utiliser Codex déjà connecté sur le serveur
 

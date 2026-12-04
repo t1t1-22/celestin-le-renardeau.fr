@@ -69,6 +69,44 @@ echo "Célestin Core activé, accueil personnalisé disponible.\n";
 '
 compose exec -T web wget -q -O /dev/null http://127.0.0.1:8080/wp-admin/install.php
 
+# Actualise uniquement le pont Codex local installé selon le README.
+bridge_source="$PWD/scripts/codex-proofread-bridge.py"
+bridge_installed=/usr/local/lib/celestin/codex-proofread-bridge.py
+if compose exec -T wordpress php -r 'exit(trim((string)getenv("CELESTIN_CODEX_PROOFREAD_URL")) === "" ? 1 : 0);'; then
+  bridge_exec=$(systemctl show --property=ExecStart --value celestin-codex.service 2>/dev/null || true)
+  bridge_admin() {
+    if [ "$(id -u)" -eq 0 ]; then
+      "$@"
+    else
+      sudo -n "$@"
+    fi
+  }
+  case "$bridge_exec" in
+    *"$bridge_installed "*|*"$bridge_installed;"*)
+      if bridge_admin install -m 755 "$bridge_source" "$bridge_installed" &&
+         bridge_admin systemctl restart celestin-codex.service &&
+         systemctl is-active --quiet celestin-codex.service; then
+        echo "Pont Codex local actualisé et redémarré."
+      else
+        echo "Pont Codex local : actualisation ou redémarrage impossible avec le compte de déploiement." >&2
+      fi
+      ;;
+    *"$bridge_source "*|*"$bridge_source;"*)
+      if bridge_admin systemctl restart celestin-codex.service &&
+         systemctl is-active --quiet celestin-codex.service; then
+        echo "Pont Codex local redémarré depuis le dépôt."
+      else
+        echo "Pont Codex local : redémarrage impossible avec le compte de déploiement." >&2
+      fi
+      ;;
+    *)
+      echo "Pont Codex configuré, service local celestin-codex non reconnu. Version du pont à vérifier." >&2
+      ;;
+  esac
+else
+  echo "WordPress utilise la connexion directe pour la relecture Codex."
+fi
+
 # Vérification sans mutation de l'infrastructure partagée.
 compose ps
 echo "Infrastructure Célestin opérationnelle. Volumes WordPress et Factify conservés. Module Docker retiré."

@@ -5,6 +5,9 @@
 
     const field = section.querySelector('#cel_draft_original');
     const start = section.querySelector('.draft-proofread-start');
+    const reformulate = section.querySelector('.draft-proofread-reformulate');
+    const buttons = [start, reformulate];
+    let activeButton = start;
     const sidebar = section.querySelector('.draft-proofread-comments');
     const status = section.querySelector('.draft-proofread-status');
     const list = section.querySelector('.draft-proofread-list');
@@ -161,12 +164,12 @@
     close.addEventListener('click', () => {
         request?.abort();
         request = undefined;
-        start.removeAttribute('aria-disabled');
+        buttons.forEach(button => button.removeAttribute('aria-disabled'));
         clearReview();
         section.classList.remove('is-reviewing');
-        start.setAttribute('aria-expanded', 'false');
+        activeButton.setAttribute('aria-expanded', 'false');
         sidebar.hidden = true;
-        start.focus();
+        activeButton.focus();
     });
 
     // Keep the original button (and its handlers) inside the editor's sticky toolbar.
@@ -186,10 +189,7 @@
             dock.style.cssText = 'display:inline-flex;align-items:center;padding:4px 6px;max-width:100%;box-sizing:border-box;';
             target.append(dock);
         }
-        if (start.parentElement !== dock) {
-            dock.append(start);
-            start.style.cssText = 'white-space:normal;line-height:1.3;min-height:26px;font-size:12px;padding:4px 8px;';
-        }
+        if (start.parentElement !== dock) dock.append(...buttons);
         if (originalToolbar) originalToolbar.style.marginTop = '0';
     }
     if (workspace) {
@@ -205,18 +205,21 @@
         modeObserver.observe(editorWrap, {attributes: true, attributeFilter: ['class']});
     }
 
-    start.addEventListener('click', async () => {
+    async function runReview(button) {
         if (request) return;
         clearReview();
         const editor = getEditor();
-        const review = anchors.capture(editor, field);
-        const passage = review.text;
+        const rewrite = button === reformulate;
+        const review = anchors.capture(editor, field, {selectionOnly: rewrite});
+        const passage = review?.text;
 
         sidebar.hidden = false;
         section.classList.add('is-reviewing');
-        start.setAttribute('aria-expanded', 'true');
+        activeButton.setAttribute('aria-expanded', 'false');
+        activeButton = button;
+        activeButton.setAttribute('aria-expanded', 'true');
         if (!passage) {
-            status.textContent = 'Écris quelques lignes avant de lancer la vérification.';
+            status.textContent = rewrite ? 'Sélectionne la phrase à reformuler dans le texte.' : 'Écris quelques lignes avant de lancer la vérification.';
             return;
         }
         if ([...passage].length > 15000) {
@@ -226,8 +229,8 @@
 
         const controller = new AbortController();
         request = controller;
-        start.setAttribute('aria-disabled', 'true');
-        status.textContent = 'Choupinou relit le texte…';
+        buttons.forEach(control => control.setAttribute('aria-disabled', 'true'));
+        status.textContent = rewrite ? 'Choupinou reformule la phrase…' : 'Choupinou relit le texte…';
         try {
             const response = await fetch(window.ajaxurl, {
                 method: 'POST',
@@ -235,6 +238,7 @@
                     action: 'cel_draft_proofread',
                     nonce: section.dataset.nonce,
                     text: passage,
+                    mode: rewrite ? 'reformulate' : 'review',
                 }),
                 signal: controller.signal,
             });
@@ -253,7 +257,7 @@
                 return;
             }
             if (!payload.data.corrections.length) {
-                status.textContent = 'Aucune correction ni reformulation utile repérée.';
+                status.textContent = rewrite ? 'Aucune reformulation proposée pour cette sélection.' : 'Aucune correction ni reformulation utile repérée.';
                 return;
             }
 
@@ -271,8 +275,13 @@
         } finally {
             if (request === controller) {
                 request = undefined;
-                start.removeAttribute('aria-disabled');
+                buttons.forEach(button => button.removeAttribute('aria-disabled'));
             }
         }
-    });
+    }
+
+    for (const button of buttons) {
+        button.addEventListener('mousedown', event => event.preventDefault());
+        button.addEventListener('click', () => runReview(button));
+    }
 })();

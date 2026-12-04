@@ -831,7 +831,7 @@ final class Celestin_Drafts {
 .cel-drafts .bk-compose-preview{margin:14px 0}
 .cel-drafts .bk-open-preview{align-items:flex-start;gap:4px;padding:8px}
 .cel-drafts .bk-open-preview.bk-panorama-spread{gap:0}
-.cel-drafts .bk-open-preview.bk-panorama-spread>.bk-open-page:first-child>.bk-compose-paper::after{content:'';position:absolute;top:0;bottom:0;right:0;width:1px;background:#fff;z-index:2147483647;pointer-events:none}
+.cel-drafts .bk-open-preview.bk-panorama-spread>.bk-open-page:first-child>.bk-compose-paper::after{content:"";position:absolute;top:0;bottom:0;right:0;width:1px;background:#fff;z-index:2147483647;pointer-events:none}
 .cel-drafts .bk-open-preview.bk-panorama-spread>.bk-open-page{border-left:0;border-right:0;border-radius:0}
 .cel-drafts .bk-open-preview.bk-panorama-spread>.bk-open-page:first-child>.bk-compose-paper,.cel-drafts .bk-view-spread.bk-panorama-spread>.bk-compose-paper:first-child{border-right:0}
 .cel-drafts .bk-open-preview.bk-panorama-spread>.bk-open-page:last-child>.bk-compose-paper,.cel-drafts .bk-view-spread.bk-panorama-spread>.bk-compose-paper:last-child{border-left:0}

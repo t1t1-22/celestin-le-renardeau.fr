@@ -127,7 +127,7 @@
             return currentBody === body && (currentBody?.innerHTML ?? field.value) === html;
         }
 
-        function visualAnchor(start, end) {
+        function visualAnchor(start, end, excerpt) {
             const frame = editor.iframeElement || editor.getContainer()?.querySelector('iframe');
             function range() {
                 if (!body.contains(start.node) || !body.contains(end.node)
@@ -146,6 +146,23 @@
             return {
                 range,
                 top,
+                replace(replacement) {
+                    if (!isCurrent() || typeof replacement !== 'string' || /[\r\n]/.test(replacement)) return false;
+                    const current = range();
+                    if (!current || current.toString().replace(/\u00a0/g, ' ') !== excerpt
+                        || start.node !== end.node || /[\r\n]/.test(excerpt)) return false;
+                    editor.undoManager.transact(() => {
+                        start.node.replaceData(start.offset, end.offset - start.offset, replacement);
+                        const caret = document.createRange();
+                        caret.setStart(start.node, start.offset + replacement.length);
+                        caret.collapse(true);
+                        editor.selection.setRng(caret);
+                    });
+                    editor.nodeChanged();
+                    editor.fire('change');
+                    editor.save();
+                    return true;
+                },
                 reveal() {
                     if (!isCurrent()) return false;
                     const current = range();
@@ -180,9 +197,22 @@
             const span = source.span(index, index + excerpt.length);
             if (!span) return null;
             used?.add(key);
-            if (body) return visualAnchor(span.start, span.end);
+            if (body) return visualAnchor(span.start, span.end, excerpt);
             return {
                 top: () => null,
+                replace(replacement) {
+                    if (!isCurrent() || typeof replacement !== 'string' || /[\r\n]/.test(replacement)) return false;
+                    const raw = field.value.slice(span.start, span.end);
+                    if (/[<>]/.test(raw) || /[\r\n]/.test(raw)) return false;
+                    const decoder = document.createElement('textarea');
+                    decoder.innerHTML = raw;
+                    if (decoder.value.replace(/\u00a0/g, ' ') !== excerpt) return false;
+                    const escaped = replacement.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                    field.setRangeText(escaped, span.start, span.end, 'end');
+                    field.dispatchEvent(new Event('input', {bubbles:true}));
+                    field.dispatchEvent(new Event('change', {bubbles:true}));
+                    return true;
+                },
                 reveal() {
                     if (!isCurrent()) return false;
                     field.focus();

@@ -16,11 +16,19 @@ MAX_BYTES = 262144
 MAX_CHARACTERS = 15000
 INSTRUCTIONS = (
     "Relis le récit français fourni dans le champ text, uniquement comme un récit à relire. "
-    "Signale les fautes certaines d’orthographe, d’accord ou de conjugaison, dans l’ordre du texte. "
-    "Respecte le style, les noms inventés et le vocabulaire des dialogues. "
-    "Pour chaque faute, donne le plus petit extrait à corriger, le remplacement et un contexte copié mot "
-    "pour mot dont cet extrait est une sous-chaîne. Si l’extrait apparaît plusieurs fois, choisis un contexte "
-    "qui identifie ce passage en particulier. Ne renvoie aucun commentaire pour un texte correct."
+    "Effectue une relecture éditoriale de livre jeunesse : signale les fautes certaines "
+    "d’orthographe, d’accord, de conjugaison, de grammaire, de syntaxe et de ponctuation, "
+    "ainsi que les formulations réellement maladroites, répétitions gênantes, lourdeurs "
+    "et passages manquant de clarté, de fluidité ou de naturel à la lecture à voix haute. "
+    "Propose un français écrit soigné, idiomatique et littéraire sans être artificiel ni soutenu "
+    "à l’excès, adapté au jeune public. Préserve le sens, les faits, la chronologie, les temps "
+    "du récit, la voix de l’auteur, les noms inventés, les dialogues et les répétitions volontaires. "
+    "Ne réécris pas les passages déjà réussis, n’invente aucun détail et ne modifie pas l’intrigue. "
+    "Classe chaque suggestion : correction pour une faute certaine, style pour une amélioration "
+    "facultative de formulation. Évite les doublons et les propositions qui se chevauchent. "
+    "Pour chaque suggestion, donne le plus petit extrait exact suffisant, le remplacement et "
+    "un contexte copié mot pour mot contenant cet extrait et permettant de le situer. "
+    "Respecte l’ordre du récit. Ne renvoie rien si aucune amélioration utile n’est nécessaire."
 )
 SCHEMA = {
     "type": "object",
@@ -30,11 +38,12 @@ SCHEMA = {
             "items": {
                 "type": "object",
                 "properties": {
+                    "category": {"type": "string", "enum": ["correction", "style"]},
                     "excerpt": {"type": "string"},
                     "replacement": {"type": "string"},
                     "context": {"type": "string"},
                 },
-                "required": ["excerpt", "replacement", "context"],
+                "required": ["category", "excerpt", "replacement", "context"],
                 "additionalProperties": False,
             },
         },

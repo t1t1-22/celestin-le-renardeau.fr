@@ -20,6 +20,8 @@ git merge --ff-only "$tested_sha"
 test "$(git rev-parse HEAD)" = "$tested_sha"
 
 sh scripts/ensure-wordpress-secrets.sh "$PWD"
+# Appliquer durablement la limite de téléversement au seul vhost Célestin.
+sh scripts/enable-celestin-proxy-uploads.sh
 docker network inspect celestin_proxy >/dev/null 2>&1 || docker network create celestin_proxy >/dev/null
 compose() { docker compose -p celestin -f compose.yml "$@"; }
 compose config --quiet

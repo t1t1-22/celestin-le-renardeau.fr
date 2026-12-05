@@ -37,9 +37,10 @@ jobs:
             -- "$SSH_HOST" "sh -s -- '$DEPLOY_PATH'" > diagnostic/docker-images.txt <<'REMOTE'
           set -eu
           cd "$1"
+          docker compose -p celestin -f compose.yml ps --format '{{.Service}} {{.State}}' 2>/dev/null || true
           echo '=== Docker production : signatures des erreurs des 6 dernières heures ==='
           # Dépôt public : ne jamais exporter les lignes brutes, IP, URL, cookies ou chemins.
-          docker compose logs --no-color --timestamps --since=6h --tail=5000 web wordpress 2>&1 | awk '
+          docker compose -p celestin -f compose.yml logs --no-color --timestamps --since=6h --tail=5000 web wordpress 2>&1 | awk '
           {
             l=tolower($0); svc=($1 ~ /wordpress/ ? "wordpress" : ($1 ~ /web/ ? "web" : "docker"));
             stamp=""; for(i=1;i<=NF;i++) if($i ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9:.]+Z$/) {stamp=$i;break}
@@ -57,9 +58,9 @@ jobs:
             print svc,stamp,msg; n++;
           } END {if(!n) print "No matching error signatures in retained logs."}'
           echo '=== PHP CLI configuration ==='
-          docker compose exec -T wordpress php -r 'foreach (["memory_limit","upload_max_filesize","post_max_size","max_execution_time"] as $k) echo $k,"=",ini_get($k),PHP_EOL; foreach (["gd","imagick"] as $e) echo $e,"=",extension_loaded($e)?"yes":"no",PHP_EOL;'
+          docker compose -p celestin -f compose.yml exec -T wordpress php -r 'foreach (["memory_limit","upload_max_filesize","post_max_size","max_execution_time"] as $k) echo $k,"=",ini_get($k),PHP_EOL; foreach (["gd","imagick"] as $e) echo $e,"=",extension_loaded($e)?"yes":"no",PHP_EOL;'
           echo '=== Ecriture et stockage ==='
-          docker compose exec -T wordpress sh -c 'df -Pk /var/www/html/wp-content/uploads | awk "NR==2 {print \\$4, \\$5}"' || true
+          docker compose -p celestin -f compose.yml exec -T wordpress sh -c 'df -Pk /var/www/html/wp-content/uploads | awk "NR==2 {print \\$4, \\$5}"' || true
           REMOTE
       - name: Publier le rapport filtré
         if: always()

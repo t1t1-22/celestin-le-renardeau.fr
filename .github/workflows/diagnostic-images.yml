@@ -10,7 +10,7 @@ permissions:
 jobs:
   diagnostic:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - name: Installer SSH
         run: sudo apt-get update && sudo apt-get install -y sshpass
@@ -60,7 +60,42 @@ jobs:
           echo '=== PHP CLI configuration ==='
           docker compose -p celestin -f compose.yml exec -T wordpress php -r 'foreach (["memory_limit","upload_max_filesize","post_max_size","max_execution_time"] as $k) echo $k,"=",ini_get($k),PHP_EOL; foreach (["gd","imagick"] as $e) echo $e,"=",extension_loaded($e)?"yes":"no",PHP_EOL;'
           echo '=== Ecriture et stockage ==='
-          docker compose -p celestin -f compose.yml exec -T wordpress sh -c 'df -Pk /var/www/html/wp-content/uploads | awk "NR==2 {print \\$4, \\$5}"' || true
+          docker compose -p celestin -f compose.yml exec -T wordpress df -Pk /var/www/html/wp-content/uploads | awk 'NR==2 {print "available_KiB=" $4, "used=" $5}'
+          echo '=== Tests PNG et WordPress sous www-data ==='
+          docker compose -p celestin -f compose.yml exec -T -u www-data wordpress php -d display_errors=0 -d log_errors=0 <<'PHP'
+          <?php
+          ob_start();
+          $report=[];
+          function report($k,$v){global $report;$report[]=$k."=".$v;}
+          function reason($e){$m=strtolower($e->getMessage());foreach(["permission denied","not authorized","security policy","no space left","memory","resource limit","unable to open","no decode delegate","invalid image","cache resources exhausted"] as $x)if(str_contains($m,$x))return get_class($e).": ".$x;return get_class($e).": details withheld";}
+          function check($label,$f){try{report($label,$f()?"OK":"FAIL");}catch(Throwable $e){report($label,reason($e));}}
+          register_shutdown_function(function(){global $report;while(ob_get_level())ob_end_clean();foreach($report as $line)echo $line,PHP_EOL;$e=error_get_last();if($e && in_array($e["type"],[E_ERROR,E_PARSE,E_CORE_ERROR,E_COMPILE_ERROR]))echo "fatal_error_type=".$e["type"].PHP_EOL;});
+          require "/var/www/html/wp-load.php";
+          require_once ABSPATH."wp-admin/includes/image.php";
+          report("wp_debug",defined("WP_DEBUG")&&WP_DEBUG?"on":"off");
+          report("wp_debug_log",defined("WP_DEBUG_LOG")&&WP_DEBUG_LOG?"on":"off");
+          report("gd_png",function_exists("imagepng")?"yes":"no");
+          report("imagick_png",class_exists("Imagick")&&Imagick::queryFormats("PNG")?"yes":"no");
+          $u=wp_upload_dir(null,false,true);
+          report("uploads_error",empty($u["error"])?"none":"present");
+          report("uploads_base_writable",is_writable($u["basedir"])?"yes":"no");
+          report("uploads_current_exists",is_dir($u["path"])?"yes":"no");
+          report("uploads_current_writable",is_writable($u["path"])?"yes":"no");
+          $dir=$u["basedir"]."/.celestin-diag-".bin2hex(random_bytes(8));
+          if(!@mkdir($dir,0700)){report("test_directory","FAIL");exit;}
+          register_shutdown_function(function()use($dir){foreach(glob($dir."/*")?:[] as $f)if(is_file($f))@unlink($f);@rmdir($dir);});
+          $src=$dir."/test.png";
+          check("gd_generate_png",function()use($src){$im=imagecreatetruecolor(1254,1254);imagefill($im,0,0,imagecolorallocate($im,255,255,255));return imagepng($im,$src);});
+          if(!is_file($src))exit;
+          check("gd_decode_resize",function()use($src,$dir){$im=imagecreatefrompng($src);return imagepng(imagescale($im,300,300),$dir."/gd.png");});
+          check("imagick_decode_resize",function()use($src,$dir){$im=new Imagick($src);$im->thumbnailImage(300,300,true);return $im->writeImage($dir."/imagick.png");});
+          foreach(["WP_Image_Editor_Imagick","WP_Image_Editor_GD","auto"] as $engine){
+            $filter=static fn()=>[$engine];
+            if($engine!=="auto")add_filter("wp_image_editors",$filter,999);
+            try{$ed=wp_get_image_editor($src);if(is_wp_error($ed)){report($engine,"editor_error");}else{report($engine."_selected",get_class($ed));$res=$ed->resize(300,300,false);if(is_wp_error($res))report($engine,"resize_error");else{$res=$ed->save($dir."/".$engine.".png","image/png");report($engine,is_wp_error($res)?"save_error":"OK");}}}catch(Throwable $e){report($engine,reason($e));}finally{if($engine!=="auto")remove_filter("wp_image_editors",$filter,999);}
+          }
+          report("wp_png_filetype",wp_check_filetype_and_ext($src,"test.png")["type"]==="image/png"?"OK":"FAIL");
+          PHP
           REMOTE
       - name: Publier le rapport filtré
         if: always()
@@ -68,5 +103,5 @@ jobs:
         with:
           name: docker-images-production
           path: diagnostic/docker-images.txt
-          retention-days: 1
+          retention-days: 7
           if-no-files-found: warn

@@ -57,6 +57,34 @@ jobs:
             } else next;
             print svc,stamp,msg; n++;
           } END {if(!n) print "No matching error signatures in retained logs."}'
+          echo '=== Requetes HTTP media (statuts uniquement) ==='
+          docker compose -p celestin -f compose.yml logs --no-color --since=2h --tail=10000 web wordpress 2>&1 | awk '
+          /async-upload[.]php|wp-json.*media|admin-ajax[.]php/ {
+            if(match($0,/" [1-5][0-9][0-9] /)) {
+              svc=($1 ~ /wordpress/ ? "wordpress" : "web");
+              route=($0 ~ /async-upload[.]php/ ? "async-upload" : ($0 ~ /wp-json.*media/ ? "REST media" : "admin-ajax"));
+              counts[svc " " route " HTTP " substr($0,RSTART+2,3)]++;
+            }
+          }
+          END {for(k in counts) print k,counts[k]}'
+          echo '=== Instrumentation Celestin upload (champs autorises) ==='
+          docker compose -p celestin -f compose.yml logs --no-color --since=2h --tail=10000 wordpress 2>&1 | awk '
+          /\[Celestin upload\]/ {
+            if(match($0,/HTTP [0-9][0-9][0-9] duration=[0-9.]+s peak=[0-9]+/)) print substr($0,RSTART,RLENGTH), ($0 ~ /fatal=/ ? "fatal=yes" : "fatal=no");
+            else print "upload marker without metrics";
+          }'
+          echo '=== Proxy externe : limite effective du fichier vhost Celestin ==='
+          edge=$(docker ps --filter label=com.docker.compose.project=ubuntu-edge --filter label=com.docker.compose.service=nginx --format '{{.ID}}' | head -n 1)
+          if [ -n "$edge" ]; then
+            docker exec "$edge" cat /etc/nginx/conf.d/celestin.conf 2>/dev/null | awk '$1=="client_max_body_size" && $2 ~ /^[0-9]+[kKmMgG]?;$/ {print "client_max_body_size=" $2; n++} END {if(!n) print "No explicit limit in Celestin vhost"}'
+            docker logs --since=2h --tail=10000 "$edge" 2>&1 | awk '
+            /celestin-le-renardeau[.]fr/ && /async-upload[.]php|wp-json.*media|admin-ajax[.]php/ {
+              l=tolower($0);
+              if(l ~ /client intended to send too large body/) print "proxy media: body too large";
+              else if(l ~ /upstream timed out/) print "proxy media: upstream timed out";
+              else if(match($0,/" [45][0-9][0-9] /)) print "proxy media HTTP " substr($0,RSTART+2,3);
+            }'
+          else echo "External proxy not found"; fi
           echo '=== PHP CLI configuration ==='
           docker compose -p celestin -f compose.yml exec -T wordpress php -r 'foreach (["memory_limit","upload_max_filesize","post_max_size","max_execution_time"] as $k) echo $k,"=",ini_get($k),PHP_EOL; foreach (["gd","imagick"] as $e) echo $e,"=",extension_loaded($e)?"yes":"no",PHP_EOL;'
           echo '=== Ecriture et stockage ==='

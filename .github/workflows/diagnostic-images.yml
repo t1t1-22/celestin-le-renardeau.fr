@@ -1,0 +1,71 @@
+name: Diagnostic Docker - images WordPress
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/diagnostic-images.yml'
+permissions:
+  contents: read
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Installer SSH
+        run: sudo apt-get update && sudo apt-get install -y sshpass
+      - name: Collecter les erreurs Docker de production
+        env:
+          SSH_HOST: ${{ secrets.CELESTIN_SSH_HOST }}
+          SSH_USER: ${{ secrets.CELESTIN_SSH_USER }}
+          SSHPASS: ${{ secrets.CELESTIN_SSH_PASSWORD }}
+          SSH_KNOWN_HOSTS: ${{ secrets.CELESTIN_SSH_KNOWN_HOSTS }}
+          SSH_PORT: ${{ vars.CELESTIN_SSH_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.CELESTIN_DEPLOY_PATH }}
+        shell: bash
+        run: |
+          set -eu
+          [[ "$DEPLOY_PATH" =~ ^/[a-zA-Z0-9._/-]+$ ]]
+          umask 077
+          ssh_dir=$(mktemp -d)
+          trap 'rm -rf "$ssh_dir"' EXIT
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$ssh_dir/known_hosts"
+          mkdir -p diagnostic
+          sshpass -e ssh -T -p "$SSH_PORT" -l "$SSH_USER" \
+            -o PreferredAuthentications=password,keyboard-interactive -o NumberOfPasswordPrompts=1 \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" -o ConnectTimeout=15 \
+            -- "$SSH_HOST" "sh -s -- '$DEPLOY_PATH'" > diagnostic/docker-images.txt <<'REMOTE'
+          set -eu
+          cd "$1"
+          echo '=== Docker production : signatures des erreurs des 6 dernières heures ==='
+          # Dépôt public : ne jamais exporter les lignes brutes, IP, URL, cookies ou chemins.
+          docker compose logs --no-color --timestamps --since=6h --tail=5000 web wordpress 2>&1 | awk '
+          {
+            l=tolower($0); svc=($1 ~ /wordpress/ ? "wordpress" : ($1 ~ /web/ ? "web" : "docker"));
+            stamp=""; for(i=1;i<=NF;i++) if($i ~ /^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]T[0-9:.]+Z$/) {stamp=$i;break}
+            if(l ~ /allowed memory size|out of memory/) msg="Allowed memory size / out of memory";
+            else if(l ~ /permission denied/) msg="Permission denied";
+            else if(l ~ /no space left on device/) msg="No space left on device";
+            else if(l ~ /client intended to send too large body/) msg="Client intended to send too large body";
+            else if(l ~ /upstream timed out|maximum execution time/) msg="Upstream timed out / maximum execution time";
+            else if(l ~ /imagick|imagemagick|gd warning|imagecreatefrompng|imagepng|libpng/) msg="ImageMagick / GD / PNG error signature";
+            else if(l ~ /php fatal error/) msg="PHP Fatal error (details withheld)";
+            else if(l ~ /async-upload[.]php|wp-json.*media/) {
+              if(match(l,/" [45][0-9][0-9] /)) msg="Media upload HTTP " substr(l,RSTART+2,3);
+              else next;
+            } else next;
+            print svc,stamp,msg; n++;
+          } END {if(!n) print "No matching error signatures in retained logs."}'
+          echo '=== PHP CLI configuration ==='
+          docker compose exec -T wordpress php -r 'foreach (["memory_limit","upload_max_filesize","post_max_size","max_execution_time"] as $k) echo $k,"=",ini_get($k),PHP_EOL; foreach (["gd","imagick"] as $e) echo $e,"=",extension_loaded($e)?"yes":"no",PHP_EOL;'
+          echo '=== Ecriture et stockage ==='
+          docker compose exec -T wordpress sh -c 'df -Pk /var/www/html/wp-content/uploads | awk "NR==2 {print \\$4, \\$5}"' || true
+          REMOTE
+      - name: Publier le rapport filtré
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-images-production
+          path: diagnostic/docker-images.txt
+          retention-days: 1
+          if-no-files-found: warn

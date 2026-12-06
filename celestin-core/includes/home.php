@@ -257,14 +257,13 @@ final class Celestin_Home {
         $tabs = [
             'identite' => ['Identité visuelle', 'dashicons-admin-appearance'],
             'reseaux' => ['Réseaux sociaux', 'dashicons-share'],
-            'accueil' => ['Page d’accueil', 'dashicons-admin-home'],
             'rubriques' => ['Contenus mis en avant', 'dashicons-screenoptions'],
             'evenements' => ['Temps forts', 'dashicons-calendar-alt'],
             'fleuriville' => ['Origines & pied de page', 'dashicons-location-alt'],
             'newsletter' => ['Newsletter', 'dashicons-email-alt']
         ];
         $active = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'identite';
-        if ($active === 'nouveautes') $active = 'rubriques';
+        if (in_array($active,['nouveautes','accueil'],true)) $active = 'rubriques';
         if (!isset($tabs[$active])) $active = 'identite';
         echo '<div class="wrap cel-design-admin"><h1>Apparence de la page d’accueil</h1>';
         echo '<p class="cel-admin-intro">Personnalise les images et les textes de ton site. Tes illustrations restent dans la médiathèque WordPress.</p>';
@@ -296,22 +295,6 @@ final class Celestin_Home {
         echo '<section id="cel-panel-reseaux" class="cel-design-panel" role="tabpanel" aria-labelledby="cel-tab-reseaux"' . ($active !== 'reseaux' ? ' hidden' : '') . '>';
         echo '<h2>Réseaux sociaux</h2><p>Les liens renseignés sont utilisés dans l’en-tête du site.</p>';
         foreach(['facebook'=>'Facebook','instagram'=>'Instagram','pinterest'=>'Pinterest'] as $key=>$label)self::text_setting($key,'Lien '.$label,$o);
-        echo '</section>';
-
-        echo '<section id="cel-panel-accueil" class="cel-design-panel" role="tabpanel" aria-labelledby="cel-tab-accueil"' . ($active !== 'accueil' ? ' hidden' : '') . '>';
-        echo '<h2>Page d’accueil</h2><p>Personnalise la grande illustration d’ouverture et son titre.</p>';
-        self::image_setting('hero', 'Illustration principale de l’accueil (sans texte)', $o);
-        self::text_setting('hero_intro', 'Accroche', $o);
-        self::text_setting('headline', 'Grand titre de l’accueil', $o);
-        self::text_setting('hero_description', 'Description', $o, true);
-        self::text_setting('hero_button', 'Texte du bouton', $o);
-        self::text_setting('hero_link', 'Lien du bouton', $o);
-        echo '<h2 style="margin-top:28px">Taille et position du texte</h2><p>Déplace le bloc de texte sur ton illustration ou affiche-le sous l’image.</p>';
-        foreach(['hero_title_size'=>['Taille maximale du titre (px)',24,100],'hero_text_size'=>['Taille de la description (px)',12,32],'hero_x'=>['Position horizontale (%) : gauche → droite',0,100],'hero_y'=>['Position verticale (%) : haut → bas',0,100],'hero_width'=>['Largeur maximale du bloc de texte (px)',240,1100]] as $key=>[$label,$min,$max]){
-            echo '<div class="cel-text-setting"><label for="cel_'.esc_attr($key).'"><strong>'.esc_html($label).'</strong></label><input type="number" id="cel_'.esc_attr($key).'" name="design['.esc_attr($key).']" min="'.$min.'" max="'.$max.'" value="'.esc_attr((string)$o[$key]).'" style="max-width:180px"></div>';
-        }
-        echo '<div class="cel-text-setting"><label for="cel_hero_text_location"><strong>Emplacement du texte</strong></label><select id="cel_hero_text_location" name="design[hero_text_location]"><option value="overlay"'.selected($o['hero_text_location'],'overlay',false).'>Sur l’image</option><option value="below"'.selected($o['hero_text_location'],'below',false).'>Sous l’image</option></select></div>';
-
         echo '</section>';
 
         echo '<section id="cel-panel-rubriques" class="cel-design-panel" role="tabpanel" aria-labelledby="cel-tab-rubriques"' . ($active !== 'rubriques' ? ' hidden' : '') . '>';
@@ -355,11 +338,11 @@ final class Celestin_Home {
         }
         foreach(['headline','welcome','hero_intro','hero_description','hero_button','origin_title','origin_description','origin_button'] as $key) $out[$key]=sanitize_textarea_field($raw[$key]??$out[$key]);
         $out['origin_link']=esc_url_raw($raw['origin_link']??$out['origin_link']);
-        $out['hero_link']=esc_url_raw($raw['hero_link']??'#cel-decouvrir');
+        $out['hero_link']=esc_url_raw($raw['hero_link']??$out['hero_link']??'#cel-decouvrir');
         foreach(['hero_title_size'=>[24,100],'hero_text_size'=>[12,32],'hero_x'=>[0,100],'hero_y'=>[0,100],'hero_width'=>[240,1100]] as $key=>[$min,$max]){
             $out[$key]=max($min,min($max,(int)($raw[$key]??$out[$key])));
         }
-        $out['hero_text_location']=($raw['hero_text_location']??'overlay')==='below'?'below':'overlay';
+        $out['hero_text_location']=($raw['hero_text_location']??$out['hero_text_location']??'overlay')==='below'?'below':'overlay';
 
         $out['newsletter']=esc_url_raw($raw['newsletter']??'');
         foreach(['facebook','instagram','pinterest'] as $key)$out[$key]=esc_url_raw($raw[$key]??'',['http','https']);
@@ -379,7 +362,7 @@ final class Celestin_Home {
         update_option(self::OPTION,$out);
         if(isset($raw['story_mode']))update_option('cel_home_story_mode',$raw['story_mode']==='manual'?'manual':'auto',false);
         if(isset($_POST['cel_event'])&&is_array($_POST['cel_event']))self::save_events(wp_unslash($_POST['cel_event']));
-        $allowed_tabs = ['identite', 'reseaux', 'accueil', 'rubriques', 'evenements', 'fleuriville', 'newsletter'];
+        $allowed_tabs = ['identite', 'reseaux', 'rubriques', 'evenements', 'fleuriville', 'newsletter'];
         $active = isset($_POST['cel_active_tab']) ? sanitize_key(wp_unslash($_POST['cel_active_tab'])) : 'identite';
         if (!in_array($active, $allowed_tabs, true)) $active = 'identite';
         wp_safe_redirect(add_query_arg(['saved' => '1', 'tab' => $active], admin_url('admin.php?page=celestin-design')));

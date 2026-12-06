@@ -689,7 +689,7 @@ final class Celestin_Drafts {
  static function activity_defaults($d,$key){
   $ill=$d['illustrations'][$key]??[];$saved=$d['activities'][$key]??[];
   if(!empty($ill['image'])&&($saved['type']??'Coloriage')==='Coloriage')$saved['model']=$ill['image'];
-  if(str_starts_with($key,'book-')&&$key!=='book-front'){$bk=substr($key,5);$workspace=$d['book_workspace']??[];if(isset($workspace['items'][$bk])&&empty($saved['custom_title'])&&(empty($saved['title'])||preg_match('/^Scène\s+\d+$/u',trim($saved['title']))||$saved['title']===($ill['title']??'')))$saved['title']=self::book_activity_name($workspace,$bk,$workspace['items'][$bk]);}
+  if(str_starts_with($key,'book-')&&$key!=='book-front'){$bk=substr($key,5);$workspace=$d['book_workspace']??[];if(isset($workspace['items'][$bk])&&(empty($saved['custom_title'])||self::book_activity_generic_title($saved['title']??'')))$saved['title']=self::book_activity_name($workspace,$bk,$workspace['items'][$bk]);}
   // Read the current book artwork directly: the cached activity may predate the final drawing.
   if(str_starts_with($key,'book-')&&($saved['type']??'Coloriage')==='Coloriage'){
    $bookItem=$d['book_workspace']['items'][substr($key,5)]??[];
@@ -1014,11 +1014,13 @@ final class Celestin_Drafts {
  static function book_activity_placements($workspace){
   $placed=[];foreach((array)($workspace['physical_pages']??[]) as $p)foreach((array)($p['blocks']??[]) as $z)if(in_array($z['slot']??'',['art','art2'],true)&&!empty($z['id']))$placed[$z['id']]=true;return $placed;
  }
+ static function book_activity_generic_title($name){$name=trim((string)$name);return $name===''||in_array($name,['Page ajoutée','Titre à définir','Élément graphique','Coloriage du livre'],true)||preg_match('/^Scène\s+\d+$/u',$name);}
+ static function book_activity_active($d,$key){$w=$d['book_workspace']??[];$i=$w['items'][$key]??null;return is_array($i)&&($key==='front'||(!empty($i['activity'])&&empty($i['outside'])&&!in_array($i['kind']??'',['text','blank'],true)&&isset(self::book_activity_placements($w)[$key])))&&empty($d['detached_activity_keys']['book-'.$key]);}
  static function book_activity_name($workspace,$key,$item){
-  $items=(array)($workspace['items']??[]);foreach(['asset_title','title'] as $field){$name=trim((string)($item[$field]??''));if($name!==''&&!in_array($name,['Page ajoutée','Titre à définir'],true))return $name;}
-  $owner=explode('-a',$key)[0];$name=trim((string)($items[$owner]['title']??''));if($name!==''&&!in_array($name,['Page ajoutée','Titre à définir'],true))return $name;
-  $pages=array_values((array)($workspace['physical_pages']??[]));foreach($pages as $i=>$p){if(!in_array($key,array_column((array)($p['blocks']??[]),'id'),true))continue;$start=$i===0?0:($i%2?$i:$i-1);$group=array_slice($pages,$start,$i===0?1:2);foreach($group as $page){$name=trim((string)($page['spread_title']??''));if($name!=='')return $name;}foreach($group as $page)foreach((array)($page['blocks']??[]) as $z){$other=explode('-a',(string)($z['id']??''))[0];if(!preg_match('/^s[0-9]+$/D',$other))continue;$name=trim((string)($items[$other]['title']??''));if($name!==''&&!in_array($name,['Page ajoutée','Titre à définir'],true))return $name;}return 'Coloriage · Page '.($i+1);}
-  return $key==='front'?'Première de couverture':'Coloriage du livre';
+  $items=(array)($workspace['items']??[]);$owner=explode('-a',$key)[0];$names=[$item['asset_title']??'',$item['title']??'',$items[$owner]['title']??''];foreach($names as $name)if(!self::book_activity_generic_title($name))return trim($name);
+  if($key==='front')return 'Première de couverture';if($key==='back')return 'Quatrième de couverture';
+  $pages=array_values((array)($workspace['physical_pages']??[]));foreach($pages as $i=>$p){if(!in_array($key,array_column((array)($p['blocks']??[]),'id'),true))continue;$start=$i===0?0:($i%2?$i:$i-1);$group=array_slice($pages,$start,$i===0?1:2);foreach($group as $page)foreach((array)($page['blocks']??[]) as $z){$other=explode('-a',(string)($z['id']??''))[0];if(!preg_match('/^s[0-9]+$/D',$other))continue;$name=$items[$other]['title']??'';if(!self::book_activity_generic_title($name))return trim($name);}foreach($group as $page){$name=$page['spread_title']??'';if(!self::book_activity_generic_title($name))return trim($name);}return 'Illustration · Page '.($i+1);}
+  $index=array_search((int)substr($owner,1),array_map('intval',(array)($workspace['scene_order']??[])),true);return str_starts_with($owner,'s')?'Scène '.($index===false?substr($owner,1):$index+1):'Illustration sans titre';
  }
  static function save_book_workspace($v,$d,$id){
   if(empty($v['book_workspace_present']))return $d;
@@ -1036,7 +1038,7 @@ final class Celestin_Drafts {
     $prev=self::activity_defaults($d,$ak);$title=self::book_activity_name($raw,$key,$item);
     $previousGeneratedTitle=$d['illustrations'][$ak]['title']??'';
     $d['illustrations'][$ak]=['title'=>$title,'description'=>$item['notes'],'reference'=>$item['reference'],'image'=>$item['image'],'status'=>'idea'];
-    if($key==='front'||(empty($prev['custom_title'])&&(empty($prev['title'])||preg_match('/^Scène\s+\d+$/u',trim($prev['title']))||$prev['title']===$previousGeneratedTitle||$prev['title']===($old['items'][$key]['title']??''))))$prev['title']=$title;$prev['image']=$item['line'];$prev['model']=$item['image'];$prev['type']='Coloriage';$prev['inherit_story_terms']=empty($prev['custom_terms']);if($prev['inherit_story_terms'])$prev['terms']=$d['terms']??[];
+    if($key==='front'||empty($prev['custom_title'])||self::book_activity_generic_title($prev['title']??''))$prev['title']=$title;$prev['image']=$item['line'];$prev['model']=$item['image'];$prev['type']='Coloriage';$prev['inherit_story_terms']=empty($prev['custom_terms']);if($prev['inherit_story_terms'])$prev['terms']=$d['terms']??[];
     $prev['relations']['cel_personnage']=self::story_character_ids($d);
     $prev['status']=$item['image']&&!in_array(false,array_map(static fn($step)=>($item['steps'][$step]??'todo')==='validated',['ai','line','flat','shade','final','coloring']),true)?'ready':'production';
     $d['activities'][$ak]=$prev;$d['activity_destinations'][$ak]=['book'=>true,'audio'=>false];
@@ -2959,6 +2961,8 @@ window.CelProjectEstimate={update};
    foreach((array)($d['audio_publication']['activities']??[]) as $pid)if(absint($pid))$associations[absint($pid)][]=$story->post_title;
    $cover=$d['covers']['audio_cover']??'';$keys=array_keys((array)($d['activities']??[]));if(self::adaptation_enabled($d,'audio')&&$cover!=='')$keys[]=$cover;
    foreach(array_unique($keys) as $key){
+    if(str_starts_with($key,'book-')&&!self::book_activity_active($d,substr($key,5))){$stale=absint($d['activities'][$key]['post_id']??0);if($stale&&get_post_status($stale)!=='publish'&&get_post_status($stale)!=='future')$owned[$stale]=true;continue;}
+    if(!empty($d['detached_activity_keys'][$key]))continue;
     $a=self::activity_defaults($d,$key);$isCover=$cover!==''&&$key===$cover;if(!$isCover&&trim($a['title'])==='')continue;
     $pid=absint($a['post_id']);if($pid&&get_post_type($pid)==='cel_coloriage')$owned[$pid]=true;
     $state=self::publication_activity_state($d,$key);

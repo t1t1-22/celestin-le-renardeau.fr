@@ -49,3 +49,14 @@
 .cel-design-admin .cel-design-actions{margin-top:10px;padding:10px 14px;gap:10px;border:1px solid #e6ddd3;border-radius:9px;box-shadow:0 -2px 8px #56381906}
 .cel-design-admin .cel-feature-setting{border-color:#e6ddd3;background:#faf6ef;border-radius:9px;padding:12px;gap:8px}
 @media(max-width:782px){.cel-design-admin .cel-design-panel{padding:12px}.cel-design-admin .cel-design-tab{padding:8px;font-size:12px}.cel-design-admin h1{font-size:20px}}
+
+/* Compact management controls, matching the workshop toolbars. */
+.cel-design-admin .cel-design-tabs{gap:3px;padding:5px;margin:10px 0}
+.cel-design-admin .cel-design-tab{min-height:30px;padding:6px 9px;gap:5px;font-size:12px;line-height:1.4;box-sizing:border-box}
+.cel-design-admin .cel-design-tab .dashicons{width:15px;height:15px;font-size:15px}
+.cel-design-admin .button{min-height:30px;line-height:28px;padding:0 9px;box-sizing:border-box}
+.cel-design-admin input[type=text],.cel-design-admin input[type=url],.cel-design-admin input[type=email],.cel-design-admin input[type=number],.cel-design-admin input[type=search],.cel-design-admin select{min-height:30px;font-size:12px;line-height:28px;padding:0 8px;box-sizing:border-box}
+.cel-design-admin select{padding-right:25px}
+.cel-design-admin .cel-media-actions{gap:6px}
+.cel-design-admin .cel-design-actions{padding:8px 12px;gap:8px}
+.cel-design-admin .cel-feature-settings{gap:10px;margin:12px 0}

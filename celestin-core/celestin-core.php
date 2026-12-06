@@ -326,7 +326,11 @@ final class Celestin_Core {
         return array_merge($first,$rest);
     }
     static function native_admin_style($hook): void {
-        if(!in_array($hook,['upload.php','media-new.php','nav-menus.php'],true))return;
+        $screen=get_current_screen();
+        $pages=$hook==='edit.php'&&($screen->post_type??'')==='page';
+        $classification=in_array($hook,['edit-tags.php','term.php'],true)&&in_array($screen->taxonomy??'',array_values(Celestin_Library::TAX),true);
+        if(!$pages&&!$classification&&!in_array($hook,['upload.php','media-new.php','nav-menus.php'],true))return;
+        if($pages||$classification)add_filter('admin_body_class',static function($classes)use($pages){return $classes.($pages?' cel-native-pages':' cel-native-classification');});
         wp_enqueue_style('celestin-native-admin',plugins_url('assets/admin.css',__FILE__),[],(string)filemtime(__DIR__.'/assets/admin.css'));
     }
     static function sidebar_style(): void {

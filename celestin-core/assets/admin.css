@@ -23,3 +23,29 @@
 @media(max-width:780px){.cel-design-panel{padding:20px 16px}.cel-design-tabs{gap:2px}.cel-design-tab{font-size:12px;padding:10px 9px;gap:5px}.cel-design-tab .dashicons{font-size:17px;width:17px;height:17px}}
 
 .cel-feature-settings{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin:20px 0}.cel-feature-setting{display:flex;flex-direction:column;gap:12px;background:#fff9ef;border:1px solid #ead5bb;border-radius:14px;padding:16px}.cel-feature-setting select{width:100%;max-width:100%;border-color:#d9b998;border-radius:8px}.cel-feature-thumb{width:90px;height:90px;object-fit:contain;border-radius:8px;background:white}
+
+/* Site settings use the same visual language as the creative workshop. */
+.cel-design-admin{max-width:none;color:#75421f;margin-top:16px}
+.cel-design-admin h1{font-size:23px;font-weight:700;color:#493629;background:#fff;border:1px solid #e6ddd3;border-radius:12px;padding:14px 18px;margin:0 0 8px;box-shadow:0 2px 8px #56381906}
+.cel-design-admin .cel-admin-intro{font-size:12px;color:#786b5d;margin:8px 0 12px}
+.cel-design-admin .cel-design-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:6px;margin:12px 0;border:0;border-radius:10px;background:#75421f}
+.cel-design-admin .cel-design-tab{display:inline-flex;align-items:center;gap:6px;margin:0;padding:9px 11px;border:0;border-radius:7px;color:#fff4e8;background:transparent;font-size:12px;font-weight:600;line-height:1.4;cursor:pointer}
+.cel-design-admin .cel-design-tab .dashicons{color:inherit;font-size:16px;width:16px;height:16px}
+.cel-design-admin .cel-design-tab:hover{background:#ffffff20;color:#fff}
+.cel-design-admin .cel-design-tab.is-active,.cel-design-admin .cel-design-tab[aria-selected=true]{background:#fffaf3;color:#75421f;box-shadow:0 1px 5px #3a210d25}
+.cel-design-admin .cel-design-tab:focus-visible{outline:2px solid #e6bd8b;outline-offset:1px}
+.cel-design-admin .cel-design-panel{background:#fff;border:1px solid #e6ddd3;border-radius:12px;padding:18px 20px;box-shadow:0 2px 8px #56381906;min-height:0}
+.cel-design-admin .cel-design-panel h2{color:#75421f;font-size:18px;margin:0 0 8px}
+.cel-design-admin .cel-design-panel>p{color:#786b5d;font-size:13px;margin:0 0 14px}
+.cel-design-admin .cel-media-setting{padding:12px 14px;margin:10px 0;border-color:#e6ddd3;border-radius:8px;background:#fffdfa}
+.cel-design-admin .cel-media-setting h3{color:#75421f;font-size:13px;margin:0 0 9px}
+.cel-design-admin .cel-text-setting{margin:14px 0 5px}
+.cel-design-admin .cel-text-setting label{color:#705b48;font-size:13px;font-weight:600;margin-bottom:5px}
+.cel-design-admin input:not([type=checkbox]):not([type=radio]):not([type=hidden]),.cel-design-admin select,.cel-design-admin textarea{border-color:#e1d5c7;border-radius:7px;box-shadow:none;color:#75421f}
+.cel-design-admin .button{border-color:#dfd3c4;color:#75421f;background:#fffdfa;border-radius:6px;font-size:12px}
+.cel-design-admin .button:hover{background:#f4e9dc;color:#75421f}
+.cel-design-admin .button-primary{background:#a85722;border-color:#a85722;color:#fff}
+.cel-design-admin .button-primary:hover{background:#75421f;border-color:#75421f;color:#fff}
+.cel-design-admin .cel-design-actions{margin-top:10px;padding:10px 14px;gap:10px;border:1px solid #e6ddd3;border-radius:9px;box-shadow:0 -2px 8px #56381906}
+.cel-design-admin .cel-feature-setting{border-color:#e6ddd3;background:#faf6ef;border-radius:9px;padding:12px;gap:8px}
+@media(max-width:782px){.cel-design-admin .cel-design-panel{padding:12px}.cel-design-admin .cel-design-tab{padding:8px;font-size:12px}.cel-design-admin h1{font-size:20px}}

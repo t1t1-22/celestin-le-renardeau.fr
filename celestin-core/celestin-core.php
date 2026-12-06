@@ -277,8 +277,9 @@ final class Celestin_Core {
         }
     }
     static function menu(): void {
-        add_menu_page('Célestin Core', 'Tableau de bord', 'manage_options',
+        $hook=add_menu_page('Célestin Core', 'Tableau de bord', 'manage_options',
           'celestin-core', [__CLASS__, 'dashboard'], 'dashicons-admin-home', 2);
+        if($hook)add_action('load-'.$hook,static function(){wp_safe_redirect(admin_url('admin.php?page=cel-organisation-drafts'));exit;});
     }
     static function organize_menu(): void {
         add_menu_page('Gestion du site','Gestion du site','manage_options','cel-site-appearance',[__CLASS__,'appearance_dashboard'],'dashicons-art',5);
@@ -356,6 +357,7 @@ final class Celestin_Core {
         #adminmenu>li>a:after,#adminmenu .wp-menu-arrow{display:none!important}
         #adminmenu li.wp-menu-separator{height:8px;border-top:1px solid #e7ddcf;margin:8px 8px 0}
         #adminmenu #collapse-button,#adminmenu #collapse-button .collapse-button-icon:after{color:#92795f!important}
+        #adminmenu #toplevel_page_celestin-core{display:none!important}
         #adminmenu .cel-sidebar-brand{display:block;margin:0 6px 8px;padding:8px 10px 12px;border-bottom:1px solid #e7ddcf}
         #adminmenu .cel-sidebar-brand img{display:block;width:100%;height:auto;max-height:80px;object-fit:contain}
         #adminmenu .cel-sidebar-brand a{display:block;text-align:center;padding:0!important;background:transparent!important;color:#805a38!important;font-weight:700}
@@ -406,7 +408,7 @@ final class Celestin_Core {
         </style>
         <script>
         (()=>{const menu=document.getElementById("adminmenu");if(!menu)return;
-        const brand=document.createElement("li");brand.className="cel-sidebar-brand";const brandLink=document.createElement("a");brandLink.href=<?php echo wp_json_encode(admin_url('admin.php?page=celestin-core'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;const logo=<?php echo wp_json_encode(Celestin_Home::image('logo','full')?:get_site_icon_url(192),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;if(logo){const img=document.createElement("img");img.src=logo;img.alt="Célestin le renardeau";brandLink.append(img);}else brandLink.textContent="Célestin";brand.append(brandLink);const visit=document.createElement("a");visit.className="cel-sidebar-visit";visit.href=<?php echo wp_json_encode(home_url('/'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;visit.target="_blank";visit.rel="noopener noreferrer";const visitIcon=document.createElement("span");visitIcon.className="dashicons dashicons-external";visitIcon.setAttribute("aria-hidden","true");visit.append(visitIcon,document.createTextNode("Voir le site"));brand.append(visit);const dashboard=menu.querySelector("#toplevel_page_celestin-core");if(dashboard)menu.insertBefore(brand,dashboard);
+        const brand=document.createElement("li");brand.className="cel-sidebar-brand";const brandLink=document.createElement("a");brandLink.href=<?php echo wp_json_encode(home_url('/'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;brandLink.target="_blank";brandLink.rel="noopener noreferrer";brandLink.title="Voir le site";brandLink.setAttribute("aria-label","Voir le site Célestin le renardeau");const logo=<?php echo wp_json_encode(Celestin_Home::image('logo','full')?:get_site_icon_url(192),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;if(logo){const img=document.createElement("img");img.src=logo;img.alt="Célestin le renardeau";brandLink.append(img);}else brandLink.textContent="Célestin";brand.append(brandLink);const dashboard=menu.querySelector("#toplevel_page_celestin-core");if(dashboard)menu.insertBefore(brand,dashboard);
         const daily=new Set(["toplevel_page_celestin-core","toplevel_page_cel-organisation","toplevel_page_cel-classification","toplevel_page_cel-site-appearance","menu-media","menu-pages"]);
         const groups=["cel-organisation","cel-site-appearance","cel-classification"];
         const icons={"cel-organisation-drafts":"dashicons-book-alt","cel-organisation-activities":"dashicons-art","cel-organisation-characters":"dashicons-groups","celestin-design":"dashicons-admin-home","nav-menus.php":"dashicons-menu","cel_book_season":"dashicons-palmtree","cel_book_month":"dashicons-calendar-alt","cel_book_event":"dashicons-tickets-alt","cel_collection":"dashicons-tag","cel_book_collection":"dashicons-portfolio","cel_book_age":"dashicons-groups"};

@@ -224,7 +224,7 @@ final class Celestin_Home {
         return get_posts($args);
     }
     static function featured_settings(): void {
-        echo '<h2 style="margin-top:32px">Contenus mis en avant</h2><p>Les mini-histoires affichent automatiquement les huit dernières publications, ou jusqu’à trois histoires choisies en mode manuel. Choisis également jusqu’à quatre activités dans leur ordre d’affichage. Tous les personnages publiés sont affichés automatiquement dans un ordre aléatoire. Les nouveautés sont gérées dans leur propre onglet.</p><div class="cel-feature-settings">';
+        echo '<h2 style="margin-top:32px">Contenus mis en avant</h2><p>Les mini-histoires affichent automatiquement les huit dernières publications, ou jusqu’à trois histoires choisies en mode manuel. Choisis également jusqu’à quatre activités dans leur ordre d’affichage. Tous les personnages publiés sont affichés automatiquement dans un ordre aléatoire. Les nouveautés affichent automatiquement les huit dernières publications, hors sélection spécifique d’un temps fort.</p><div class="cel-feature-settings">';
         foreach(Celestin_Core::TYPES as $type=>$config){
             if($type==='cel_personnage')continue;
             $current=self::featured($type,$type==='cel_histoire'?3:($type==='cel_personnage'?8:($type==='cel_coloriage'?4:1)));
@@ -259,12 +259,12 @@ final class Celestin_Home {
             'reseaux' => ['Réseaux sociaux', 'dashicons-share'],
             'accueil' => ['Page d’accueil', 'dashicons-admin-home'],
             'rubriques' => ['Contenus mis en avant', 'dashicons-screenoptions'],
-            'nouveautes' => ['Nouveautés', 'dashicons-megaphone'],
             'evenements' => ['Temps forts', 'dashicons-calendar-alt'],
             'fleuriville' => ['Origines & pied de page', 'dashicons-location-alt'],
             'newsletter' => ['Newsletter', 'dashicons-email-alt']
         ];
         $active = isset($_GET['tab']) ? sanitize_key(wp_unslash($_GET['tab'])) : 'identite';
+        if ($active === 'nouveautes') $active = 'rubriques';
         if (!isset($tabs[$active])) $active = 'identite';
         echo '<div class="wrap cel-design-admin"><h1>Apparence de la page d’accueil</h1>';
         echo '<p class="cel-admin-intro">Personnalise les images et les textes de ton site. Tes illustrations restent dans la médiathèque WordPress.</p>';
@@ -316,11 +316,6 @@ final class Celestin_Home {
 
         echo '<section id="cel-panel-rubriques" class="cel-design-panel" role="tabpanel" aria-labelledby="cel-tab-rubriques"' . ($active !== 'rubriques' ? ' hidden' : '') . '>';
         self::featured_settings();
-        echo '</section>';
-
-        echo '<section id="cel-panel-nouveautes" class="cel-design-panel" role="tabpanel" aria-labelledby="cel-tab-nouveautes"' . ($active !== 'nouveautes' ? ' hidden' : '') . '>';
-        echo '<input type="hidden" name="cel_news_present" value="1">';
-        Celestin_News::selection();
         echo '</section>';
 
         echo '<section id="cel-panel-evenements" class="cel-design-panel" role="tabpanel" aria-labelledby="cel-tab-evenements"' . ($active !== 'evenements' ? ' hidden' : '') . '>';
@@ -384,8 +379,7 @@ final class Celestin_Home {
         update_option(self::OPTION,$out);
         if(isset($raw['story_mode']))update_option('cel_home_story_mode',$raw['story_mode']==='manual'?'manual':'auto',false);
         if(isset($_POST['cel_event'])&&is_array($_POST['cel_event']))self::save_events(wp_unslash($_POST['cel_event']));
-        if(isset($_POST['cel_news_present']))Celestin_News::save_selection((array)($_POST['cel_news_ids']??[]));
-        $allowed_tabs = ['identite', 'reseaux', 'accueil', 'rubriques', 'nouveautes', 'evenements', 'fleuriville', 'newsletter'];
+        $allowed_tabs = ['identite', 'reseaux', 'accueil', 'rubriques', 'evenements', 'fleuriville', 'newsletter'];
         $active = isset($_POST['cel_active_tab']) ? sanitize_key(wp_unslash($_POST['cel_active_tab'])) : 'identite';
         if (!in_array($active, $allowed_tabs, true)) $active = 'identite';
         wp_safe_redirect(add_query_arg(['saved' => '1', 'tab' => $active], admin_url('admin.php?page=celestin-design')));
@@ -440,7 +434,7 @@ final class Celestin_Home {
     static function cards(bool $manual=false): array {
         if(!$manual){
             $event=self::event_posts('news',8);if($event)return $event;
-            if(get_option('cel_home_news_mode','auto')!=='manual')return get_posts(['post_type'=>['cel_coloriage','cel_personnage','cel_livre','cel_histoire'],'post_status'=>'publish','posts_per_page'=>8,'orderby'=>['date'=>'DESC','ID'=>'DESC'],'suppress_filters'=>false]);
+            return get_posts(['post_type'=>['cel_coloriage','cel_personnage','cel_livre','cel_histoire'],'post_status'=>'publish','posts_per_page'=>8,'orderby'=>['date'=>'DESC','ID'=>'DESC'],'suppress_filters'=>false]);
         }
         $posts=get_posts([
             'post_type' => ['cel_coloriage', 'cel_personnage', 'cel_livre', 'cel_histoire'],

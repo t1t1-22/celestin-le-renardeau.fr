@@ -2129,6 +2129,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    @media(max-width:600px){.cel-drafts .draft-story-list-tools .draft-filter-field{flex-basis:calc(50% - 5px)}}
    </style><div class="draft-list-tools draft-story-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle histoire</a>';
    $status_filter=sanitize_key($_GET['progress']??'');
+   $phase=sanitize_key($_GET['phase']??'writing');$phaseLabels=['writing'=>'Brouillons et rédaction','adaptation'=>'Adaptations en cours','published'=>'Publiées'];if(!isset($phaseLabels[$phase]))$phase='writing';
    $filter_types=['theme'=>['cel_collection','Tous les thèmes','Thème','tag'],'event'=>['cel_book_event','Tous les événements','Événement','calendar-alt'],'season'=>['cel_book_season','Toutes les saisons','Saison','palmtree']];
    $filters=[];$terms_by_tax=[];
    foreach($filter_types as $param=>$config){
@@ -2136,7 +2137,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
     $ts=get_terms(['taxonomy'=>$config[0],'hide_empty'=>false]);$terms_by_tax[$config[0]]=[];
     if(!is_wp_error($ts))foreach($ts as $t)$terms_by_tax[$config[0]][(int)$t->term_id]=$t->name;
    }
-   echo '<form class="draft-filters" method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'">';
+   echo '<form class="draft-filters" method="get"><input type="hidden" name="page" value="'.esc_attr(self::SLUG).'"><input type="hidden" name="phase" value="'.esc_attr($phase).'">';
    foreach($filter_types as $param=>$config){
     echo '<label class="draft-filter-field"><span>'.esc_html($config[2]).'</span><select name="'.esc_attr($param).'" aria-label="'.esc_attr($config[2]).'"><option value="0">'.esc_html($config[1]).'</option>';
     foreach($terms_by_tax[$config[0]] as $tid=>$name)echo '<option value="'.esc_attr($tid).'" '.selected($filters[$param],$tid,false).'>'.esc_html($name).'</option>';
@@ -2144,12 +2145,27 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    }
    echo '<label class="draft-filter-field"><span>Avancement</span><select name="progress" aria-label="Statut d’avancement"><option value="">Tous les statuts</option>';foreach(self::story_statuses() as $key=>$label)echo '<option value="'.esc_attr($key).'" '.selected($status_filter,$key,false).'>'.esc_html($label).'</option>';
    echo '</select></label><button class="button">Filtrer</button>';
-   if(array_filter($filters)||$status_filter!=='')echo '<a class="draft-reset" href="'.esc_url(self::url()).'">Réinitialiser</a>';
-   echo '</form>';self::workspace_view_switch('stories');echo '</div><div class="draft-grid draft-workspace-grid" data-workspace="stories">';$visible_count=0;
+   if(array_filter($filters)||$status_filter!=='')echo '<a class="draft-reset" href="'.esc_url(self::url(['phase'=>$phase])).'">Réinitialiser</a>';
+   echo '</form>';self::workspace_view_switch('stories');echo '</div>';
+   $storyRows=[];$phaseCounts=array_fill_keys(array_keys($phaseLabels),0);
    foreach(get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $row){
-    $d=(array)get_post_meta($row->ID,self::META,true);
+    $d=self::shared_illustrations((array)get_post_meta($row->ID,self::META,true));$stages=self::story_stage_keys($d,$row->post_title,$row->post_content);
+    $audioLive=(bool)array_intersect($stages,['audio_published','audio_update']);
+    $bookDone=in_array('book_finished',$stages,true);
+    $hasAudio=self::adaptation_enabled($d,'audio');$hasBook=self::adaptation_enabled($d,'book');
+    $inAdaptation=($hasAudio&&!$audioLive)||($hasBook&&!$bookDone);
+    $phases=[];if($audioLive||$bookDone)$phases[]='published';if($inAdaptation)$phases[]='adaptation';if(!$phases)$phases[]='writing';
+    foreach($phases as $category)$phaseCounts[$category]++;
+    $storyRows[]=[$row,$d,$stages,$phases];
+   }
+   echo '<style>.cel-drafts .draft-story-phase-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:5px;background:#75421f;border-radius:9px;margin:0 0 12px}.cel-drafts .draft-story-phase-tabs a{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:6px;color:#fff4e8;font-size:12px;font-weight:600;text-decoration:none;line-height:1.4}.cel-drafts .draft-story-phase-tabs a:hover{background:#ffffff20}.cel-drafts .draft-story-phase-tabs a.is-active{background:#fffaf3;color:#75421f}.cel-drafts .draft-story-phase-tabs small{font-size:11px;background:#ffffff20;padding:1px 5px;border-radius:9px}.cel-drafts .draft-story-phase-tabs a.is-active small{background:#eadbc6}.cel-drafts .draft-story-phase-tabs .dashicons{width:15px;height:15px;font-size:15px}</style><nav class="draft-story-phase-tabs" aria-label="Étapes des histoires">';
+   $phaseIcons=['writing'=>'edit-page','adaptation'=>'book-alt','published'=>'yes-alt'];
+   foreach($phaseLabels as $category=>$label){$args=array_filter($filters)+['phase'=>$category];if($status_filter!=='')$args['progress']=$status_filter;echo '<a class="'.($phase===$category?'is-active':'').'" href="'.esc_url(self::url($args)).'"'.($phase===$category?' aria-current="page"':'').'><span class="dashicons dashicons-'.esc_attr($phaseIcons[$category]).'" aria-hidden="true"></span>'.esc_html($label).' <small>'.(int)$phaseCounts[$category].'</small></a>';}
+   echo '</nav><div class="draft-grid draft-workspace-grid" data-workspace="stories">';$visible_count=0;
+   foreach($storyRows as [$row,$d,$storyStages,$phases]){
+    if(!in_array($phase,$phases,true))continue;
     foreach($filter_types as $param=>$config){$selected_ids=array_map('absint',(array)($d['terms'][$config[0]]??[]));if($filters[$param]&&!in_array($filters[$param],$selected_ids,true))continue 2;}
-    $d=self::shared_illustrations($d);$storyStages=self::story_stage_keys($d,$row->post_title,$row->post_content);
+     
     if(isset(self::story_statuses()[$status_filter])&&!in_array($status_filter,$storyStages,true))continue;$visible_count++;$stageHtml='<div class="draft-story-card-stages">';foreach($storyStages as $stage)$stageHtml.='<span class="draft-status" data-status="'.esc_attr($stage).'">'.esc_html(self::story_statuses()[$stage]).'</span>';$stageHtml.='</div>';
     echo '<article class="draft-panel draft-fold-card draft-story-card"><a class="draft-card-link draft-fold-main" href="'.esc_url(self::url(['id'=>$row->ID])).'"><div class="draft-story-card-heading">'.self::card_top_terms($d['terms']??[],$terms_by_tax).'<div class="draft-story-card-title"><h2>'.esc_html($row->post_title).'</h2>'.self::story_card_thumbnail($d).'</div>'.$stageHtml.'</div>'.self::story_card_progress($d).'</a><details class="draft-card-more"><summary>Voir les détails</summary><p class="draft-excerpt">'.esc_html(wp_trim_words(wp_strip_all_tags($row->post_content),30,'…')).'</p><div class="draft-card-classification">'.self::card_extra_terms($d['terms']??[],$terms_by_tax).'</div></details><a class="draft-date draft-card-link" href="'.esc_url(self::url(['id'=>$row->ID])).'"> '.esc_html(get_the_modified_date('d/m/Y H:i',$row)).' </a>'.self::workshop_trash_button('story',$row->ID).'</article>';
    }if(!$visible_count)echo '<div class="draft-empty"><strong>Aucune histoire ici pour le moment.</strong><p>Crée une histoire ou modifie les filtres pour retrouver tes textes.</p></div>';echo '</div>';

@@ -778,9 +778,10 @@ final class Celestin_Drafts {
   echo '<div class="draft-activity-tax">';
   foreach(self::taxonomies() as $tax=>$label){
    $terms=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);if(is_wp_error($terms))continue;$chosen=array_map('absint',(array)($chosenTerms[$tax]??[]));
-   echo '<fieldset><legend>'.esc_html($label).'</legend><div class="draft-tax-choices">';
-   foreach($terms as $term)echo '<label><input type="checkbox" name="'.esc_attr($n.'[terms]['.$tax.'][]').'" value="'.esc_attr($term->term_id).'" '.checked(in_array((int)$term->term_id,$chosen,true),true,false).'>'.esc_html($term->name).'</label>';
-   echo '</div></fieldset>';
+   $values=[];foreach($terms as $term)$values[]=['id'=>(int)$term->term_id,'name'=>$term->name];$field=$n.'[terms]['.$tax.'][]';
+   echo '<fieldset class="draft-tax-picker" data-tax="'.esc_attr($tax).'" data-label="'.esc_attr($label).'" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_term')).'" data-options="'.esc_attr(wp_json_encode($values)).'"><legend>'.esc_html($label).'</legend><input type="hidden" class="draft-tax-field" name="'.esc_attr($field).'" value="0"><div class="draft-tax-selected">';
+   foreach($values as $term)if(in_array($term['id'],$chosen,true))echo '<span class="draft-tax-token"><input type="hidden" name="'.esc_attr($field).'" value="'.$term['id'].'"><span>'.esc_html($term['name']).'</span><button type="button" class="draft-tax-remove" aria-label="'.esc_attr('Retirer '.$term['name']).'">×</button></span>';
+   echo '</div><div class="draft-tax-search-wrap"><input type="search" class="draft-tax-query" placeholder="Sélectionner ou ajouter…" autocomplete="off" aria-label="'.esc_attr($label).'"><div class="draft-tax-results" hidden></div></div><span class="draft-tax-message" role="status"></span></fieldset>';
   }echo '</div></details>';
  }
  static function activity_row($d,$key,$audio=false,$modalUrl=''){
@@ -1678,7 +1679,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-custom-type{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.cel-drafts .draft-custom-type input{flex:1;min-width:120px}.cel-drafts .draft-type-message{font-size:12px;width:100%}.cel-drafts .draft-activity-status{font-weight:600;background:#f5eee4;color:#785b3e}.cel-drafts .draft-activity-status[data-status=writing]{background:#e8f0fb;color:#355b8c}.cel-drafts .draft-activity-status[data-status=production]{background:#fff0df;color:#9a501d}.cel-drafts .draft-activity-status[data-status=review]{background:#f1eafa;color:#704d8c}.cel-drafts .draft-activity-status[data-status=ready],.cel-drafts .draft-activity-status[data-status=published]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-activity-status[data-status=paused]{background:#efefef;color:#5f5f5f}
 .cel-drafts .draft-activity-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:16px}.cel-drafts .draft-activity-head h3{margin:0;color:#75421f}
 .cel-drafts .draft-activity-details{border-top:1px solid #e8dfd3;padding:12px 0;margin-top:12px}.cel-drafts .draft-activity-details summary{cursor:pointer;font-weight:600;color:#75421f}
-.cel-drafts .draft-activity-tax{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px}.cel-drafts .draft-activity-tax legend{font-weight:600}.cel-drafts .draft-tax-choices{display:flex;flex-wrap:wrap;gap:5px;max-height:180px;overflow:auto}.cel-drafts .draft-tax-choices label{padding:5px 8px;border:1px solid #eadfd3;border-radius:8px;background:white;font-size:12px}.cel-drafts .draft-tax-choices label:has(input:checked){background:#fff0dd;border-color:#e8ae79}
+.cel-drafts .draft-activity-tax{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px}.cel-drafts .draft-activity-tax[hidden]{display:none!important}.cel-drafts .draft-activity-tax .draft-tax-picker{border:0;min-width:0}.cel-drafts .draft-activity-tax .draft-tax-query{padding-right:25px}.cel-drafts .draft-activity-tax legend{font-weight:600}.cel-drafts .draft-tax-choices{display:flex;flex-wrap:wrap;gap:5px;max-height:180px;overflow:auto}.cel-drafts .draft-tax-choices label{padding:5px 8px;border:1px solid #eadfd3;border-radius:8px;background:white;font-size:12px}.cel-drafts .draft-tax-choices label:has(input:checked){background:#fff0dd;border-color:#e8ae79}
 @media(max-width:900px){.cel-drafts .draft-illustration-row,.cel-drafts .draft-activity-grid{grid-template-columns:1fr}}@media(max-width:600px){.cel-drafts .draft-activity-images{grid-template-columns:1fr}}
 .cel-drafts .cel-draft-font-control{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 0 12px;padding:10px 14px;border:1px solid #eee3d7;background:#fcf8f3;border-radius:10px;font-size:12px;color:#725e4d}
 .cel-drafts .draft-spell-control{display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0 6px}.cel-drafts .draft-spell-control input{margin:0}.cel-drafts .draft-export-actions{margin-left:auto;display:flex;flex-wrap:wrap;gap:6px}.cel-drafts .draft-export-actions .button{display:inline-flex;align-items:center;gap:5px;font-size:12px;min-height:32px}.cel-drafts .draft-export-actions .dashicons{font-size:16px;width:16px;height:16px}.cel-drafts .draft-page-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;background:#f5eee5;border:1px solid #e8dfd3;padding:10px 12px;border-radius:10px;margin-bottom:8px;position:static;color:#75421f}.cel-drafts .draft-page-tools input{width:55px;min-height:32px}.cel-drafts .draft-page-tools .button{min-height:32px}.cel-drafts .draft-page-count{margin-right:auto;font-size:12px}.cel-drafts .wp-editor-wrap{max-width:1000px;margin:0 auto}.cel-drafts .draft-page-tools{max-width:1000px;box-sizing:border-box;margin-left:auto;margin-right:auto}.cel-drafts .cel-draft-font-control label{font-weight:600}.cel-drafts .cel-draft-font-control select{min-height:30px;padding:0 9px}
@@ -3822,7 +3823,7 @@ window.CelProjectEstimate={update};
  root.addEventListener('input',e=>{const row=e.target.closest('.draft-illustration-compact');if(row)updateIllustrationSummary(row);});
   const focusedActivity=new URLSearchParams(location.search).get('focus_activity');
   if(focusedActivity){const field=[...root.querySelectorAll('.draft-act-title-input')].find(el=>el.name==='activities['+focusedActivity+'][title]');const row=field?.closest('.draft-activity-compact');if(row){row.querySelector('.draft-act-settings')?.click();row.scrollIntoView({block:'nearest'});}}
-  function refreshActivityClassification(box){const mode=box.querySelector('select');if(mode){const terms=box.querySelector('.draft-activity-tax');terms.hidden=mode.value==='inherit';}}
+  function refreshActivityClassification(box){const mode=box.querySelector('select[name$="[classification_mode]"]');if(mode){const terms=box.querySelector('.draft-activity-tax');terms.hidden=mode.value==='inherit';}}
   root.querySelectorAll('.draft-activity-classification').forEach(refreshActivityClassification);
   root.addEventListener('change',e=>{if(e.target.matches('.draft-activity-classification select'))refreshActivityClassification(e.target.closest('.draft-activity-classification'));});
 
@@ -4272,7 +4273,7 @@ window.CelProjectEstimate={update};
   const lineCount=el.parentElement.querySelector('.draft-line-count');if(lineCount)lineCount.textContent=lines+' ligne'+(lines>1?'s':'');
  });}
  function refreshClassification(){
-  const groups=[...root.querySelectorAll('.draft-tax-picker')];const count=root.querySelector('.draft-classification-count');
+  const groups=[...root.querySelectorAll('.draft-classification .draft-tax-picker')];const count=root.querySelector('.draft-classification-count');
   if(count)count.textContent=groups.filter(g=>g.dataset.tax==='cel_book_event'||g.querySelector('.draft-tax-token')).length+' / '+groups.length+' rubriques renseignées';
   const tags=root.querySelector('.draft-writing-tags');if(tags){
    tags.replaceChildren();groups.forEach(g=>{const item=document.createElement('div'),heading=document.createElement('strong'),chips=document.createElement('div');item.className='draft-tag-group';item.dataset.tax=g.dataset.tax;heading.textContent=g.dataset.label;chips.className='draft-tag-values';
@@ -4314,7 +4315,7 @@ window.CelProjectEstimate={update};
   return tax==='cel_book_event'?'sun':tax==='cel_book_season'?'nature':'theme';
  }
  root.querySelectorAll('.draft-tax-chip[data-tax]').forEach(chip=>{const name=chip.textContent;chip.dataset.tone=themeTone(name,chip.dataset.tax);renderTerm(chip,name,chip.dataset.tax);});
- root.querySelectorAll('.draft-tax-picker').forEach(group=>{
+ function initTaxPicker(group){if(group.dataset.taxInitialized)return;group.dataset.taxInitialized='1';
   const query=group.querySelector('.draft-tax-query'),results=group.querySelector('.draft-tax-results'),selected=group.querySelector('.draft-tax-selected'),message=group.querySelector('.draft-tax-message');
   const options=JSON.parse(group.dataset.options||'[]');
   selected.querySelectorAll('.draft-tax-token').forEach(chip=>{const label=chip.querySelector('span');if(label)renderTerm(label,label.textContent,group.dataset.tax);});
@@ -4322,12 +4323,12 @@ window.CelProjectEstimate={update};
   function choose(term){
    if(!chosen().has(Number(term.id))){
     const chip=document.createElement('span');chip.className='draft-tax-token';
-    const input=document.createElement('input');input.type='hidden';input.name='terms['+group.dataset.tax+'][]';input.value=term.id;
+    const input=document.createElement('input');input.type='hidden';input.name=group.querySelector('.draft-tax-field')?.name||'terms['+group.dataset.tax+'][]';input.value=term.id;
     const label=document.createElement('span');renderTerm(label,term.name,group.dataset.tax);
     const remove=document.createElement('button');remove.type='button';remove.className='draft-tax-remove';remove.textContent='×';remove.setAttribute('aria-label','Retirer '+term.name);
     chip.append(input,label,remove);selected.append(chip);
    }
-   group.classList.remove('is-missing');query.value='';results.hidden=true;refreshClassification();query.focus();results.hidden=true;
+   group.classList.remove('is-missing');query.value='';results.hidden=true;refreshClassification();query.focus();results.hidden=true;group.dispatchEvent(new Event('change',{bubbles:true}));
   }
   function suggestion(text,action,termName){
    const b=document.createElement('button');b.type='button';if(termName!==undefined)renderTerm(b,termName,group.dataset.tax);else b.textContent=text;b.addEventListener('mousedown',e=>e.preventDefault());b.addEventListener('click',action);results.append(b);
@@ -4353,8 +4354,9 @@ window.CelProjectEstimate={update};
   query.addEventListener('input',show);query.addEventListener('focus',show);query.addEventListener('click',show);
   query.addEventListener('keydown',e=>{if(e.key==='Escape'){results.hidden=true;}if(e.key==='Enter'){e.preventDefault();results.querySelector('button')?.click();}if(e.key==='ArrowDown'){e.preventDefault();results.querySelector('button')?.focus();}});
   group.addEventListener('focusout',e=>{if(!group.contains(e.relatedTarget))results.hidden=true;});
-  selected.addEventListener('click',e=>{const b=e.target.closest('.draft-tax-remove');if(b){b.closest('.draft-tax-token').remove();refreshClassification();}});
- });
+  selected.addEventListener('click',e=>{const b=e.target.closest('.draft-tax-remove');if(b){b.closest('.draft-tax-token').remove();refreshClassification();group.dispatchEvent(new Event('change',{bubbles:true}));}});
+ }
+ root.querySelectorAll('.draft-tax-picker').forEach(initTaxPicker);root.addEventListener('focusin',e=>{const group=e.target.closest('.draft-tax-picker');if(group&&!group.dataset.taxInitialized){initTaxPicker(group);if(e.target.matches('.draft-tax-query'))e.target.dispatchEvent(new Event('focus'));}});
  refreshClassification();
  const identityDialog=root.querySelector('.draft-identity-dialog');
  if(identityDialog){

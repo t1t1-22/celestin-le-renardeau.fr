@@ -325,6 +325,18 @@ final class Celestin_Core {
     static function sidebar_style(): void {
         echo '<style>
         #adminmenuback,#adminmenuwrap,#adminmenu{background:#fbf8f2!important}
+        #wpadminbar{background:#fbf8f2!important;border-bottom:1px solid #e4dacb;box-shadow:none}
+        #wpadminbar .ab-item,#wpadminbar a.ab-item,#wpadminbar .ab-label,#wpadminbar #wp-admin-bar-my-account .display-name{color:#765d45!important;text-shadow:none!important}
+        #wpadminbar .ab-icon:before,#wpadminbar .ab-item:before,#wpadminbar .ab-item .ab-icon:before{color:#ae7948!important}
+        #wpadminbar:not(.mobile) .ab-top-menu>li:hover>.ab-item,#wpadminbar:not(.mobile) .ab-top-menu>li>.ab-item:focus,#wpadminbar .ab-top-menu>li.hover>.ab-item,#wpadminbar .ab-top-menu>li.menupop.hover>.ab-item{background:#edddc5!important;color:#754522!important}
+        #wpadminbar .ab-sub-wrapper,#wpadminbar .ab-submenu,#wpadminbar .ab-sub-secondary,#wpadminbar .quicklinks .menupop ul.ab-sub-secondary{background:#fbf8f2!important;box-shadow:none}
+        #wpadminbar .ab-sub-wrapper{border:1px solid #e4dacb;border-radius:0 0 7px 7px;box-shadow:0 4px 12px #75452212}
+        #wpadminbar .ab-submenu .ab-item:hover,#wpadminbar .ab-submenu .ab-item:focus{background:#f1e7d8!important;color:#754522!important}
+        #wpadminbar #adminbarsearch:before{color:#ae7948!important}
+        #wpadminbar #adminbarsearch .adminbar-input:focus{background:#fff!important;color:#754522!important;border-color:#e4dacb!important}
+        #wpadminbar #wp-admin-bar-my-account .avatar{border:1px solid #e4dacb;border-radius:50%}
+        #wpadminbar .ab-top-menu>li>.ab-item{font-weight:500}
+
         #adminmenuback{border-right:1px solid #e4dacb;box-shadow:none}
         #adminmenu{margin-top:12px}
         #adminmenu>li{background:transparent!important}

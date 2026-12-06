@@ -2079,6 +2079,36 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 @media(max-width:850px){.cel-drafts .draft-character-editor .draft-shared-activities-layout{grid-template-columns:1fr}}
 @media(max-width:600px){.cel-drafts .draft-character-form .cel-field-grid,.cel-drafts .draft-character-grid.is-list .draft-character-card .draft-fold-main{grid-template-columns:1fr}}
 .cel-drafts .draft-row-activity-progress,.cel-drafts .draft-activity-drawing-percent{color:#75421f;font-size:12px;font-weight:600}.cel-drafts .draft-activity-drawing-heading .draft-activity-drawing-percent{white-space:nowrap}.cel-drafts .draft-independent-form .draft-standalone-activity .draft-ill-summary{display:none!important}.cel-drafts .draft-story-character-picker .draft-pub-character-thumb{width:36px;height:36px;flex:0 0 36px;background:#f4ede3;border-radius:6px;display:grid;place-items:center;overflow:hidden}.cel-drafts .draft-story-character-picker .draft-pub-character-thumb img{width:100%;height:100%;object-fit:contain}.cel-drafts .draft-story-character-picker .draft-pub-character-copy{flex:1;min-width:0}.cel-drafts .draft-character-form .draft-character-editor .cel-form-panel{color:#75421f}.cel-drafts .draft-character-form .cel-field input:not([type=checkbox]),.cel-drafts .draft-character-form .cel-field textarea,.cel-drafts .draft-character-form .cel-field select{border:1px solid #dfd5c9;border-radius:7px;box-shadow:none;background:#fff}.cel-drafts .draft-character-form .cel-form-panel .button{color:#75421f;border-color:#e4d9ca}.cel-drafts .draft-character-form .cel-form-panel .button-primary{color:#fff;background:#75421f;border-color:#75421f}
+/* Compact management controls shared across workshop sections. */
+.cel-drafts .draft-list-tools{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+.cel-drafts .draft-list-tools>.button{order:0;flex:none;white-space:nowrap}
+.cel-drafts .draft-list-tools .draft-view-switch{order:1;padding:2px;gap:1px;border-radius:6px;flex:none}
+.cel-drafts .draft-list-tools .draft-filters{order:2;display:flex;align-items:center;justify-content:flex-end;flex:1 1 270px;gap:6px;min-width:0;margin:0}
+.cel-drafts .draft-list-tools .draft-filter-field{flex:1 1 125px;max-width:180px;min-width:0;gap:3px;font-size:11px}
+.cel-drafts :is(.draft-list-tools,.draft-library-toolbar,.draft-library-search,.draft-pile-toolbar) .button{min-height:30px!important;height:30px!important;line-height:28px!important;font-size:12px!important;padding:0 9px!important;border-radius:6px;box-sizing:border-box}
+.cel-drafts .draft-list-tools .draft-view-switch .button{min-height:26px!important;height:26px!important;line-height:24px!important;padding:0 6px!important;gap:4px}
+.cel-drafts .draft-list-tools .draft-view-switch .dashicons{font-size:14px;width:14px;height:14px}
+.cel-drafts :is(.draft-list-tools,.draft-library-search) :is(select,input[type=search]){height:30px!important;min-height:30px!important;font-size:12px!important;line-height:28px!important;padding:0 8px!important;border-radius:6px;box-sizing:border-box;max-width:100%}
+.cel-drafts :is(.draft-list-tools,.draft-library-search) select{padding-right:25px!important;background-size:12px!important;background-position:right 6px center!important}
+.cel-drafts .draft-list-tools .draft-filter-field :is(select,input[type=search]){min-width:0!important;width:100%}
+.cel-drafts .draft-library-toolbar{margin:8px 0!important;gap:8px!important}
+.cel-drafts .draft-library-toolbar h2,.cel-drafts .draft-pile-toolbar h2{font-size:17px}
+.cel-drafts .draft-library-search{gap:6px!important;margin-bottom:12px!important}
+.cel-drafts .draft-library-search>select{min-width:110px!important;max-width:180px}
+.cel-drafts .draft-library-query{padding:0 7px!important;flex-basis:190px!important;min-height:30px;box-sizing:border-box}
+.cel-drafts .draft-library-refinements{gap:5px!important}
+.cel-drafts .draft-library-seasons{gap:4px!important}
+.cel-drafts .draft-library-seasons a{font-size:12px;padding:4px 9px!important}
+.cel-drafts .draft-library-advanced{padding:5px 9px!important;border-radius:6px!important}
+.cel-drafts .draft-library-advanced summary{font-size:12px}
+.cel-drafts .draft-library-advanced-grid{gap:6px!important;padding-top:8px!important}
+.cel-drafts .draft-library-advanced-grid label{gap:3px!important;font-size:11px!important;flex-basis:105px!important}
+.cel-drafts .draft-activity-origin-tabs{gap:4px!important;margin-bottom:10px!important}
+.cel-drafts .draft-activity-origin-tabs a{font-size:13px;padding:7px 10px!important}
+.cel-drafts .draft-pile-toolbar{gap:8px!important;margin-bottom:10px!important}
+.cel-drafts .draft-library-section{margin:12px 0 18px!important}
+.cel-drafts .draft-library-section h3{margin-bottom:8px!important}
+@media(max-width:900px){.cel-drafts .draft-list-tools .draft-filters{flex-basis:100%;justify-content:flex-start}.cel-drafts .draft-list-tools .draft-filter-field{max-width:none}}
 </style>';
   if($characterView){self::character_workspace();echo '</div>';return;}
   if($activityView){self::activity_workspace();echo '</div>';return;}

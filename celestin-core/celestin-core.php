@@ -65,6 +65,7 @@ final class Celestin_Core {
         add_filter('custom_menu_order',[__CLASS__,'custom_menu_order']);
         add_filter('menu_order',[__CLASS__,'daily_menu_order']);
         add_action('admin_head',[__CLASS__,'sidebar_style']);
+        add_action('admin_enqueue_scripts',[__CLASS__,'native_admin_style']);
         add_action('admin_footer',[__CLASS__,'sidebar_toggle']);
         add_filter('parent_file',[__CLASS__,'universe_parent']);
         add_filter('submenu_file',[__CLASS__,'universe_submenu']);
@@ -323,6 +324,10 @@ final class Celestin_Core {
         $rest=array_values(array_filter($rest,static fn($slug)=>$slug!=='separator1'));
         if(in_array('separator1',$order,true))$first[]='separator1';
         return array_merge($first,$rest);
+    }
+    static function native_admin_style($hook): void {
+        if(!in_array($hook,['upload.php','media-new.php','nav-menus.php'],true))return;
+        wp_enqueue_style('celestin-native-admin',plugins_url('assets/admin.css',__FILE__),[],(string)filemtime(__DIR__.'/assets/admin.css'));
     }
     static function sidebar_style(): void {
         echo '<style>

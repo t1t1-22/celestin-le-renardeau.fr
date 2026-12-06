@@ -359,6 +359,13 @@ final class Celestin_Core {
         #adminmenu>li>a:hover,#adminmenu>li>a:focus,#adminmenu .wp-submenu a:hover,#adminmenu .wp-submenu a:focus{background:#f1e7d8!important;color:#754522!important}
         #adminmenu .wp-submenu{background:#fbf8f2!important;box-shadow:none!important}
         #adminmenu .wp-submenu a{color:#776b5e!important;font-size:12px;line-height:1.35}
+        /* Keep the native Media and Pages shortcuts in the sidebar, without a flyout over the workspace. */
+        body:not(.folded) #adminmenu :is(#menu-media,#menu-pages)>a{margin:2px 6px}
+        @media(min-width:961px){
+        body:not(.folded) #adminmenu :is(#menu-media,#menu-pages)>.wp-submenu{display:none!important;visibility:hidden!important}
+        }
+        @media(max-width:960px){body:not(.folded):not(.auto-fold) #adminmenu :is(#menu-media,#menu-pages)>.wp-submenu{display:none!important;visibility:hidden!important}}
+
         #adminmenu li.current>a,#adminmenu .wp-submenu li.current>a,#adminmenu>li.wp-has-current-submenu:not(.cel-nav-group)>a{background:#edddc5!important;color:#754522!important;font-weight:600;box-shadow:inset 3px 0 #c78c50!important;border:0!important;border-radius:6px}
         #adminmenu>li>a:after,#adminmenu .wp-menu-arrow{display:none!important}
         #adminmenu li.wp-menu-separator{height:8px;border-top:1px solid #e7ddcf;margin:8px 8px 0}

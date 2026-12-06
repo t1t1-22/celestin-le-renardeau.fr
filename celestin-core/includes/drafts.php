@@ -2083,7 +2083,21 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   if($characterView){self::character_workspace();echo '</div>';return;}
   if($activityView){self::activity_workspace();echo '</div>';return;}
   if(!$p&&!isset($_GET['new'])){
-   echo '<div class="draft-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle histoire</a>';
+   echo '<style>
+   .cel-drafts .draft-story-list-tools{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:10px 0 14px}
+   .cel-drafts .draft-story-list-tools>.button{flex:none;white-space:nowrap;order:0}
+   .cel-drafts .draft-story-list-tools .draft-view-switch{order:1;flex:none;padding:2px;gap:1px;border-radius:6px}
+   .cel-drafts .draft-story-list-tools .draft-filters{order:2;flex:1 1 540px;min-width:0;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:5px;margin:0}
+   .cel-drafts .draft-story-list-tools .draft-filter-field{flex:1 1 108px;min-width:100px;max-width:175px;gap:0;position:relative}
+   .cel-drafts .draft-story-list-tools .draft-filter-field>span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+   .cel-drafts .draft-story-list-tools .draft-filters select{display:block;width:100%;min-width:0!important;max-width:100%;height:30px!important;min-height:30px!important;font-size:12px!important;line-height:28px!important;padding:0 24px 0 8px!important;background-size:12px!important;background-position:right 6px center!important;border-radius:6px;box-sizing:border-box}
+   .cel-drafts .draft-story-list-tools .button{height:30px!important;min-height:30px!important;font-size:12px!important;line-height:28px!important;padding:0 9px!important;border-radius:6px;box-sizing:border-box}
+   .cel-drafts .draft-story-list-tools .draft-view-switch .button{height:26px!important;min-height:26px!important;line-height:24px!important;padding:0 6px!important;gap:4px}
+   .cel-drafts .draft-story-list-tools .draft-view-switch .dashicons{font-size:14px;width:14px;height:14px}
+   .cel-drafts .draft-story-list-tools .draft-reset{font-size:11px;white-space:nowrap}
+   @media(max-width:1100px){.cel-drafts .draft-story-list-tools .draft-filters{justify-content:flex-start;flex-basis:100%}.cel-drafts .draft-story-list-tools .draft-filter-field{max-width:none}}
+   @media(max-width:600px){.cel-drafts .draft-story-list-tools .draft-filter-field{flex-basis:calc(50% - 5px)}}
+   </style><div class="draft-list-tools draft-story-list-tools"><a class="button button-primary" href="'.esc_url(self::url(['new'=>1])).'">+ Nouvelle histoire</a>';
    $status_filter=sanitize_key($_GET['progress']??'');
    $filter_types=['theme'=>['cel_collection','Tous les thèmes','Thème','tag'],'event'=>['cel_book_event','Tous les événements','Événement','calendar-alt'],'season'=>['cel_book_season','Toutes les saisons','Saison','palmtree']];
    $filters=[];$terms_by_tax=[];

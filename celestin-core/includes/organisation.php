@@ -10,10 +10,10 @@ final class Celestin_Organisation {
         add_action('admin_post_cel_org_save',[self::class,'save']);
     }
     static function menu(): void {
-        add_menu_page('Mon atelier créatif','Mon atelier créatif',self::CAP,self::SLUG,[Celestin_Drafts::class,'render'],'dashicons-calendar-alt',3.5);
+        add_menu_page('Mon atelier créatif','Mon atelier créatif',self::CAP,self::SLUG,[self::class,'dashboard'],'dashicons-calendar-alt',3.5);
         // WordPress creates a parent duplicate when the first child has a distinct slug.
         // Keep the actual drafts page registered by Celestin_Drafts and remove only that duplicate.
-        add_action('admin_menu',static function(){remove_submenu_page(self::SLUG,self::SLUG);},100);
+        add_submenu_page(self::SLUG,'Tableau de bord','Tableau de bord',self::CAP,self::SLUG,[self::class,'dashboard']);
         add_filter('parent_file',static function($parent){
             if(in_array($_GET['page']??'',[Celestin_Drafts::SLUG,Celestin_Drafts::ACTIVITY_SLUG,Celestin_Drafts::CHARACTER_SLUG],true))return self::SLUG;
             return $parent;
@@ -21,6 +21,7 @@ final class Celestin_Organisation {
         add_filter('submenu_file',static function($submenu,$parent){
             if($parent===self::SLUG){
                 $page=sanitize_key($_GET['page']??'');
+                if($page===self::SLUG)return self::SLUG;
                 if($page===Celestin_Drafts::CHARACTER_SLUG)return Celestin_Drafts::CHARACTER_SLUG;
                 if($page===Celestin_Drafts::ACTIVITY_SLUG||!empty($_GET['focus_activity']))return Celestin_Drafts::ACTIVITY_SLUG;
                 if(in_array($submenu,[Celestin_Drafts::CHARACTER_SLUG,Celestin_Drafts::ACTIVITY_SLUG],true)&&$page!==Celestin_Drafts::SLUG)return $submenu;
@@ -28,6 +29,71 @@ final class Celestin_Organisation {
             }
             return $submenu;
         },10,2);
+    }
+
+    static function dashboard_book_entries($d): array {
+        $b=(array)($d['book_workspace']??[]);$items=(array)($b['items']??[]);
+        $scenes=array_map(static fn($v)=>'s'.(int)$v,(array)($b['scene_order']??[]));
+        if(!$scenes)$scenes=array_values(array_filter(array_keys($items),static fn($k)=>preg_match('/^s[0-9]+$/D',$k)));
+        $extras=array_values(array_filter((array)($b['page_order']??[]),static fn($k)=>isset($items[$k])));
+        $base=array_merge(array_filter($extras,static fn($k)=>($items[$k]['position']??'before')!=='after'),$scenes,array_filter($extras,static fn($k)=>($items[$k]['position']??'before')==='after'));
+        $order=array_values(array_unique(array_merge(array_intersect((array)($b['composition_order']??[]),$base),$base)));
+        $order=array_merge(['front'],$order,['back']);$out=[];
+        $draw=['ai'=>'Croquis / référence','line'=>'Tracé noir','flat'=>'Couleurs en aplat','shade'=>'Ombres et lumières','final'=>'Finalisation','coloring'=>'Export coloriage'];
+        $add=static function($states,$labels,$where,$aliases=[])use(&$out){foreach($labels as $key=>$label)$out[]=['key'=>$aliases[$key]??$key,'state'=>$states[$key]??'todo','label'=>$label,'where'=>$where];};
+        $add($b['steps']??[],['adapt'=>'Adapter le texte','scenes'=>'Délimiter les scènes','proof'=>'Vérifier et corriger le texte','approve'=>'Valider le texte adapté'],'Adaptation du texte');
+        foreach($order as $owner){
+            $o=$items[$owner]??[];$n=array_search($owner,$scenes,true);
+            $title=$owner==='front'?'Première de couverture':($owner==='back'?'Quatrième de couverture':($n!==false?'Scène '.($n+1):'Page complémentaire'));
+            if(!empty($o['title']))$title.=' · '.$o['title'];
+            foreach(array_merge([$owner],array_filter(array_keys($items),static fn($k)=>str_starts_with($k,$owner.'-a'))) as $id){
+                $i=$items[$id]??[];if(!empty($i['outside']))continue;
+                $kind=$i['kind']??'drawing';$labels=$id!==$owner||in_array($kind,['drawing','mixed'],true)?$draw:($kind==='text'?['write'=>'Rédaction','proof'=>'Relecture','corrections'=>'Corrections','approve'=>'Validation finale']:($kind==='motif'?['motif'=>'Créer le motif','raccord'=>'Vérifier le raccord','approve'=>'Valider le motif']:[]));
+                if(!$labels)continue;if($id!=='front')unset($labels['coloring']);
+                $where=$title;if($id!==$owner)$where.=' · '.($i['asset_title']??$i['title']??'Élément graphique');
+                $pages=[];foreach((array)($b['physical_pages']??[]) as $pIndex=>$p)foreach((array)($p['blocks']??[]) as $block)if(($block['id']??'')===$id)$pages[]=$pIndex+1;
+                if($pages)$where.=' · Page '.implode(', ',array_unique($pages));
+                $add($i['steps']??[],['parameters'=>'Enregistrement des paramètres']+$labels,$where,['corrections'=>'proof','motif'=>'ai','raccord'=>'review']);
+            }
+            if($n!==false)$add($o['steps']??[],['scene_read'=>'Relire','scene_validate'=>'Valider le texte de la scène'],$title,['scene_read'=>'proof','scene_validate'=>'approve']);
+        }
+        $add($b['steps']??[],['page_check'=>'Vérifier le nombre de pages','design'=>'Mise en page InDesign','review'=>'Vérifier la mise en page','pdf'=>'Valider le PDF final','points'=>'Dans ce livre…','audio_text'=>'Préparer le résumé audio','audio_record'=>'Enregistrer le résumé audio','audio'=>'Écouter et valider le résumé audio','information'=>'Vérifier les informations','viewer'=>'Vérifier la visionneuse','publish'=>'Valider la mise en ligne'],'Finalisation',['audio_record'=>'summary_record','audio'=>'summary_audio']);
+        $out[]=['key'=>'final_check','state'=>($b['steps']['publish']??'')==='validated'?'validated':'todo','label'=>'Contrôle final','where'=>'Publication'];
+        return $out;
+    }
+    static function dashboard(): void {
+        if(!current_user_can(self::CAP))return;
+        $books=[];$audios=[];$writing=[];
+        foreach(get_posts(['post_type'=>Celestin_Drafts::TYPE,'post_status'=>'private','numberposts'=>-1,'orderby'=>'modified','order'=>'DESC']) as $row){
+            $d=Celestin_Drafts::shared_illustrations((array)get_post_meta($row->ID,Celestin_Drafts::META,true));
+            $stages=Celestin_Drafts::story_stage_keys($d,$row->post_title,$row->post_content);
+            foreach(['book','audio','original'] as $format){
+                if($format!=='original'&&!Celestin_Drafts::adaptation_enabled($d,$format))continue;
+                if($format==='book'&&in_array('book_finished',$stages,true))continue;
+                if($format==='audio'&&array_intersect($stages,['audio_published','audio_update']))continue;
+                if($format==='book')$entries=self::dashboard_book_entries($d);
+                else{
+                    $entries=[];$groups=Celestin_Drafts::workflow_scope($d,$format);
+                    foreach($groups as $g=>$info)foreach($info[1] as $k=>$label){
+                        if($g==='audio'&&$k==='cover'){foreach(Celestin_Drafts::cover_steps($d) as $sub=>$name)$entries[]=['key'=>$sub,'state'=>Celestin_Drafts::cover_step_state($d,$sub),'label'=>$name,'where'=>'Pochette audio'];continue;}
+                        $entries[]=['key'=>['summary'=>'story_summary','reader'=>'story_reader','record'=>'audio_record','listen'=>'audio','listener'=>'audio','edit'=>'audio_record','summary_listen'=>'summary_audio','summary_listener'=>'summary_audio'][$k]??$k,'state'=>Celestin_Drafts::workflow_state($d,$g,$k),'label'=>$label,'where'=>$info[0]];
+                    }
+                }
+                $pending=array_values(array_filter($entries,static fn($x)=>$x['state']!=='validated'));if(!$pending)continue;
+                $card=['title'=>$row->post_title,'url'=>Celestin_Drafts::url(['id'=>$row->ID,'tab'=>$format]),'entries'=>$entries,'next'=>$pending[0],'done'=>count($entries)-count($pending)];
+                if($format==='book')$books[]=$card;elseif($format==='audio')$audios[]=$card;else $writing[]=$card;
+            }
+        }
+        echo '<div class="wrap cel-dashboard"><h1>Tableau de bord</h1><style>.cel-dashboard{color:#594737}.cel-dashboard h1{color:#75421f}.cel-dashboard .cd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}.cel-dashboard .cd-panel{background:white;border:1px solid #e8dfd3;border-radius:12px;padding:14px;box-shadow:0 3px 12px #50341e08;min-width:0}.cel-dashboard h2{margin:0 0 12px;color:#75421f;font-size:17px}.cel-dashboard .cd-entry{padding:10px 0;border-top:1px solid #eee5db}.cel-dashboard .cd-entry:first-of-type{border-top:0}.cel-dashboard .cd-title{font-size:15px;font-weight:650;overflow-wrap:anywhere}.cel-dashboard .cd-date{display:block;color:#a85722;font-size:24px;margin:4px 0 10px}.cel-dashboard .cd-audio .cd-date{font-size:15px;margin:4px 0}.cel-dashboard .cd-line{display:flex;justify-content:space-between;align-items:center;gap:8px}.cel-dashboard .cd-meter{height:6px;border-radius:8px;background:#eee7dd;margin:6px 0 9px;overflow:hidden}.cel-dashboard .cd-meter i{display:block;height:100%;background:#91a584}.cel-dashboard .cd-next{display:flex;align-items:center;gap:8px;background:#faf5ee;padding:7px 9px;border-radius:7px}.cel-dashboard .cd-next div{flex:1;min-width:0;overflow-wrap:anywhere}.cel-dashboard small{display:block;color:#80664c}.cel-dashboard .cd-next a{flex:none}.cel-dashboard .cd-next .dashicons{vertical-align:middle}.cel-dashboard .cd-book{border-top:3px solid #d994b0}@media(max-width:850px){.cel-dashboard .cd-grid{grid-template-columns:1fr}}</style><div class="cd-grid"><section class="cd-panel cd-book"><h2>Livres en production</h2>';
+        $render=static function($c){$total=count($c['entries']);$pct=$total?floor(100*$c['done']/$total):0;echo '<article class="cd-entry" data-estimate="'.esc_attr(wp_json_encode($c['entries'])).'"><div class="cd-title">'.esc_html($c['title']).'</div><small>Finalisation estimée</small><strong class="cd-date">—</strong><div class="cd-line"><span>'.(int)$c['done'].' / '.$total.' étapes validées</span><strong>'.$pct.' %</strong></div><div class="cd-meter"><i style="width:'.$pct.'%"></i></div><div class="cd-next"><div><small>'.esc_html($c['next']['where']).'</small><strong>'.esc_html($c['next']['label']).'</strong></div><a class="button" aria-label="Voir la prochaine étape" href="'.esc_url($c['url']).'"><span class="dashicons dashicons-search"></span></a></div></article>';};
+        foreach($books as $c)$render($c);if(!$books)echo '<p>Aucun livre en production.</p>';
+        echo '</section><div><section class="cd-panel cd-audio"><h2>Audios en production</h2>';foreach($audios as $c)$render($c);if(!$audios)echo '<p>Aucun audio en production.</p>';
+        echo '</section><section class="cd-panel cd-audio" style="margin-top:14px"><h2>Histoires à rédiger</h2>';foreach($writing as $c)$render($c);if(!$writing)echo '<p>Aucune rédaction en attente.</p>';echo '</section></div></div></div>';
+        ?>
+        <script>
+        (()=>{const defaults={write:'1 à 3 j',story_summary:'1 h',story_reader:'1 h',proof:'1 j',approve:'1 j',adapt:'1 j',scenes:'1 j',ai:'1 à 2 j',line:'3 à 4 j',flat:'1 j',shade:'1 j',final:'1 j',coloring:'1 min',audio_text:'1 h',summary_record:'1 h',summary_audio:'1 h',audio_record:'1 à 2 j',audio:'1 à 2 j',parameters:'1 h',design:'1 à 2 j',review:'2 h',pdf:'1 h',points:'1 h',information:'1 à 2 h',viewer:'1 à 2 h',publish:'5 min',final_check:'1.5 h'};let cfg={day:8,mid:30,eve:90,sat:0,sun:0,durations:{}};try{cfg={...cfg,...JSON.parse(localStorage.getItem('celestin-estimate-v1')||'{}')}}catch(e){}const durations={...defaults,...cfg.durations};function hours(v){const m=String(v||'').trim().replace(/,/g,'.').match(/^(?:<|moins de\s*)?\s*(\d+(?:\.\d+)?)\s*(?:[jh]\s*)?(?:à\s*(\d+(?:\.\d+)?)\s*)?(j(?:ours?)?|h(?:eures?)?|min(?:utes?)?)$/i);return m?(Number(m[1])+(m[2]?Number(m[2]):Number(m[1])))/2*(m[3][0]==='j'?Number(cfg.day):m[3][0]==='h'?1:1/60):null;}document.querySelectorAll('.cd-entry[data-estimate]').forEach(el=>{let left=0,unknown=0;for(const e of JSON.parse(el.dataset.estimate)){if(e.state==='validated')continue;if(e.state==='review'){left++;continue;}if(e.state==='correction'){left+=Number(cfg.day);continue;}const h=e.key==='final_check'?1.5:hours(durations[e.key]);if(h===null){unknown++;continue;}left+=h;}const d=new Date();let found=false;for(let i=0;i<36500;i++){left-=(d.getDay()===0?Number(cfg.sun):d.getDay()===6?Number(cfg.sat):Number(cfg.mid)+Number(cfg.eve))/60;if(left<=0){found=true;break;}d.setDate(d.getDate()+1);}el.querySelector('.cd-date').textContent=found?new Intl.DateTimeFormat('fr-FR',{day:'numeric',month:'long',year:'numeric'}).format(d)+(unknown?' *':''):'Non calculable';if(unknown)el.querySelector('.cd-date').title='Estimation partielle : '+unknown+' étape(s) sans durée';});})();
+        </script>
+        <?php
     }
     static function defaults(): array {
         $groups=[

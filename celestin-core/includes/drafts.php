@@ -690,6 +690,14 @@ final class Celestin_Drafts {
   $ill=$d['illustrations'][$key]??[];$saved=$d['activities'][$key]??[];
   if(!empty($ill['image'])&&($saved['type']??'Coloriage')==='Coloriage')$saved['model']=$ill['image'];
   if(str_starts_with($key,'book-')&&$key!=='book-front'){$bk=substr($key,5);$workspace=$d['book_workspace']??[];if(isset($workspace['items'][$bk])&&empty($saved['custom_title'])&&(empty($saved['title'])||preg_match('/^Scène\s+\d+$/u',trim($saved['title']))||$saved['title']===($ill['title']??'')))$saved['title']=self::book_activity_name($workspace,$bk,$workspace['items'][$bk]);}
+  // Read the current book artwork directly: the cached activity may predate the final drawing.
+  if(str_starts_with($key,'book-')&&($saved['type']??'Coloriage')==='Coloriage'){
+   $bookItem=$d['book_workspace']['items'][substr($key,5)]??[];
+   $final=self::media($bookItem['image']??0,'image');
+   $line=self::media($bookItem['line']??0,'image');
+   if($final)$saved['model']=$final;
+   if($line&&empty($saved['image'])&&empty($saved['pdf']))$saved['image']=$line;
+  }
   return array_replace(['title'=>$ill['title']??'','resume'=>$ill['description']??'','type'=>'Coloriage','image'=>0,'model'=>$ill['image']??0,'pdf'=>'','model_pdf'=>'','status'=>'idea','terms'=>$d['terms']??[],'relations'=>[],'post_id'=>0],$saved);
  }
  static function save_activities($id,$v,$d,$auto=false){

@@ -336,6 +336,8 @@ final class Celestin_Core {
     static function sidebar_style(): void {
         echo '<style>
         #adminmenuback,#adminmenuwrap,#adminmenu{background:#fbf8f2!important}
+        #screen-meta-links{display:none!important}
+        #screen-meta{margin-top:0}
         #wpadminbar{background:transparent!important;border:0!important;box-shadow:none!important;pointer-events:none}
         #wpadminbar #wp-admin-bar-root-default>li{display:none!important}
         #wpadminbar #wp-admin-bar-top-secondary>li:not(#wp-admin-bar-my-account){display:none!important}

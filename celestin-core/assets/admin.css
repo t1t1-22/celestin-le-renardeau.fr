@@ -139,3 +139,8 @@ body.cel-native-classification #col-left .form-wrap{background:#fff;border:1px s
 body.cel-native-classification .form-wrap .form-field{margin:10px 0}
 body.cel-native-classification .form-wrap label{color:#75421f;font-weight:600}
 @media(max-width:782px){body:is(.cel-native-pages,.cel-native-classification) .subsubsub{justify-content:flex-start;float:none}body:is(.cel-native-pages,.cel-native-classification) .search-box{position:static}}
+
+/* Keep primary action text legible in every state of the home settings form. */
+.cel-design-admin .button.button-primary,.cel-design-admin .button.button-primary:visited,.cel-design-admin .button.button-primary:focus,.cel-design-admin .button.button-primary:active{color:#fff!important;background:#a85722;border-color:#a85722;text-shadow:none!important;font-weight:600}
+.cel-design-admin .button.button-primary:hover{color:#fff!important;background:#75421f;border-color:#75421f}
+.cel-design-admin .button.button-primary:disabled,.cel-design-admin .button.button-primary[disabled]{color:#fff!important;background:#916b50!important;border-color:#916b50!important;opacity:1}

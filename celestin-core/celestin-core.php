@@ -377,6 +377,10 @@ final class Celestin_Core {
 
         #adminmenu li.current>a,#adminmenu .wp-submenu li.current>a,#adminmenu>li.wp-has-current-submenu:not(.cel-nav-group)>a{background:#edddc5!important;color:#754522!important;font-weight:600;box-shadow:inset 3px 0 #c78c50!important;border:0!important;border-radius:6px}
         #adminmenu>li>a:after,#adminmenu .wp-menu-arrow{display:none!important}
+        /* Remove the native WordPress current-item pointer, keeping our own chevrons. */
+        #adminmenu li.wp-has-current-submenu:after,#adminmenu li.current:after,#adminmenu li.wp-has-current-submenu>a:after,#adminmenu li.current>a:after,#adminmenu li.opensub:after,#adminmenu li.opensub>a:after,#adminmenu .wp-menu-arrow:before,#adminmenu .wp-menu-arrow:after{display:none!important;content:none!important;border:0!important}
+        #adminmenu .cel-nav-chevron,#adminmenu .cel-site-classification-arrow{background:transparent!important;box-shadow:none!important}
+
         #adminmenu li.wp-menu-separator{height:8px;border-top:1px solid #e7ddcf;margin:8px 8px 0}
         #adminmenu #collapse-button,#adminmenu #collapse-button .collapse-button-icon:after{color:#92795f!important}
         #adminmenu #toplevel_page_celestin-core{display:none!important}

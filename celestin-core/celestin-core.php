@@ -324,51 +324,38 @@ final class Celestin_Core {
     }
     static function sidebar_style(): void {
         echo '<style>
-        body:not(.folded) #adminmenu #toplevel_page_celestin-core:before{content:"L’UNIVERS DE CÉLESTIN";display:block;color:#e9a66a;font-size:10px;font-weight:700;letter-spacing:.045em;padding:12px 7px 8px;white-space:normal}
-        body:not(.folded) #adminmenu #toplevel_page_cel-organisation .wp-submenu,body:not(.folded) #adminmenu #toplevel_page_cel-universe .wp-submenu,body:not(.folded) #adminmenu #toplevel_page_cel-classification .wp-submenu,body:not(.folded) #adminmenu #toplevel_page_cel-site-appearance .wp-submenu{position:static!important;display:block!important;visibility:visible!important;left:auto!important;top:auto!important;width:auto!important;min-width:0!important;box-shadow:none!important;padding:3px 0 8px;background:#ffffff08}
-        body:not(.folded) #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu .wp-submenu-head,body:not(.folded) #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu li.wp-first-item{display:none}
-        #adminmenu #toplevel_page_cel-organisation .wp-submenu li.wp-first-item{display:list-item!important}
-        body:not(.folded) #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance)>a .wp-menu-name{font-size:12px;font-weight:700;color:#f3c49b}
-        body:not(.folded) #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu a{padding:6px 8px 6px 26px;font-size:12px;line-height:1.4;color:#ddd5cc}
-        body:not(.folded) #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu li.current a{color:white;background:#a85722;border-radius:5px}
-        @media(max-width:782px){body:not(.folded) #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu{position:absolute!important;width:190px!important;left:100%!important;display:none!important}body:not(.folded) #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance):is(:hover,.wp-has-current-submenu,.opensub) .wp-submenu{display:block!important}}
-        #adminmenu #toplevel_page_cel-site-appearance{margin:4px 6px;border-radius:7px}
-        #adminmenu #toplevel_page_cel-site-appearance .wp-menu-image:before{color:#e98932}
-        #adminmenu #toplevel_page_cel-site-appearance.wp-has-current-submenu>a{background:#a85722;color:white}
-        #adminmenu #toplevel_page_cel-site-appearance .wp-submenu a{padding-top:8px;padding-bottom:8px}
-        #adminmenu #toplevel_page_celestin-core,#adminmenu #toplevel_page_cel-universe,#adminmenu #toplevel_page_cel-classification{margin:4px 6px;border-radius:7px}
-        #adminmenu #toplevel_page_celestin-core .wp-menu-image:before,#adminmenu #toplevel_page_cel-universe .wp-menu-image:before,#adminmenu #toplevel_page_cel-classification .wp-menu-image:before{color:#e98932}
-        #adminmenu #toplevel_page_celestin-core.wp-has-current-submenu>a,#adminmenu #toplevel_page_cel-universe.wp-has-current-submenu>a,#adminmenu #toplevel_page_cel-classification.wp-has-current-submenu>a{background:#a85722;color:white;border-radius:7px 7px 0 0}
-        #adminmenu #toplevel_page_celestin-core.wp-has-current-submenu .wp-menu-image:before,#adminmenu #toplevel_page_cel-universe.wp-has-current-submenu .wp-menu-image:before,#adminmenu #toplevel_page_cel-classification.wp-has-current-submenu .wp-menu-image:before{color:white}
-        #adminmenu li.wp-menu-separator{height:14px;border-top:1px solid #ffffff20;margin:12px 10px 0}
-        body:not(.folded) #adminmenu li.wp-menu-separator:has(+ #menu-dashboard){height:28px}
-        body:not(.folded) #adminmenu li.wp-menu-separator:has(+ #menu-dashboard):after{content:"WORDPRESS";display:block;font-size:10px;font-weight:700;letter-spacing:.08em;color:#b9b3ad;padding:8px 2px}
-        #adminmenu #toplevel_page_cel-universe .wp-submenu a,#adminmenu #toplevel_page_cel-classification .wp-submenu a{padding-top:8px;padding-bottom:8px}
-        
-        /* Override native admin color schemes, including their active arrows. */
-        #adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance){background:transparent!important}
-        #adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance)>a{background:transparent!important;color:#f3c49b!important;border-radius:7px}
-        #adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance)>a:hover,#adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance)>a:focus{background:#e9893218!important;color:#fff4e8!important}
-        #adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance)>a.current,#adminmenu #toplevel_page_celestin-core.wp-has-current-submenu>a{background:#f6e7d3!important;color:#633619!important}
-        #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu{background:#292521!important;box-shadow:none!important}
-        #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu a{background:transparent!important;color:#e8ded3!important;border-radius:6px;margin:2px 4px;box-shadow:none!important}
-        #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu a:hover,#adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu a:focus{background:#e989321a!important;color:#fff4e8!important}
-        #adminmenu :is(#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-submenu li.current a{background:#f6e7d3!important;color:#633619!important;border-left:3px solid #e98932;font-weight:700}
-        #adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-menu-image:before{color:#e98932!important}
-        #adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance)>a:after{display:none!important}
-        #adminmenu :is(#toplevel_page_celestin-core,#toplevel_page_cel-universe,#toplevel_page_cel-organisation,#toplevel_page_cel-classification,#toplevel_page_cel-site-appearance) .wp-menu-arrow{display:none!important}
-        #adminmenu>li.current>a,#adminmenu>li.wp-has-current-submenu:not([id^="toplevel_page_cel"])>a{background:#f6e7d3!important;color:#633619!important}
-        #adminmenu>li.current>a .wp-menu-image:before,#adminmenu>li.wp-has-current-submenu:not([id^="toplevel_page_cel"])>a .wp-menu-image:before{color:#e98932!important}
-        #adminmenu>li.current>a:after,#adminmenu>li.wp-has-current-submenu>a:after{display:none!important}
-        #adminmenu>li.wp-has-current-submenu:not([id^="toplevel_page_cel"]) .wp-submenu{background:#292521!important}
-        #adminmenu>li.wp-has-current-submenu:not([id^="toplevel_page_cel"]) .wp-submenu li.current a{color:#f3c49b!important}
+        #adminmenuback,#adminmenuwrap,#adminmenu{background:#fbf8f2!important}
+        #adminmenuback{border-right:1px solid #e4dacb;box-shadow:none}
+        #adminmenu{margin-top:12px}
+        #adminmenu>li{background:transparent!important}
+        #adminmenu a,#adminmenu .wp-menu-name{color:#765d45!important}
+        #adminmenu .wp-menu-image:before{color:#ae7948!important}
+        #adminmenu>li>a{background:transparent!important;box-shadow:none!important;border-radius:7px}
+        #adminmenu>li>a:hover,#adminmenu>li>a:focus,#adminmenu .wp-submenu a:hover,#adminmenu .wp-submenu a:focus{background:#f1e7d8!important;color:#754522!important}
+        #adminmenu .wp-submenu{background:#fbf8f2!important;box-shadow:none!important}
+        #adminmenu .wp-submenu a{color:#776b5e!important;font-size:12px;line-height:1.35}
+        #adminmenu li.current>a,#adminmenu .wp-submenu li.current>a,#adminmenu>li.wp-has-current-submenu:not(.cel-nav-group)>a{background:#edddc5!important;color:#754522!important;font-weight:600;box-shadow:inset 3px 0 #c78c50!important;border:0!important;border-radius:6px}
+        #adminmenu>li>a:after,#adminmenu .wp-menu-arrow{display:none!important}
+        #adminmenu li.wp-menu-separator{height:8px;border-top:1px solid #e7ddcf;margin:8px 8px 0}
+        #adminmenu #collapse-button,#adminmenu #collapse-button .collapse-button-icon:after{color:#92795f!important}
+        body:not(.folded) #adminmenu #toplevel_page_celestin-core:before{content:"Célestin";display:block;color:#805a38;font-size:20px;font-weight:700;letter-spacing:-.03em;padding:8px 9px 13px;border-bottom:1px solid #e7ddcf;margin-bottom:8px}
+        @media(min-width:783px){
+        body:not(.folded) #adminmenu #toplevel_page_celestin-core,body:not(.folded) #adminmenu .cel-nav-group{margin:2px 6px}
+        body:not(.folded) #adminmenu .cel-nav-group .wp-submenu{position:static!important;left:auto!important;top:auto!important;width:auto!important;min-width:0!important;visibility:visible!important;display:block!important;background:transparent!important;box-shadow:none!important;padding:2px 0 5px}
+        body:not(.folded) #adminmenu .cel-nav-group.cel-nav-closed .wp-submenu{display:none!important}
+        body:not(.folded) #adminmenu .cel-nav-group .wp-submenu-head,body:not(.folded) #adminmenu #toplevel_page_cel-classification .wp-first-item,body:not(.folded) #adminmenu #toplevel_page_cel-site-appearance .wp-first-item{display:none!important}
+        body:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{color:#805a38!important;font-weight:600}
+        body:not(.folded) #adminmenu .cel-nav-group>a{background:transparent!important;box-shadow:none!important}
+        body:not(.folded) #adminmenu .cel-nav-group .wp-submenu a{margin:2px 0;border-radius:6px}
+        }
+        @media(min-width:961px){body:not(.folded) #adminmenuback,body:not(.folded) #adminmenuwrap,body:not(.folded) #adminmenu{width:218px}body:not(.folded) #wpcontent,body:not(.folded) #wpfooter{margin-left:218px}body:not(.folded) #adminmenu .wp-submenu{left:218px}}
         </style>';
     }
     static function sidebar_toggle(): void {
         ?>
         <style>
-        #adminmenu #cel-wp-section-toggle{display:block;height:auto;border-top:1px solid #ffffff20;margin:12px 10px 4px;padding:0}
-        #adminmenu #cel-wp-section-toggle button{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;color:#b9b3ad;padding:10px 2px;text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer}
+        #adminmenu #cel-wp-section-toggle{display:block;height:auto;border-top:1px solid #e7ddcf;margin:12px 10px 4px;padding:0}
+        #adminmenu #cel-wp-section-toggle button{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;background:transparent;color:#92795f;padding:10px 2px;text-align:left;font-size:11px;font-weight:700;letter-spacing:.06em;cursor:pointer}
         #adminmenu #cel-wp-section-toggle button:focus-visible{outline:2px solid #e98932}
         #adminmenu #cel-wp-section-toggle .dashicons{transition:transform .18s}
         #adminmenu #cel-wp-section-toggle button[aria-expanded="true"] .dashicons{transform:rotate(180deg)}
@@ -376,16 +363,16 @@ final class Celestin_Core {
         body.folded #adminmenu #cel-wp-section-toggle{display:none}
         #adminmenu #cel-wp-section-toggle:after{content:none!important}
         @media(min-width:783px){
-        body:not(.folded) #adminmenu .cel-nav-group{margin:4px 5px 8px;border-bottom:1px solid #ffffff0d;padding-bottom:5px}
+        body:not(.folded) #adminmenu .cel-nav-group{margin:4px 5px 8px;border-bottom:1px solid #e7ddcf;padding-bottom:5px}
         body:not(.folded) #adminmenu .cel-nav-group>a{display:flex;align-items:center;min-height:35px;padding:0 3px}
         body:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-image{flex:0 0 29px;width:29px}
         body:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{flex:1;min-width:0;padding:7px 2px;font-size:12px;line-height:1.35}
-        body:not(.folded) #adminmenu .cel-nav-group .cel-nav-chevron{flex:0 0 12px;width:12px;height:12px;font-size:12px;color:#b29c86;margin-right:3px;transition:transform .15s}
+        body:not(.folded) #adminmenu .cel-nav-group .cel-nav-chevron{flex:0 0 12px;width:12px;height:12px;font-size:12px;color:#a48c73;margin-right:3px;transition:transform .15s}
         body:not(.folded) #adminmenu .cel-nav-group.cel-nav-closed .cel-nav-chevron{transform:rotate(-90deg)}
         body:not(.folded) #adminmenu .cel-nav-group.cel-nav-closed .wp-submenu{display:none!important}
         body:not(.folded) #adminmenu .cel-nav-group .wp-submenu{background:transparent!important;padding:2px 0 3px}
         body:not(.folded) #adminmenu .cel-nav-group .wp-submenu a{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 12px!important;font-size:12px;line-height:1.35;margin:2px 1px}
-        body:not(.folded) #adminmenu .cel-nav-subicon{flex:0 0 15px;font-size:15px;width:15px;height:15px;color:#b9a38e}
+        body:not(.folded) #adminmenu .cel-nav-subicon{flex:0 0 15px;font-size:15px;width:15px;height:15px;color:#a6927d}
         body:not(.folded) #adminmenu .cel-nav-group li.current .cel-nav-subicon{color:#a85722}
         }
         body.folded #adminmenu .cel-nav-chevron,body.folded #adminmenu .cel-nav-subicon{display:none}
@@ -397,7 +384,7 @@ final class Celestin_Core {
         const daily=new Set(["toplevel_page_celestin-core","toplevel_page_cel-organisation","toplevel_page_cel-classification","toplevel_page_cel-site-appearance","menu-media","menu-pages"]);
         const groups=["cel-organisation","cel-site-appearance","cel-classification"];
         const icons={"cel-organisation-drafts":"dashicons-book-alt","cel-organisation-activities":"dashicons-art","cel-organisation-characters":"dashicons-groups","celestin-design":"dashicons-admin-home","nav-menus.php":"dashicons-menu","cel_book_season":"dashicons-palmtree","cel_book_month":"dashicons-calendar-alt","cel_book_event":"dashicons-tickets-alt","cel_collection":"dashicons-tag","cel_book_collection":"dashicons-portfolio","cel_book_age":"dashicons-groups"};
-        groups.forEach(id=>{const group=document.getElementById("toplevel_page_"+id),link=group?.querySelector(":scope>a"),sub=group?.querySelector(".wp-submenu");if(!link||!sub)return;group.classList.add("cel-nav-group");const key="cel-nav-open-"+id;let open=id!=="cel-classification";try{const saved=localStorage.getItem(key);if(saved!==null)open=saved==="1";}catch(e){}if(sub.querySelector("li.current"))open=true;const arrow=document.createElement("span");arrow.className="dashicons dashicons-arrow-down-alt2 cel-nav-chevron";arrow.setAttribute("aria-hidden","true");link.append(arrow);function render(){group.classList.toggle("cel-nav-closed",!open);link.setAttribute("aria-expanded",String(open));}link.addEventListener("click",e=>{if(document.body.classList.contains("folded")||document.body.classList.contains("auto-fold")&&window.innerWidth<=960)return;e.preventDefault();open=!open;render();try{localStorage.setItem(key,open?"1":"0")}catch(e){}});sub.querySelectorAll("li a").forEach(a=>{const url=new URL(a.href,location.href),key=url.searchParams.get("page")||url.searchParams.get("taxonomy")||url.pathname.split("/").pop(),icon=icons[key];if(icon){const span=document.createElement("span");span.className="dashicons "+icon+" cel-nav-subicon";span.setAttribute("aria-hidden","true");a.prepend(span);}});render();});
+        groups.forEach(id=>{const group=document.getElementById("toplevel_page_"+id),link=group?.querySelector(":scope>a"),sub=group?.querySelector(".wp-submenu");if(!link||!sub)return;group.classList.add("cel-nav-group");const key="cel-nav-light-open-"+id;let open=id!=="cel-classification";try{const saved=localStorage.getItem(key);if(saved!==null)open=saved==="1";}catch(e){}if(sub.querySelector("li.current"))open=true;const arrow=document.createElement("span");arrow.className="dashicons dashicons-arrow-down-alt2 cel-nav-chevron";arrow.setAttribute("aria-hidden","true");link.append(arrow);function render(){group.classList.toggle("cel-nav-closed",!open);link.setAttribute("aria-expanded",String(open));}link.addEventListener("click",e=>{if(document.body.classList.contains("folded")||window.innerWidth<=782)return;e.preventDefault();e.stopImmediatePropagation();open=!open;render();try{localStorage.setItem(key,open?"1":"0")}catch(e){}},true);sub.querySelectorAll("li a").forEach(a=>{const url=new URL(a.href,location.href),key=url.searchParams.get("page")||url.searchParams.get("taxonomy")||url.pathname.split("/").pop(),icon=icons[key];if(icon){const span=document.createElement("span");span.className="dashicons "+icon+" cel-nav-subicon";span.setAttribute("aria-hidden","true");a.prepend(span);}});render();});
         const nodes=Array.from(menu.children);const technical=nodes.filter(li=>li.tagName==="LI"&&!daily.has(li.id)&&!li.classList.contains("wp-menu-separator")&&li.id!=="collapse-menu");
         if(!technical.length)return;
         const first=technical[0];const prior=first.previousElementSibling;

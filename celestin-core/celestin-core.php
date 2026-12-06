@@ -325,7 +325,13 @@ final class Celestin_Core {
     static function sidebar_style(): void {
         echo '<style>
         #adminmenuback,#adminmenuwrap,#adminmenu{background:#fbf8f2!important}
-        #wpadminbar{background:#fbf8f2!important;border-bottom:1px solid #e4dacb;box-shadow:none}
+        #wpadminbar{background:transparent!important;border:0!important;box-shadow:none!important;pointer-events:none}
+        #wpadminbar #wp-admin-bar-root-default>li{display:none!important}
+        #wpadminbar #wp-admin-bar-top-secondary>li:not(#wp-admin-bar-my-account){display:none!important}
+        #wpadminbar #wp-admin-bar-my-account,#wpadminbar #wp-admin-bar-my-account .ab-sub-wrapper{pointer-events:auto}
+        #wpadminbar #wp-admin-bar-my-account>.ab-item{background:#fbf8f2!important;border-radius:0 0 0 8px;padding:0 12px}
+        @media(max-width:782px){#wpadminbar #wp-admin-bar-root-default>#wp-admin-bar-menu-toggle{display:block!important;pointer-events:auto}#wpadminbar #wp-admin-bar-menu-toggle>.ab-item{background:#fbf8f2!important}}
+        
         #wpadminbar .ab-item,#wpadminbar a.ab-item,#wpadminbar .ab-label,#wpadminbar #wp-admin-bar-my-account .display-name{color:#765d45!important;text-shadow:none!important}
         #wpadminbar .ab-icon:before,#wpadminbar .ab-item:before,#wpadminbar .ab-item .ab-icon:before{color:#ae7948!important}
         #wpadminbar:not(.mobile) .ab-top-menu>li:hover>.ab-item,#wpadminbar:not(.mobile) .ab-top-menu>li>.ab-item:focus,#wpadminbar .ab-top-menu>li.hover>.ab-item,#wpadminbar .ab-top-menu>li.menupop.hover>.ab-item{background:#edddc5!important;color:#754522!important}
@@ -353,6 +359,9 @@ final class Celestin_Core {
         #adminmenu .cel-sidebar-brand{display:block;margin:0 6px 8px;padding:8px 10px 12px;border-bottom:1px solid #e7ddcf}
         #adminmenu .cel-sidebar-brand img{display:block;width:100%;height:auto;max-height:80px;object-fit:contain}
         #adminmenu .cel-sidebar-brand a{display:block;text-align:center;padding:0!important;background:transparent!important;color:#805a38!important;font-weight:700}
+        #adminmenu .cel-sidebar-brand a.cel-sidebar-visit{display:flex;align-items:center;justify-content:center;gap:6px;margin:9px auto 0;padding:6px 10px!important;border:1px solid #e6d8c6;border-radius:6px;background:#f3e8d8!important;color:#805a38!important;font-size:12px;line-height:1.35;font-weight:500;max-width:145px}
+        #adminmenu .cel-sidebar-brand a.cel-sidebar-visit:hover,#adminmenu .cel-sidebar-brand a.cel-sidebar-visit:focus{background:#edddc5!important;color:#754522!important}
+        #adminmenu .cel-sidebar-visit .dashicons{font-size:14px;width:14px;height:14px;line-height:1}
         body.folded #adminmenu .cel-sidebar-brand{display:none!important}
         @media(max-width:960px){body.auto-fold #adminmenu .cel-sidebar-brand{display:none!important}}
         @media(min-width:783px){
@@ -397,7 +406,7 @@ final class Celestin_Core {
         </style>
         <script>
         (()=>{const menu=document.getElementById("adminmenu");if(!menu)return;
-        const brand=document.createElement("li");brand.className="cel-sidebar-brand";const brandLink=document.createElement("a");brandLink.href=<?php echo wp_json_encode(admin_url('admin.php?page=celestin-core'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;const logo=<?php echo wp_json_encode(Celestin_Home::image('logo','full')?:get_site_icon_url(192),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;if(logo){const img=document.createElement("img");img.src=logo;img.alt="Célestin le renardeau";brandLink.append(img);}else brandLink.textContent="Célestin";brand.append(brandLink);const dashboard=menu.querySelector("#toplevel_page_celestin-core");if(dashboard)menu.insertBefore(brand,dashboard);
+        const brand=document.createElement("li");brand.className="cel-sidebar-brand";const brandLink=document.createElement("a");brandLink.href=<?php echo wp_json_encode(admin_url('admin.php?page=celestin-core'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;const logo=<?php echo wp_json_encode(Celestin_Home::image('logo','full')?:get_site_icon_url(192),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;if(logo){const img=document.createElement("img");img.src=logo;img.alt="Célestin le renardeau";brandLink.append(img);}else brandLink.textContent="Célestin";brand.append(brandLink);const visit=document.createElement("a");visit.className="cel-sidebar-visit";visit.href=<?php echo wp_json_encode(home_url('/'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;visit.target="_blank";visit.rel="noopener noreferrer";const visitIcon=document.createElement("span");visitIcon.className="dashicons dashicons-external";visitIcon.setAttribute("aria-hidden","true");visit.append(visitIcon,document.createTextNode("Voir le site"));brand.append(visit);const dashboard=menu.querySelector("#toplevel_page_celestin-core");if(dashboard)menu.insertBefore(brand,dashboard);
         const daily=new Set(["toplevel_page_celestin-core","toplevel_page_cel-organisation","toplevel_page_cel-classification","toplevel_page_cel-site-appearance","menu-media","menu-pages"]);
         const groups=["cel-organisation","cel-site-appearance","cel-classification"];
         const icons={"cel-organisation-drafts":"dashicons-book-alt","cel-organisation-activities":"dashicons-art","cel-organisation-characters":"dashicons-groups","celestin-design":"dashicons-admin-home","nav-menus.php":"dashicons-menu","cel_book_season":"dashicons-palmtree","cel_book_month":"dashicons-calendar-alt","cel_book_event":"dashicons-tickets-alt","cel_collection":"dashicons-tag","cel_book_collection":"dashicons-portfolio","cel_book_age":"dashicons-groups"};

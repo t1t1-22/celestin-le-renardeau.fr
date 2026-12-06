@@ -77,7 +77,7 @@ final class Celestin_Home {
         if (sanitize_key($_GET['page'] ?? '') !== 'celestin-design' || !current_user_can('manage_options')) return;
         wp_enqueue_media();
         wp_enqueue_script('celestin-media', plugins_url('../assets/admin.js',__FILE__), ['jquery'], '0.4.84', true);
-        wp_enqueue_style('celestin-admin', plugins_url('../assets/admin.css',__FILE__), [], '0.4.84');
+        wp_enqueue_style('celestin-admin', plugins_url('../assets/admin.css',__FILE__), [], (string)filemtime(dirname(__DIR__).'/assets/admin.css'));
     }
     static function image_setting(string $key, string $label, array $options): void {
         $id = absint($options[$key] ?? 0);

@@ -287,7 +287,7 @@ final class Celestin_Drafts {
   return $best;
  }
  static function workflow_state($d,$group,$step){
-  if($group==='writing'&&$step==='summary')return trim((string)($d['summary']??''))!==''?'validated':'todo';
+  if($group==='writing'&&$step==='summary'&&!isset($d['workflow']['writing']['summary']))return trim((string)($d['summary']??''))!==''?'validated':'todo';
   if($group==='audio'&&$step==='cover')return self::cover_parent_state($d);
   if($group==='audio'){
    $manual=$step==='adapt'?($d['adaptation_text_status']['audio']??null):($d['audio_workflow_manual'][$step]??null);
@@ -445,7 +445,7 @@ final class Celestin_Drafts {
     }
     $fieldName=$editableAudio&&$step==='adapt'?'adaptation_text_status':'workflow['.$group.']['.$step.']';
     $manual=$editableAudio&&$step!=='adapt'&&isset($d['audio_workflow_manual'][$step]);
-    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"'.($manual?' data-manual="1"':'').'><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr($fieldName).'" data-status="'.esc_attr($state).'"'.(($group==='writing'&&$step==='summary')?' disabled title="Validé automatiquement lorsque le résumé est renseigné"':(($compact&&$group==='writing')?' disabled title="Statut du texte original"':($group==='audio'&&!$editableAudio?' disabled title="Statut modifiable dans Adaptation audio"':''))).'>';
+    echo '<label class="draft-workflow-row" data-label="'.esc_attr($label).'" data-key="'.esc_attr($group.'/'.$step).'"'.($manual?' data-manual="1"':'').'><span>'.esc_html($label).'</span><select class="draft-editorial-status draft-workflow-state" name="'.esc_attr($fieldName).'" data-status="'.esc_attr($state).'"'.(($compact&&$group==='writing')?' disabled title="Statut du texte original"':($group==='audio'&&!$editableAudio?' disabled title="Statut modifiable dans Adaptation audio"':'')).'>';
     foreach(['todo'=>'À faire','working'=>'En cours','review'=>'À valider','correction'=>'À corriger','validated'=>'Validé','paused'=>'En pause'] as $value=>$name)echo '<option value="'.esc_attr($value).'" '.selected($state,$value,false).'>'.esc_html($name).'</option>';
     echo '</select>';
     if($editableAudio&&$step!=='adapt')echo '<input type="hidden" class="draft-audio-manual-flag" name="'.esc_attr('audio_manual_changed['.$step.']').'" value="0">';
@@ -4195,7 +4195,7 @@ window.CelProjectEstimate={update};
    }
    const rows=[...workflow.querySelectorAll('.draft-workflow-row')];
    const summaryField=root.querySelector('#draft-common-summary'),summaryRow=rows.find(r=>r.dataset.key==='writing/summary');
-   if(summaryField&&summaryRow){const select=summaryRow.querySelector('select');select.value=summaryField.value.trim()?'validated':'todo';select.dataset.status=select.value;decorateStatus(select);}
+   // Writing statuses are editable and must not be overwritten by the summary contents.
    const audioRows=rows.filter(row=>row.dataset.key.startsWith('audio/'));
    if(audioRows.length){
     const steps=audioRows.map(row=>({id:row.dataset.key.split('/')[1],state:row.querySelector('select').value}));
@@ -4296,11 +4296,12 @@ window.CelProjectEstimate={update};
     }
    }
    const generic=e.target.closest?.('.draft-workflow-row');
-   if(generic&&e.target.matches('select.draft-workflow-state')&&!e.target.disabled&&!activityRow&&!row&&e.target.value==='todo'){
+   if(generic&&e.target.matches('select.draft-workflow-state')&&!e.target.disabled&&!activityRow&&!row){
     const group=generic.dataset.key?.split('/')[0];
     if(group==='writing'||group?.startsWith('ill-')){
      const sequence=[...workflow.querySelectorAll('.draft-workflow-row')].filter(item=>item.dataset.key?.split('/')[0]===group);
-     sequence.slice(sequence.indexOf(generic)+1).forEach(item=>markStepValidated(item,'.draft-activity-unused-flag','todo'));
+     if(group==='writing')precedingSteps(sequence,generic,e.target.value).forEach(item=>markStepValidated(item,'.draft-activity-unused-flag'));
+     if(e.target.value==='todo'||(group==='writing'&&e.target.value!=='validated'))sequence.slice(sequence.indexOf(generic)+1).forEach(item=>markStepValidated(item,'.draft-activity-unused-flag','todo'));
     }
    }
    refresh();

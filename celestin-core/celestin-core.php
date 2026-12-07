@@ -963,8 +963,8 @@ add_action('admin_footer', static function () {
 
     /* Warm beige header surfaces, slightly darker than the workspace. */
     html body.wp-admin #wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-        background:#E7D9C9!important;
-        border-bottom-color:#DED2C4!important;
+        background:#EEE5E0!important;
+        border-bottom-color:#DED1CA!important;
     }
     
     html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible) :is(.dashicons,svg,small,span){color:#FFFFFF!important}
@@ -1215,5 +1215,25 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content#wpbody-content#wpbody-content .cel-drafts .draft-quick-play:focus-visible{
         outline:2px solid #79502C!important;outline-offset:3px;
     }
-    </style>';
+
+    /* Logo remains transparent in every interaction state and all sidebar themes. */
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a,
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active),
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand .cel-brand-toggle:is(:hover,:active){
+        background:transparent!important;background-image:none!important;box-shadow:none!important;
+        opacity:1!important;transform:none!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a:focus-visible{
+        outline:2px solid var(--cel-side-ink)!important;outline-offset:3px;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu .cel-sidebar-brand{
+        --cel-side-logo:url(#cel-logo-powder-ink);
+        --cel-side-ink:#352117;
+        --cel-side-hover-ink:#352117;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a img,
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active) img{
+        filter:url(#cel-logo-powder-ink)!important;opacity:1!important;transform:none!important;
+    }
+    </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

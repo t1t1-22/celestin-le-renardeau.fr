@@ -1090,7 +1090,7 @@ add_action('admin_footer', static function () {
 
     /* Soft right-facing shadow on the visible sidebar, for all three themes. */
     html body.wp-admin #adminmenuback{box-shadow:none!important}
-    html body.wp-admin #adminmenuwrap{box-shadow:3px 0 6px -2px rgba(88,50,25,.26),1px 0 2px rgba(88,50,25,.12)!important}
+    html body.wp-admin #adminmenuwrap{z-index:300!important;box-shadow:5px 0 10px -2px rgba(88,50,25,.32),2px 0 4px rgba(88,50,25,.15)!important}
 
     /* Adaptation navigation is a separate card, not part of the editing surface. */
     html body.wp-admin #wpbody-content .cel-drafts .draft-book-panel #cel-adaptation-fields,

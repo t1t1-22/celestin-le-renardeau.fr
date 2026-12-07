@@ -1311,5 +1311,17 @@ add_action('admin_footer', static function () {
         border-width:1px!important;border-color:var(--cel-side-bg)!important;
         color:var(--cel-tab-on)!important;box-shadow:none!important;
     }
+
+    /* Stronger section dividers, without adding borders around navigation items. */
+    html body.wp-admin #adminmenuwrap #adminmenu :is(.cel-nav-group,.cel-sidebar-brand){
+        border-bottom-width:2px!important;
+        border-bottom-style:solid!important;
+        border-bottom-color:color-mix(in srgb,var(--cel-side-ink) 24%,transparent)!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu :is(#cel-wp-section-toggle,.cel-theme-picker){
+        border-top-width:2px!important;
+        border-top-style:solid!important;
+        border-top-color:color-mix(in srgb,var(--cel-side-ink) 24%,transparent)!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

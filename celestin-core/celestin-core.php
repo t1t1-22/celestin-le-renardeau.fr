@@ -513,6 +513,26 @@ final class Celestin_Core {
         #adminmenu .cel-sidebar-brand img{filter:brightness(0) invert(94%) sepia(10%) saturate(450%) hue-rotate(326deg)}
         #adminmenu .cel-sidebar-brand .cel-brand-toggle:hover{background:#ffffff18;color:white}
         #wpbody-content .wrap>h1,#wpbody-content .wrap .wp-heading-inline{font-size:28px;line-height:1.3;font-weight:700;letter-spacing:-.65px;color:var(--cel-ink)}
+        #adminmenu .cel-theme-picker{padding:10px 8px;margin:6px 6px 0;border-top:1px solid #ffffff30;color:#f5ddc8}
+        #adminmenu .cel-theme-picker-label{font-size:10px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+        #adminmenu .cel-theme-options{display:flex;gap:8px;align-items:center}
+        #adminmenu .cel-theme-option{width:35px;height:24px;padding:0;border:1px solid #ffffff70;border-radius:6px;overflow:hidden;cursor:pointer;display:flex;background:transparent}
+        #adminmenu .cel-theme-option span{width:50%;height:100%}
+        #adminmenu .cel-theme-option[aria-pressed=true]{outline:2px solid currentColor;outline-offset:3px}
+        #adminmenu .cel-theme-option:focus-visible{outline:2px solid #d87936;outline-offset:3px}
+        body.folded #adminmenu .cel-theme-picker{display:none!important}
+        @media(max-width:960px){body.auto-fold #adminmenu .cel-theme-picker{display:none!important}}
+        body.wp-admin[data-cel-theme=light]{--cel-brown:#eee0cc;--cel-cream:#faf5ec;--cel-orange:#d87936}
+        body.wp-admin[data-cel-theme=medium]{--cel-brown:#c6a17f;--cel-cream:#f5ece0;--cel-orange:#ad5424}
+        body[data-cel-theme=light] #adminmenu :is(a,.wp-menu-name,.wp-menu-image:before,.cel-nav-subicon,.cel-site-classification-toggle,.cel-nav-chevron,.cel-site-classification-arrow,#collapse-button,.collapse-button-icon:after,.cel-brand-toggle),body[data-cel-theme=medium] #adminmenu :is(a,.wp-menu-name,.wp-menu-image:before,.cel-nav-subicon,.cel-site-classification-toggle,.cel-nav-chevron,.cel-site-classification-arrow,#collapse-button,.collapse-button-icon:after,.cel-brand-toggle){color:#493126!important}
+        body[data-cel-theme=light]:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name,body[data-cel-theme=medium]:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name,body[data-cel-theme=light] #adminmenu #cel-wp-section-toggle button,body[data-cel-theme=medium] #adminmenu #cel-wp-section-toggle button{color:#52321f!important}
+        body:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu .cel-sidebar-brand img{filter:none}
+        body:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu :is(.cel-nav-group,.cel-sidebar-brand,li.wp-menu-separator,#cel-wp-section-toggle,.cel-theme-picker){border-color:#714c302b!important}
+        body:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu .cel-theme-picker{color:#52321f}
+        body:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu .cel-theme-option{border-color:#714c3060}
+        body:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu :is(a:hover,a:focus,.cel-site-classification-toggle:hover){background:#ffffff45!important;color:#493126!important}
+        body[data-cel-theme=medium] #adminmenu li.current>a,body[data-cel-theme=medium] #adminmenu .wp-submenu li.current>a,body[data-cel-theme=medium] #adminmenu>li.wp-has-current-submenu:not(.cel-nav-group)>a{color:#fff!important}
+        body[data-cel-theme=medium] #adminmenu li.current>a :is(.cel-nav-subicon,.wp-menu-image:before){color:#fff!important}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}
@@ -536,6 +556,7 @@ final class Celestin_Core {
         @media(max-width:782px){.cel-admin-crumb{font-size:11px}#wpbody-content .wrap>h1{font-size:23px}}
         </style>
         <script>
+        (()=>{const menu=document.getElementById('adminmenu');if(!menu)return;const themes=[['light','Beige clair','#eee0cc','#faf5ec'],['medium','Caramel','#c6a17f','#f5ece0'],['dark','Brun renard','#713b24','#d87936']];let selected='dark';try{const saved=localStorage.getItem('cel-admin-theme');if(themes.some(t=>t[0]===saved))selected=saved;}catch(e){}const item=document.createElement('li');item.className='cel-theme-picker';const label=document.createElement('div');label.className='cel-theme-picker-label';label.textContent='Thème de couleur';const options=document.createElement('div');options.className='cel-theme-options';options.setAttribute('role','group');options.setAttribute('aria-label','Thème de couleur');item.append(label,options);function apply(){document.body.dataset.celTheme=selected;options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===selected)));}for(const [id,name,a,b] of themes){const button=document.createElement('button');button.type='button';button.className='cel-theme-option';button.dataset.theme=id;button.title=name;button.setAttribute('aria-label',name);for(const color of [a,b]){const swatch=document.createElement('span');swatch.style.background=color;button.append(swatch);}button.onclick=()=>{selected=id;apply();try{localStorage.setItem('cel-admin-theme',id);}catch(e){}};options.append(button);}menu.append(item);apply();})();
         (()=>{const body=document.getElementById('wpbody-content');if(!body||body.querySelector('.cel-admin-crumb'))return;
         const wrap=body.querySelector('.wrap');if(!wrap)return;
         const menu=document.getElementById('adminmenu'),url=new URL(location.href),page=url.searchParams.get('page')||'',id=url.searchParams.get('id');

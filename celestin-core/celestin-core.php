@@ -962,7 +962,7 @@ add_action('admin_footer', static function () {
         background:#F6E1C9!important;color:#633619!important;
     }
     html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible){
-        background:#F9E9D8!important;color:#633619!important;
+        background:#978575!important;color:#FFFFFF!important;
     }
     html body.wp-admin:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu li.current>a,
     html body.wp-admin:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a{
@@ -984,5 +984,7 @@ add_action('admin_footer', static function () {
         background:#F1F1F1!important;
         border-bottom-color:#D8D8D8!important;
     }
+    
+    html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible) :is(.dashicons,svg,small,span){color:#FFFFFF!important}
     </style>';
 }, PHP_INT_MAX);

@@ -36,9 +36,9 @@
     max-height: calc(100dvh - 60px);
     overflow: auto;
     margin-top: 18px;
-    border:1px solid #F4A55233;
+    border:1px solid #DDCFC0;
     border-radius:14px;
-    background:#F4A55208;
+    background:#F2ECE5;
     color:#292929;
 }
 
@@ -52,7 +52,7 @@
     justify-content: space-between;
     gap: 8px;
     padding: 10px 12px;
-    border-bottom:1px solid #F4A55233;
+    border-bottom:1px solid #DDCFC0;
 }
 
 .draft-proofread-heading h2 {
@@ -93,15 +93,15 @@
     margin: 0;
     padding: 10px;
     overflow-wrap: anywhere;
-    border:1px solid #F4A55233;
-    border-left:3px solid #F4A55233;
+    border:1px solid #DDCFC0;
+    border-left:3px solid #DDCFC0;
     border-radius:9px;
     background:#fff;
 }
 
 .draft-proofread-card.is-active {
-    border-color:#F4A55280;
-    background:#F4A5521A;
+    border-color:#DDCFC0;
+    background:#F2ECE5;
 }
 
 .draft-proofread-excerpt,

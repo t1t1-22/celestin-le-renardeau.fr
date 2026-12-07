@@ -666,6 +666,18 @@ final class Celestin_Core {
         #wpbody-content .cel-page-header:has(.draft-character-title-card){display:flex;flex-direction:column;align-items:stretch}
         #wpbody-content .cel-page-header:has(.draft-character-title-card) .draft-story-back{align-self:flex-start;margin:5px 0 8px!important}
         #wpbody-content .cel-page-header .cel-title-mirror[hidden]{display:none!important}
+        #wpbody-content .cel-page-header :is(.cel-editable-title,#cel-draft-title){font-size:clamp(18px,2vw,24px)!important;font-weight:600!important;line-height:1.35!important;min-height:36px!important;box-sizing:border-box!important;padding:5px 3px!important;border:0!important;border-bottom:1px solid #e9ded3!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;color:#493327!important;margin:0!important}
+        #wpbody-content .cel-page-header :is(.cel-editable-title,#cel-draft-title):focus{border-bottom-color:#b86c32!important;box-shadow:0 1px 0 #b86c32!important;outline:none!important}
+        #wpbody-content .cel-page-header .cel-detail-title-row{gap:9px!important;margin:8px 0!important;flex-wrap:nowrap}
+        #wpbody-content .cel-page-header .cel-detail-title-row .cel-title-fields{flex:1 1 320px;min-width:0;gap:8px;order:1}
+        #wpbody-content .cel-page-header .cel-detail-title-row .cel-editable-title{flex:1 1 0;min-width:0;width:0}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-compact-head-progress{margin-left:auto!important;display:flex;align-items:center;gap:4px;padding:4px 7px;background:transparent;flex:none;order:3;white-space:nowrap}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-compact-head-progress strong{font-size:13px!important;font-weight:600}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-compact-head-progress small{font-size:11px;border-left:1px solid #d8cbb9;padding-left:6px;margin-left:2px}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-compact-head-progress .dashicons{width:16px;height:16px;font-size:16px}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-character-top-progress{order:3;flex:none}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-pile-toolbar{order:2;flex:none}
+        @media(max-width:782px){#wpbody-content .cel-page-header .cel-detail-title-row{flex-wrap:wrap}}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}

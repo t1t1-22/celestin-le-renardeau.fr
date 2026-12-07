@@ -500,6 +500,10 @@ final class Celestin_Core {
         #adminmenu .cel-nav-group>a .wp-menu-name,#adminmenu #cel-wp-section-toggle button{color:#eacbb3!important}
         #adminmenu .cel-nav-group>a .wp-menu-name{text-transform:uppercase;letter-spacing:.055em;font-size:11px!important}
         #adminmenu .cel-nav-group>a .wp-menu-image{opacity:.8}
+        body:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{color:#f5ddc8!important;opacity:1;font-weight:650}
+        body:not(.folded) #adminmenu .cel-nav-group>a:hover .wp-menu-name,body:not(.folded) #adminmenu .cel-nav-group>a:focus .wp-menu-name{color:#fff!important}
+        #adminmenu #cel-wp-section-toggle button{color:#f5ddc8!important}
+
         #adminmenu .cel-nav-group .wp-submenu a{font-size:13px!important;padding:9px 8px!important;gap:8px!important;border-radius:8px!important}
         #adminmenu .cel-nav-group,#adminmenu .cel-sidebar-brand,#adminmenu li.wp-menu-separator,#adminmenu #cel-wp-section-toggle{border-color:#ffffff20!important}
         #adminmenu>li>a:hover,#adminmenu>li>a:focus,#adminmenu .wp-submenu a:hover,#adminmenu .wp-submenu a:focus,#adminmenu .cel-site-classification-toggle:hover{background:#ffffff18!important;color:#fff!important}

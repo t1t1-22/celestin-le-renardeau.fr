@@ -767,6 +767,13 @@ final class Celestin_Core {
             background:linear-gradient(rgba(244,165,82,.10),rgba(244,165,82,.10)),#fff!important;
             border-bottom-color:rgba(244,165,82,.20)!important;
         }
+        
+        /* Thin anthracite underline on sidebar hover, without layout shift. */
+        body.wp-admin #adminmenu li > a:hover,
+        body.wp-admin #adminmenu li > a:focus-visible,
+        body.wp-admin #adminmenu .cel-site-classification-toggle:hover {
+            box-shadow:inset 0 -1px 0 #292929!important;
+        }
         </style>
         <script>
         (()=>{try{localStorage.removeItem("cel-admin-theme");}catch(e){}delete document.body.dataset.celTheme;})();

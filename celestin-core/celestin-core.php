@@ -1143,7 +1143,7 @@ add_action('admin_footer', static function () {
     /* Fourth sidebar palette: apricot. Shared interactive states use these variables. */
     body.wp-admin[data-cel-sidebar=apricot]{
         --cel-side-bg:#F4A552;--cel-side-ink:#583219;
-        --cel-side-hover:#FBE3CC;--cel-side-hover-ink:#583219;
+        --cel-side-hover:#DFC6AC;--cel-side-hover-ink:#583219;
         --cel-side-line:#58321926;
         --cel-side-logo:brightness(0) saturate(100%) invert(16%) sepia(50%) saturate(1210%) hue-rotate(354deg);
         --cel-tab-ink:#79502C;--cel-tab-on:#583219;

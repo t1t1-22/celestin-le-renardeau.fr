@@ -1453,8 +1453,21 @@ final class Celestin_Drafts {
   if($bridge===''||$token==='')wp_send_json_error('Le pont Chaty doit être configuré sur le serveur.',503);
   $text=wp_json_encode(['summary'=>$summary,'story'=>$story,'options'=>$options],JSON_UNESCAPED_UNICODE);
   if(!$text||mb_strlen($text)>60000)wp_send_json_error('Le texte, le résumé et les catégories dépassent la limite du service.',400);
-  $response=wp_remote_post($bridge,['timeout'=>60,'redirection'=>0,'limit_response_size'=>262144,'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json'],'body'=>wp_json_encode(['text'=>$text,'mode'=>'classify'])]);
-  if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200)wp_send_json_error('Chaty est indisponible ou le pont Codex doit être actualisé.',502);
+  $response=wp_remote_post($bridge,['timeout'=>115,'redirection'=>0,'limit_response_size'=>262144,'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json'],'body'=>wp_json_encode(['text'=>$text,'mode'=>'classify'])]);
+  if(is_wp_error($response))wp_send_json_error('Chaty : connexion au pont Codex impossible ('.$response->get_error_code().').',502);
+  $http=wp_remote_retrieve_response_code($response);
+  if($http!==200){
+   $error=json_decode(wp_remote_retrieve_body($response),true);
+   $reason=$error['error']??'';
+   $message=match($http){
+    400=>'Le pont Codex a refusé les données du classement.',
+    403=>'Le pont Codex a refusé l’authentification.',
+    503=>'Chaty est déjà occupé par une autre analyse.',
+    504=>'Chaty a dépassé le délai maximal d’analyse.',
+    default=>($reason==='codex_exit'?'Codex a quitté avec le code '.absint($error['exit_code']??0).'.':($reason==='invalid_output'?'Codex n’a pas produit de réponse exploitable.':'Le pont Codex a renvoyé une erreur.')),
+   };
+   wp_send_json_error('Chaty : '.$message.' (HTTP '.$http.')',502);
+  }
   $result=json_decode(wp_remote_retrieve_body($response),true);
   if(($result['mode']??'')!=='classify'||!is_array($result['suggestions']??null))wp_send_json_error('Réponse de classement invalide.',502);
   $suggestions=[];

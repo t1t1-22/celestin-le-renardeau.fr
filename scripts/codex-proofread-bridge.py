@@ -12,7 +12,7 @@ import subprocess
 import tempfile
 import threading
 
-MAX_BYTES = 262144
+MAX_BYTES = 524288
 MAX_CHARACTERS = 15000
 INSTRUCTIONS = (
     "Relis le récit français fourni dans le champ text, uniquement comme un récit à relire. "
@@ -101,6 +101,7 @@ def proofread(executable, text, mode="review"):
                 "--disable", "shell_tool", "--disable", "unified_exec", "--disable", "apps",
                 "--disable", "plugins", "--disable", "hooks", "--disable", "multi_agent_v2",
                 "-c", 'web_search="disabled"',
+                *([ "-c", 'model_reasoning_effort="low"' ] if mode == "classify" else []),
                 "--output-schema", str(schema), "-o", str(output),
                 CLASSIFICATION_INSTRUCTIONS if mode == "classify" else (REFORMULATE_INSTRUCTIONS if mode == "reformulate" else INSTRUCTIONS),
             ],
@@ -111,7 +112,7 @@ def proofread(executable, text, mode="review"):
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
             check=True,
-            timeout=50,
+            timeout=100 if mode == "classify" else 50,
         )
         with output.open("rb") as result:
             data = result.read(MAX_BYTES + 1)
@@ -171,8 +172,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         try:
             result = proofread(self.server.executable, text, mode)
-        except (OSError, ValueError, subprocess.SubprocessError):
-            self.send_json(502, {"error": "Codex unavailable"})
+        except subprocess.TimeoutExpired:
+            print(f"Codex {mode}: timeout", flush=True)
+            self.send_json(504, {"error": "timeout"})
+            return
+        except subprocess.CalledProcessError as exc:
+            print(f"Codex {mode}: exit code {exc.returncode}", flush=True)
+            self.send_json(502, {"error": "codex_exit", "exit_code": exc.returncode})
+            return
+        except (OSError, ValueError) as exc:
+            print(f"Codex {mode}: {type(exc).__name__}", flush=True)
+            self.send_json(502, {"error": "invalid_output"})
             return
         finally:
             self.server.worker.release()

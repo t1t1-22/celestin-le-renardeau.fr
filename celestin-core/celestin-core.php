@@ -1066,5 +1066,22 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=orange] #wpbody-content :is(.draft-story-section-heading,.cd-panel>h2,.section-title) .dashicons{color:var(--cel-tab-ink)!important}
     html body.wp-admin[data-cel-sidebar=orange] #wpbody-content .draft-workspace-grid:not(.is-list) .draft-story-card:hover{border-color:var(--cel-side-bg)!important;box-shadow:0 4px 14px #A857221F!important}
     html body.wp-admin[data-cel-sidebar=orange] #wpbody-content :is(.cd-panel,.org-card):hover{border-color:var(--cel-side-bg)!important}
+
+    /* Save bar: match all three sidebar themes and reinforce the existing outline. */
+    html body.wp-admin #wpbody-content .cel-drafts .draft-savebar{
+        border-width:2px!important;
+        border-color:color-mix(in srgb,var(--cel-side-bg) 35%,#E6DDD3)!important;
+    }
+    html body.wp-admin #wpbody-content .cel-drafts .draft-savebar .draft-save-actions .button.button-primary{
+        background:var(--cel-side-bg)!important;
+        border:2px solid var(--cel-side-bg)!important;
+        color:var(--cel-tab-on)!important;
+        text-shadow:none!important;
+    }
+    html body.wp-admin #wpbody-content .cel-drafts .draft-savebar .draft-save-actions .button.button-primary:is(:hover,:focus-visible){
+        background:var(--cel-side-hover)!important;
+        border-color:var(--cel-side-bg)!important;
+        color:var(--cel-side-hover-ink)!important;
+    }
     </style>';
 }, PHP_INT_MAX);

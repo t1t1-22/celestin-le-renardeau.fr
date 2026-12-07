@@ -1444,11 +1444,11 @@ final class Celestin_Drafts {
   }
   $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
   $token=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_TOKEN'));
-  if($bridge===''||$token==='')wp_send_json_error('Le pont Choupinou doit être configuré sur le serveur.',503);
+  if($bridge===''||$token==='')wp_send_json_error('Le pont Chaty doit être configuré sur le serveur.',503);
   $text=wp_json_encode(['summary'=>$summary,'options'=>$options],JSON_UNESCAPED_UNICODE);
   if(!$text||mb_strlen($text)>15000)wp_send_json_error('Le résumé et les catégories dépassent la limite du service.',400);
   $response=wp_remote_post($bridge,['timeout'=>60,'redirection'=>0,'limit_response_size'=>262144,'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json'],'body'=>wp_json_encode(['text'=>$text,'mode'=>'classify'])]);
-  if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200)wp_send_json_error('Choupinou est indisponible ou le pont Codex doit être actualisé.',502);
+  if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200)wp_send_json_error('Chaty est indisponible ou le pont Codex doit être actualisé.',502);
   $result=json_decode(wp_remote_retrieve_body($response),true);
   if(($result['mode']??'')!=='classify'||!is_array($result['suggestions']??null))wp_send_json_error('Réponse de classement invalide.',502);
   $suggestions=[];
@@ -1471,7 +1471,7 @@ final class Celestin_Drafts {
   $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
   $token=trim((string)getenv($bridge!==''?'CELESTIN_CODEX_PROOFREAD_TOKEN':'CELESTIN_OPENAI_API_KEY'));
   if($token===''){
-   wp_send_json_error('La connexion à Choupinou doit être configurée sur le serveur.',503);
+   wp_send_json_error('La connexion à Chaty doit être configurée sur le serveur.',503);
   }
 
   $payload=$bridge!==''?['text'=>$text,'mode'=>$rewrite?'reformulate':'review']:self::proofread_openai_payload($text,$rewrite);
@@ -1483,7 +1483,7 @@ final class Celestin_Drafts {
    'body'=>wp_json_encode($payload),
   ]);
   if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200){
-   wp_send_json_error('Choupinou est indisponible pour le moment. Réessaie dans un instant.',502);
+   wp_send_json_error('Chaty est indisponible pour le moment. Réessaie dans un instant.',502);
   }
   $result=json_decode(wp_remote_retrieve_body($response),true);
   if($rewrite&&$bridge!==''&&($result['mode']??'')!=='reformulate'){
@@ -1505,7 +1505,7 @@ final class Celestin_Drafts {
 
   $corrections=$result['corrections']??null;
   if(!is_array($corrections)||!array_is_list($corrections)){
-   wp_send_json_error('Choupinou n’a renvoyé aucune suggestion exploitable.',502);
+   wp_send_json_error('Chaty n’a renvoyé aucune suggestion exploitable.',502);
   }
   $comments=[];
   foreach($corrections as $correction){
@@ -1519,7 +1519,7 @@ final class Celestin_Drafts {
    $comments[]=['excerpt'=>$excerpt,'replacement'=>$replacement,'context'=>$context,'category'=>$category];
    if($rewrite)break;
   }
-  if(!$rewrite&&$corrections&&!$comments)wp_send_json_error('Choupinou n’a renvoyé aucune suggestion exploitable.',502);
+  if(!$rewrite&&$corrections&&!$comments)wp_send_json_error('Chaty n’a renvoyé aucune suggestion exploitable.',502);
   wp_send_json_success(['corrections'=>$comments]);
  }
  private static function proofread_openai_payload($text,$rewrite){
@@ -1563,7 +1563,7 @@ final class Celestin_Drafts {
   ?>
   <div class="draft-proofread-toolbar">
    <button type="button" class="button draft-proofread-start" aria-controls="draft-proofread-comments" aria-expanded="false">
-    <span class="dashicons dashicons-edit" aria-hidden="true"></span> Relire et améliorer avec Choupinou
+    <span class="dashicons dashicons-edit" aria-hidden="true"></span> Relire et améliorer avec Chaty
    </button>
    <button type="button" class="button draft-proofread-reformulate" aria-controls="draft-proofread-comments" aria-expanded="false">Reformule cette phrase</button>
 
@@ -1574,7 +1574,7 @@ final class Celestin_Drafts {
   ?>
   <aside class="draft-proofread-comments" id="draft-proofread-comments" aria-labelledby="draft-proofread-title" hidden>
    <header class="draft-proofread-heading">
-    <h2 id="draft-proofread-title">Commentaires de Choupinou</h2>
+    <h2 id="draft-proofread-title">Commentaires de Chaty</h2>
     <button type="button" class="button draft-proofread-close" aria-label="Fermer les commentaires">
      <span class="dashicons dashicons-no-alt" aria-hidden="true"></span>
     </button>
@@ -4588,7 +4588,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const box=button.closest('.draft-identity-classification-box'),status=box.querySelector('.draft-classify-status'),field=root.querySelector('#draft-common-summary'),summary=field?.value.trim();
   status.hidden=false;
   if(!summary){status.textContent='Renseigne le résumé avant de lancer le classement.';return;}
-  button.disabled=true;status.textContent='Choupinou analyse le résumé…';
+  button.disabled=true;status.textContent='Chaty analyse le résumé…';
   try{
    const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body:new URLSearchParams({action:'cel_draft_classify',nonce:button.dataset.nonce,summary})});
    const data=await response.json();if(!response.ok||!data.success)throw Error(typeof data.data==='string'?data.data:'Classement indisponible.');

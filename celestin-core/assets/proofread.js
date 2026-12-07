@@ -230,7 +230,7 @@
         const controller = new AbortController();
         request = controller;
         buttons.forEach(control => control.setAttribute('aria-disabled', 'true'));
-        status.textContent = rewrite ? 'Choupinou reformule la phrase…' : 'Choupinou relit le texte…';
+        status.textContent = rewrite ? 'Chaty reformule la phrase…' : 'Chaty relit le texte…';
         try {
             const response = await fetch(window.ajaxurl, {
                 method: 'POST',

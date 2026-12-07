@@ -979,10 +979,10 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content :is(.cd-panel,.org-card):hover{border-color:#E98932!important}
     html body.wp-admin #wpbody-content :is(.draft-story-section-heading,.cd-panel>h2,.section-title) .dashicons{color:#E98932!important}
 
-    /* Neutral grey header surfaces, preserving beige sidebar and orange accents. */
+    /* Warm beige header surfaces, slightly darker than the workspace. */
     html body.wp-admin #wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-        background:#F1F1F1!important;
-        border-bottom-color:#D8D8D8!important;
+        background:#EFE6DA!important;
+        border-bottom-color:#DED2C4!important;
     }
     
     html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible) :is(.dashicons,svg,small,span){color:#FFFFFF!important}

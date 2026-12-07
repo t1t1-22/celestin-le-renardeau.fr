@@ -947,3 +947,36 @@ require_once __DIR__ . '/includes/drafts.php';
 Celestin_Core::init();
 register_activation_hook(__FILE__, ['Celestin_Core','activate']);
 register_deactivation_hook(__FILE__, ['Celestin_Core','deactivate']);
+
+
+// Subtle orange accents, preserving the original admin themes and layout.
+add_action('admin_footer', static function () {
+    echo '<style id="celestin-admin-orange-accents">
+    html body.wp-admin #wpbody-content .button.button-primary,
+    html body.wp-admin #wpbody-content .cel-create-button,
+    html body.wp-admin #wpbody-content .cel-drafts :is(.draft-list-tools,.draft-library-toolbar,.draft-library-search)>.button-primary {
+        background:#E98932!important;border-color:#E98932!important;color:#fff!important;
+    }
+    html body.wp-admin #wpbody-content .button.button-primary:hover{background:#D57928!important;border-color:#D57928!important}
+    html body.wp-admin #wpbody-content :is(.nav-tab-active,.draft-story-phase-tabs a.is-active,.draft-story-format-tabs a.is-active,.draft-subtab[aria-selected=true],.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.draft-character-status-tabs a.is-active,.cel-form-tab[aria-selected=true],.cel-detail-tabs button.active,.subsubsub a.current,[role=tablist]>[role=tab][aria-selected=true]){
+        background:#F6E1C9!important;color:#633619!important;
+    }
+    html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible){
+        background:#F9E9D8!important;color:#633619!important;
+    }
+    html body.wp-admin:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu li.current>a,
+    html body.wp-admin:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a{
+        background:#F6E1C9!important;color:#633619!important;box-shadow:inset 3px 0 #E98932!important;
+    }
+    html body.wp-admin:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu li>a:hover,
+    html body.wp-admin:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu li>a:focus-visible{
+        background:#F9E9D8!important;color:#633619!important;
+    }
+    html body.wp-admin:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu .cel-nav-group>a .wp-menu-image:before{color:#E98932!important}
+    html body.wp-admin #wpbody-content .draft-workspace-grid:not(.is-list) .draft-story-card:hover{
+        border-color:#E98932!important;box-shadow:0 4px 14px rgba(233,137,50,.12)!important;
+    }
+    html body.wp-admin #wpbody-content :is(.cd-panel,.org-card):hover{border-color:#E98932!important}
+    html body.wp-admin #wpbody-content :is(.draft-story-section-heading,.cd-panel>h2,.section-title) .dashicons{color:#E98932!important}
+    </style>';
+}, PHP_INT_MAX);

@@ -1030,6 +1030,17 @@ add_action('admin_footer', static function () {
         box-shadow:inset 0 -1px 0 #292929!important;
     }
     html body.wp-admin #adminmenuwrap #adminmenu .cel-sidebar-brand img{filter:brightness(0) saturate(100%) invert(16%)!important}
-    </style>';
+
+    /* Dashboard hierarchy: clear card edges and apricot surfaces, no layout changes. */
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-panel{background:#fff!important;border:1px solid #F4A552!important;box-shadow:0 3px 12px #F4A55226!important}
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-panel>h2{border-bottom:1px solid #F4A55280;padding-bottom:10px}
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-entry,
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-task,
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-all{border-color:#F4A55280!important}
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-audio .cd-entry{border:1px solid #F4A55280!important}
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-next{background:rgba(244,165,82,.12)!important;border:1px solid #F4A55280}
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-meter{background:rgba(244,165,82,.20)!important}
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-legend .review{color:#292929}
+        </style>';
 }, PHP_INT_MAX);
 

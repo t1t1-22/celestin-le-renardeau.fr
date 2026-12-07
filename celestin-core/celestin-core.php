@@ -687,6 +687,21 @@ final class Celestin_Core {
         #wpbody-content .cel-page-header .cel-activity-tabs-row .draft-activity-origin-tabs{border:0!important;margin:0!important;padding:0!important}
         #wpbody-content .cel-page-header .cel-activity-tabs-row .draft-trash-corner{margin:0 0 0 auto!important;align-self:center!important;order:0}
         #wpbody-content .cel-page-header .draft-activity-commandbar>.draft-library-refinements{justify-content:flex-end}
+        #wpbody-content .cel-workshop-tabs-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #e6d5c3;padding:6px 0 0;margin:6px 0 0;order:3}
+        #wpbody-content .cel-workshop-tabs-row :is(.cel-story-navigation,.draft-activity-origin-tabs){flex:1;min-width:0;margin:0!important;padding:0!important;border:0!important}
+        #wpbody-content .cel-workshop-tabs-row .draft-trash-corner{flex:none;margin:0 0 0 auto!important;align-self:center!important;order:4;position:relative}
+        #wpbody-content .cel-workshop-tabs-row .draft-workshop-trash[open]{position:absolute!important;right:0;top:0;width:min(420px,80vw)!important;max-width:none!important;z-index:110}
+        #wpbody-content .cel-page-header .draft-activity-commandbar{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:5px!important;margin:6px 0!important}
+        #wpbody-content .cel-page-header .draft-activity-commandbar>.draft-activity-create{margin-right:auto!important}
+        #wpbody-content .cel-page-header .draft-activity-commandbar>:is(select,.draft-library-query){min-width:0!important;flex:0 1 175px;max-width:175px}
+        #wpbody-content .cel-page-header .draft-activity-commandbar :is(select,input[type=search],.button),#wpbody-content .cel-page-header .draft-list-tools :is(select,input[type=search],.button){height:30px!important;min-height:30px!important;font-size:12px!important;line-height:28px!important;border-radius:6px!important;box-sizing:border-box}
+        #wpbody-content .cel-page-header .draft-activity-commandbar .draft-library-query{height:30px!important;display:flex;align-items:center}
+        #wpbody-content .cel-page-header .draft-list-tools .draft-filters{align-items:center!important}
+        #wpbody-content .cel-page-header .draft-list-tools .draft-filter-field{font-size:0!important;gap:0!important}
+        #wpbody-content .cel-page-header .draft-list-tools .draft-filter-field :is(input,select){font-size:12px!important}
+        #wpbody-content .cel-page-header .draft-library-seasons{display:none!important}
+        #wpbody-content .cel-page-header .draft-library-toolbar{display:none!important}
+        #wpbody-content .cel-drafts .draft-library-section{margin:18px clamp(24px,2.4vw,48px) 24px!important}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}
@@ -768,15 +783,15 @@ final class Celestin_Core {
         if(routes[page]&&!detailHead&&!id&&!url.searchParams.has('new')&&!wrap.querySelector('h1')){const h=document.createElement('h1');h.textContent=routes[page];nav.after(h);}
         if(page==='cel-organisation-drafts'&&!id&&!url.searchParams.has('new')){
           const tools=wrap.querySelector('.draft-story-list-tools'),tabs=wrap.querySelector('.cel-story-navigation'),heading=wrap.querySelector('h1');
-          if(tools&&tabs&&heading&&tools.parentNode===tabs.parentNode&&heading.parentNode===tools.parentNode&&nav.parentNode===tools.parentNode){
-            const header=document.createElement('div');header.className='cel-story-list-header';nav.before(header);header.append(nav,heading,tools,tabs);
+          if(tools&&tabs&&heading&&tools.parentNode===(tabs.closest('.cel-workshop-tabs-row')||tabs).parentNode&&heading.parentNode===tools.parentNode&&nav.parentNode===tools.parentNode){
+            const header=document.createElement('div');header.className='cel-story-list-header';nav.before(header);header.append(nav,heading,tools,tabs.closest('.cel-workshop-tabs-row')||tabs);
           }
         }
 
         if(!wrap.querySelector('.cel-story-list-header')){
           const head=wrap.querySelector('h1'),file=url.pathname.split('/').pop();
           const direct=sel=>Array.from(wrap.children).filter(el=>el.matches(sel));
-          const parts=direct('.cel-admin-crumb,h1,.page-title-action,.draft-story-back,.draft-story-topline,.draft-main-nav,.draft-compact-activity-head,.draft-list-tools,.draft-library-toolbar,.draft-activity-origin-tabs,.draft-library-search,.draft-pile-toolbar,.draft-trash-corner,.cel-admin-intro,.subsubsub,.nav-tab-wrapper,.wp-header-end');
+          const parts=direct('.cel-admin-crumb,h1,.page-title-action,.draft-story-back,.draft-story-topline,.draft-main-nav,.draft-compact-activity-head,.draft-list-tools,.draft-library-toolbar,.draft-activity-origin-tabs,.draft-library-search,.draft-pile-toolbar,.draft-trash-corner,.cel-workshop-tabs-row,.cel-admin-intro,.subsubsub,.nav-tab-wrapper,.wp-header-end');
           if(parts.length>1){
             const header=document.createElement('div');header.className='cel-page-header';parts[0].before(header);parts.forEach(el=>header.append(el));document.body.classList.add('cel-unified-header');
             const title=header.querySelector('h1'),actions=Array.from(header.children).filter(el=>el.matches('.page-title-action'));

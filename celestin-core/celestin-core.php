@@ -185,7 +185,7 @@ final class Celestin_Core {
         body:is(.post-type-cel_histoire,.post-type-cel_coloriage,.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .wp-list-table .row-actions .inline{display:none}
         body:is(.post-type-cel_histoire,.post-type-cel_coloriage,.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .wp-list-table .row-actions a:hover{border-color:#e98932}
         
-        body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) #wpcontent{background:#f8f3eb}
+        body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) #wpcontent{background:#eee5d7}
         body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) #screen-meta-links{display:none}
         body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .tablenav.bottom .bulkactions{display:none}
         body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .wp-list-table tbody tr.no-items{grid-column:1/-1}
@@ -335,8 +335,8 @@ final class Celestin_Core {
     }
     static function sidebar_style(): void {
         echo '<style>
-        body.wp-admin,#wpwrap,#wpcontent,#wpbody,#wpbody-content{background-color:#f8f3eb}
-        #adminmenuback,#adminmenuwrap,#adminmenu{background:#f2e9db!important}
+        body.wp-admin,#wpwrap,#wpcontent,#wpbody,#wpbody-content{background-color:#eee5d7}
+        #adminmenuback,#adminmenuwrap,#adminmenu{background:#e8dbc8!important}
         #screen-meta-links{display:none!important}
         #screen-meta{margin-top:0}
         #wpadminbar{background:transparent!important;border:0!important;box-shadow:none!important;pointer-events:none}
@@ -364,7 +364,7 @@ final class Celestin_Core {
         #adminmenu .wp-menu-image:before{color:#ae7948!important}
         #adminmenu>li>a{background:transparent!important;box-shadow:none!important;border-radius:7px}
         #adminmenu>li>a:hover,#adminmenu>li>a:focus,#adminmenu .wp-submenu a:hover,#adminmenu .wp-submenu a:focus{background:#f1e7d8!important;color:#754522!important}
-        #adminmenu .wp-submenu{background:#f2e9db!important;box-shadow:none!important}
+        #adminmenu .wp-submenu{background:#e8dbc8!important;box-shadow:none!important}
         #adminmenu .wp-submenu a{color:#776b5e!important;font-size:12px;line-height:1.35}
         #adminmenu .cel-site-classification-toggle{display:flex;align-items:center;gap:6px;width:100%;border:0;background:transparent;color:#776b5e;text-align:left;padding:6px 6px 6px 12px;font-size:12px;cursor:pointer;line-height:1.35}
         #adminmenu .cel-site-classification-toggle:hover{background:#f1e7d8;border-radius:6px}

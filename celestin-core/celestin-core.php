@@ -1657,5 +1657,19 @@ add_action('admin_footer', static function () {
         z-index:2;
         box-shadow:0 3px 5px -2px rgba(53,33,23,.22)!important;
     }
+
+    /* Warm workspace palette exclusively for the orange gradient theme. */
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody,
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content{
+        background-color:#F8F1E8!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
+        background:#ECD6BF!important;
+        border-bottom-color:#DCC5AE!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content :is(.draft-story-card,.cd-panel,.org-card,.draft-stable-header:not(.draft-audio-header),.draft-subpanel:not([hidden])){
+        background-color:#FFFDF9!important;
+        border-color:#DCC5AE!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

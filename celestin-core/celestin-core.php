@@ -811,7 +811,7 @@ final class Celestin_Core {
         
         /* Shared visible, opaque apricot background for every unified admin header. */
         body.wp-admin #wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-            background:linear-gradient(rgba(244,165,82,.20),rgba(244,165,82,.20)),#fff!important;
+            background:#FAD9BF!important;
             border-bottom:1px solid rgba(244,165,82,.30)!important;
         }
         </style>
@@ -1038,7 +1038,7 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content .cel-dashboard .cd-task,
     html body.wp-admin #wpbody-content .cel-dashboard .cd-all{border-color:#F4A55280!important}
     html body.wp-admin #wpbody-content .cel-dashboard .cd-audio .cd-entry{border:1px solid #F4A55280!important}
-    html body.wp-admin #wpbody-content .cel-dashboard .cd-next{background:rgba(244,165,82,.25)!important;border:0!important}
+    html body.wp-admin #wpbody-content .cel-dashboard .cd-next{background:#FAD9BF!important;border:0!important}
     html body.wp-admin #wpbody-content .cel-dashboard .cd-meter{background:rgba(244,165,82,.20)!important}
     html body.wp-admin #wpbody-content .cel-dashboard .cd-legend .review{color:#292929}
         </style>';

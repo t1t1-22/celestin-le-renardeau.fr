@@ -1718,6 +1718,21 @@ add_action('admin_footer', static function () {
             flex-basis:100%;margin-left:0!important;border-left:0!important;padding-left:0!important;
         }
     }
+
+    /* Match both classification actions to the same compact button dimensions. */
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-identity-actions{
+        display:flex!important;align-items:center!important;gap:6px!important;flex-wrap:wrap;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-identity-actions :is(.draft-classify-ai,.draft-identity-open).button{
+        display:inline-flex!important;align-items:center!important;justify-content:center!important;
+        box-sizing:border-box!important;height:30px!important;min-height:30px!important;max-height:30px!important;
+        padding:0 10px!important;margin:0!important;gap:6px!important;
+        font-size:12px!important;font-weight:500!important;line-height:1.2!important;
+        border-width:1px!important;border-radius:7px!important;white-space:nowrap;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-identity-actions .dashicons{
+        width:16px!important;height:16px!important;font-size:16px!important;line-height:1!important;flex:none;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);
 

@@ -1143,7 +1143,7 @@ add_action('admin_footer', static function () {
     /* Fourth sidebar palette: apricot. Shared interactive states use these variables. */
     body.wp-admin[data-cel-sidebar=apricot]{
         --cel-side-bg:#F4A552;--cel-side-ink:#583219;
-        --cel-side-hover:#DFC6AC;--cel-side-hover-ink:#583219;
+        --cel-side-hover:#D8C2AD;--cel-side-hover-ink:#583219;
         --cel-side-line:#58321926;
         --cel-side-logo:brightness(0) saturate(100%) invert(16%) sepia(50%) saturate(1210%) hue-rotate(354deg);
         --cel-tab-ink:#79502C;--cel-tab-on:#583219;
@@ -1161,5 +1161,19 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content :is(.draft-story-section-heading,.cd-panel>h2,.section-title) .dashicons{color:var(--cel-tab-ink)!important}
     html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content .draft-workspace-grid:not(.is-list) .draft-story-card:hover{border-color:var(--cel-side-bg)!important;box-shadow:0 4px 14px #F4A5521F!important}
     html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content :is(.cd-panel,.org-card):hover{border-color:var(--cel-side-bg)!important}
+
+    /* Keep hover subtle, with no heavy outline or font-weight jump.
+       Selected tabs remain visually distinct while hovered. */
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):not(:is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page])):not(:disabled):not([aria-disabled=true]):hover{
+        background:var(--cel-side-hover)!important;color:var(--cel-side-hover-ink)!important;
+        border-color:transparent!important;box-shadow:none!important;font-weight:500!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):not(:is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page])):not(:disabled):not([aria-disabled=true]):hover :is(.dashicons,svg,span){color:inherit!important}
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]):not(:disabled):hover{
+        background:var(--cel-side-bg)!important;color:var(--cel-tab-on)!important;
+        border-color:transparent!important;box-shadow:none!important;font-weight:500!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]):not(:disabled):hover :is(.dashicons,svg,span){color:inherit!important}
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]):not(:disabled):hover :is(small,.count,.draft-tab-count){background:var(--cel-side-hover)!important;color:var(--cel-side-hover-ink)!important}
     </style>';
 }, PHP_INT_MAX);

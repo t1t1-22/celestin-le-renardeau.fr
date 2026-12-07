@@ -2850,7 +2850,10 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
  static function audio_activities_panel($d,$id){
   $cover=$d['covers']['audio_cover']??'';
   echo '<input type="hidden" name="shared_activities_present" value="1">';
-  if(self::adaptation_enabled($d,'audio')||self::adaptation_enabled($d,'book'))echo '<details open class="draft-pub-card draft-linked-white draft-activity-fold"><summary><h3>Activités obligatoires avec les adaptations</h3><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></summary>';
+  $mandatoryCount=0;$mandatoryDone=0;
+  if(self::adaptation_enabled($d,'audio')){$mandatoryCount++;$mandatoryDone+=(int)!empty($d['illustrations'][$cover]['image'])+(int)!empty($d['activities'][$cover]['image']);}
+  if(self::adaptation_enabled($d,'book')){$mandatoryCount++;$mandatoryDone+=(int)!empty($d['book_workspace']['items']['front']['image'])+(int)!empty($d['book_workspace']['items']['front']['line']);}
+  if($mandatoryCount)echo '<details open class="draft-pub-card draft-linked-white draft-activity-fold"><summary><h3>Activités obligatoires avec les adaptations <small>('.$mandatoryCount.')</small></h3><strong>'.round(100*$mandatoryDone/(2*$mandatoryCount)).' %</strong><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span></summary>';
   if(self::adaptation_enabled($d,'audio')){
    $final=absint($d['illustrations'][$cover]['image']??0);$line=absint($d['activities'][$cover]['image']??0);$ready=self::cover_activity_ready($d);
    echo '<section class="draft-pub-card draft-story-cover-activity"><div class="draft-pub-heading"><h3>Coloriage de la pochette audio</h3><span class="draft-cover-activity-status" data-ready="'.($ready?'true':'false').'">'.($ready?'✓ Fichiers disponibles':'En préparation').'</span></div><small class="draft-row-activity-progress">'.esc_html(((int)(bool)$final+(int)(bool)$line).' / 2 étapes · '.(50*((int)(bool)$final+(int)(bool)$line)).'%').'</small><div class="draft-story-cover-files">';

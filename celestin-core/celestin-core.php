@@ -1110,5 +1110,34 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content .cel-drafts .draft-book-panel #cel-adaptation-fields>.draft-book-workspace:not(:has(#cel-book-interface>*)){
         padding:0;border:0;background:transparent;
     }
+
+    /* Shared interior hover: exactly the same light surface and ink as the sidebar.
+       The selected state stays solid when not hovered; semantic statuses stay intact. */
+    html body.wp-admin #wpbody-content#wpbody-content :is(button:not([disabled]),.button:not(.disabled):not([disabled]),input[type=button]:not([disabled]),input[type=submit]:not([disabled]),[role=button]:not([aria-disabled=true]),.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible){
+        background:var(--cel-side-hover)!important;
+        color:var(--cel-side-hover-ink)!important;
+        border-color:var(--cel-side-hover-ink)!important;
+        text-shadow:none!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content :is(button:not([disabled]),.button:not(.disabled):not([disabled]),input[type=button]:not([disabled]),input[type=submit]:not([disabled]),[role=button]:not([aria-disabled=true]),.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) :is(.dashicons,svg,span,small){color:inherit!important}
+    html body.wp-admin #wpbody-content#wpbody-content :is(button:not([disabled]),.button:not(.disabled):not([disabled]),input[type=button]:not([disabled]),input[type=submit]:not([disabled]),[role=button]:not([aria-disabled=true]),.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) :is(small,.count,.draft-tab-count){
+        background:var(--cel-side-bg)!important;color:var(--cel-tab-on)!important;
+    }
+    /* Use one medium weight for labels in all tab states, with no hover layout shift. */
+    html body.wp-admin #wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]),
+    html body.wp-admin #wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]) :is(span:not(.dashicons),strong,b,small){
+        font-weight:500!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content :is(.button,input[type=button],input[type=submit],.cel-create-button){
+        font-weight:500!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header h1,.cel-story-list-header h1,.wrap>h1,.wp-heading-inline){
+        font-weight:600!important;
+    }
+    /* Dialog buttons use the same hover as the surrounding admin pages. */
+    html body.wp-admin dialog :is(button,.button,input[type=submit]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible){
+        background:var(--cel-side-hover)!important;color:var(--cel-side-hover-ink)!important;border-color:var(--cel-side-hover-ink)!important;
+    }
+    html body.wp-admin dialog :is(button,.button,input[type=submit]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) .dashicons{color:inherit!important}
     </style>';
 }, PHP_INT_MAX);

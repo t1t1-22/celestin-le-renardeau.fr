@@ -1038,5 +1038,22 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content .cel-page-header .draft-quick-play:focus-visible{
         outline:2px solid var(--cel-side-bg)!important;outline-offset:3px;
     }
+
+    /* Header progress chips and secondary controls share the sidebar accent.
+       Keep semantic validation/error colors and the existing compact layout. */
+    html body.wp-admin #wpbody-content .cel-page-header :is(.draft-format-icon,.draft-compact-head-progress){
+        box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--cel-side-bg) 35%,transparent)!important;
+    }
+    html body.wp-admin #wpbody-content .cel-page-header :is(.draft-format-icon:not([data-tone]),.draft-format-icon[data-tone=neutral],.draft-format-icon[data-tone=gray],.draft-format-icon[data-tone=orange],.draft-compact-head-progress){
+        color:var(--cel-tab-ink)!important;
+        background:color-mix(in srgb,var(--cel-side-bg) 9%,#fff)!important;
+    }
+    html body.wp-admin #wpbody-content .cel-page-header .button:not(.button-primary):not(.button-link-delete):not(.draft-quick-play){
+        border-width:2px!important;border-color:color-mix(in srgb,var(--cel-side-bg) 55%,#E7D9C9)!important;color:var(--cel-tab-ink)!important;
+    }
+    html body.wp-admin #wpbody-content .cel-page-header .button:not(.button-primary):not(.button-link-delete):not(.draft-quick-play) .dashicons{color:inherit!important}
+    html body.wp-admin #wpbody-content .cel-page-header .button:not(.button-primary):not(.button-link-delete):not(.draft-quick-play):is(:hover,:focus-visible){
+        background:var(--cel-side-bg)!important;border-color:var(--cel-side-bg)!important;color:var(--cel-tab-on)!important;
+    }
     </style>';
 }, PHP_INT_MAX);

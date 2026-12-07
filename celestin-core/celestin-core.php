@@ -1099,9 +1099,9 @@ add_action('admin_footer', static function () {
     }
     html body.wp-admin #wpbody-content .cel-drafts .draft-audio-panel .draft-adaptation-nav{
         display:flex!important;align-items:center!important;flex-wrap:wrap;
-        background:#fff!important;border:2px solid #E6DDD3!important;border-radius:12px!important;
-        box-shadow:0 2px 6px rgba(80,52,30,.075)!important;
-        padding:10px 12px!important;margin:0 0 14px!important;box-sizing:border-box;
+        background:#fff!important;border:1px solid #E6DDD3!important;border-top:0!important;border-radius:0 0 12px 12px!important;
+        box-shadow:0 3px 5px -2px rgba(80,52,30,.075)!important;
+        padding:10px 12px!important;margin:-1px 0 14px!important;box-sizing:border-box;
     }
     html body.wp-admin #wpbody-content .cel-drafts .draft-audio-panel .draft-adaptation-nav>.cel-adaptation-stop{
         margin-left:auto!important;

@@ -978,5 +978,11 @@ add_action('admin_footer', static function () {
     }
     html body.wp-admin #wpbody-content :is(.cd-panel,.org-card):hover{border-color:#E98932!important}
     html body.wp-admin #wpbody-content :is(.draft-story-section-heading,.cd-panel>h2,.section-title) .dashicons{color:#E98932!important}
+
+    /* Neutral grey header surfaces, preserving beige sidebar and orange accents. */
+    html body.wp-admin #wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
+        background:#F1F1F1!important;
+        border-bottom-color:#D8D8D8!important;
+    }
     </style>';
 }, PHP_INT_MAX);

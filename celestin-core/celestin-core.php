@@ -514,6 +514,12 @@ final class Celestin_Core {
         #adminmenu .cel-sidebar-brand .cel-brand-toggle:hover{background:#ffffff18;color:white}
         #wpbody-content .wrap>h1,#wpbody-content .wrap .wp-heading-inline{font-size:28px;line-height:1.3;font-weight:700;letter-spacing:-.65px;color:var(--cel-ink)}
         #adminmenu .cel-theme-picker{padding:10px 8px;margin:6px 6px 0;border-top:1px solid #ffffff30;color:#f5ddc8}
+        @media(min-width:783px){
+        body:not(.folded) #adminmenuwrap{min-height:calc(100vh - var(--wp-admin--admin-bar--height,32px))}
+        body:not(.folded) #adminmenu{display:flex;flex-direction:column;min-height:calc(100vh - var(--wp-admin--admin-bar--height,32px) - 12px);box-sizing:border-box}
+        body:not(.folded) #adminmenu>li{flex-shrink:0}
+        body:not(.folded) #adminmenu>#collapse-menu{margin-top:auto!important}
+        }
         #adminmenu .cel-theme-picker-label{font-size:10px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
         #adminmenu .cel-theme-options{display:flex;gap:8px;align-items:center}
         #adminmenu .cel-theme-option{width:35px;height:24px;padding:0;border:1px solid #ffffff70;border-radius:6px;overflow:hidden;cursor:pointer;display:flex;background:transparent}

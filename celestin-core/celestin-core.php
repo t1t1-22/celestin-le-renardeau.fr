@@ -1272,14 +1272,30 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content#wpbody-content .cel-drafts>.cel-page-header~.draft-panel>form#cel-story-edit-form>.draft-heading:first-of-type{
         margin-top:0!important;
     }
-    /* Powdered theme: neutral taupe hover rather than salmon, lighter selected labels. */
+
+    /* Powdered theme: identical terracotta fill and off-white ink for selected and hovered interior controls. */
     body.wp-admin[data-cel-sidebar=apricot]{
-        --cel-side-hover:#D8C2AD;
+        --cel-side-hover:#B67C5D;
+        --cel-side-hover-ink:#F7EFE8;
         --cel-tab-on:#F7EFE8;
     }
-    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content .cel-page-header .button:not(.button-primary):not(.button-link-delete):not(.draft-quick-play):is(:hover,:focus-visible){
-        background:#D8C2AD!important;color:#583219!important;
-        border-color:#BCA894!important;box-shadow:none!important;
+    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible),
+    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]){
+        background:#B67C5D!important;color:#F7EFE8!important;
+        border-color:transparent!important;box-shadow:none!important;text-shadow:none!important;
+        font-weight:500!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) :is(.dashicons,svg,span,small),
+    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]) :is(.dashicons,svg,span,small){
+        color:#F7EFE8!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) :is(.count,.draft-tab-count,small),
+    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]) :is(.count,.draft-tab-count,small){
+        background:#F7EFE8!important;color:#352117!important;
+    }
+    /* Preserve outlined play button and independent sidebar palette. */
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu{
+        --cel-side-hover:#D5AA92;--cel-side-hover-ink:#583219;
     }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

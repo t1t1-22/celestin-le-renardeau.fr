@@ -683,6 +683,10 @@ final class Celestin_Core {
         body.cel-unified-header #wpbody-content .cel-drafts>.draft-library-section .draft-library-grid{gap:20px!important}
         }
         @media(max-width:782px){#wpbody-content .cel-drafts>.draft-library-section{margin:12px 12px 18px!important}}
+        #wpbody-content .cel-page-header:has(.draft-activity-commandbar) .cel-activity-tabs-row{order:3;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #e6d5c3;margin:8px 0 0;padding:5px 0 0}
+        #wpbody-content .cel-page-header .cel-activity-tabs-row .draft-activity-origin-tabs{border:0!important;margin:0!important;padding:0!important}
+        #wpbody-content .cel-page-header .cel-activity-tabs-row .draft-trash-corner{margin:0 0 0 auto!important;align-self:center!important;order:0}
+        #wpbody-content .cel-page-header .draft-activity-commandbar>.draft-library-refinements{justify-content:flex-end}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}
@@ -778,6 +782,9 @@ final class Celestin_Core {
             const title=header.querySelector('h1'),actions=Array.from(header.children).filter(el=>el.matches('.page-title-action'));
             if(title&&actions.length){const row=document.createElement('div');row.className='cel-header-title-row';title.before(row);row.append(title,...actions);}
             if(page==='cel-organisation-activities'){
+              const originTabs=header.querySelector('.draft-activity-origin-tabs'),trash=header.querySelector('.draft-trash-corner');
+              if(originTabs&&trash){const row=document.createElement('div');row.className='cel-activity-tabs-row';originTabs.before(row);row.append(originTabs,trash);}
+
               const tabs=wrap.querySelector('.draft-activity-editor-tabs'),form=tabs?.closest('form');
               if(tabs&&form){
                 const relocate=()=>{if(header.contains(tabs))return;const icons={info:'info-outline',category:'tag',stories:'book-alt',files:'media-default'};tabs.querySelectorAll('button').forEach(b=>{const icon=document.createElement('span');icon.className='dashicons dashicons-'+(icons[b.dataset.activityEditorTab]||'admin-page');icon.setAttribute('aria-hidden','true');b.prepend(icon);});header.append(tabs);const sync=()=>wrap.style.setProperty('--cel-activity-header-height',header.offsetHeight+'px');sync();if(window.ResizeObserver)new ResizeObserver(sync).observe(header);};

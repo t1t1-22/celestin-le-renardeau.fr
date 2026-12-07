@@ -808,6 +808,12 @@ final class Celestin_Core {
         body.wp-admin #adminmenu #cel-wp-section-toggle button {
             color:#292929!important;
         }
+        
+        /* Shared visible, opaque apricot background for every unified admin header. */
+        body.wp-admin #wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
+            background:linear-gradient(rgba(244,165,82,.20),rgba(244,165,82,.20)),#fff!important;
+            border-bottom:1px solid rgba(244,165,82,.30)!important;
+        }
         </style>
         <script>
         (()=>{try{localStorage.removeItem("cel-admin-theme");}catch(e){}delete document.body.dataset.celTheme;})();

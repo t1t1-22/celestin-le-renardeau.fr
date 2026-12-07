@@ -1664,8 +1664,8 @@ add_action('admin_footer', static function () {
         background-color:#F8F1E8!important;
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-        background:#ECD6BF!important;
-        border-bottom-color:#DCC5AE!important;
+        background:#F5D9B3!important;
+        border-bottom-color:#E4C8A4!important;
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content :is(.draft-story-card,.cd-panel,.org-card,.draft-stable-header:not(.draft-audio-header),.draft-subpanel:not([hidden])){
         background-color:#FFFDF9!important;

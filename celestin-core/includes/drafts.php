@@ -1979,15 +1979,18 @@ final class Celestin_Drafts {
 .cel-drafts .draft-story-title-card .draft-quick-play{width:32px;height:32px;flex:0 0 32px}
 .cel-drafts .draft-story-title-card .draft-story-top-progress{flex:0 1 auto}
 .cel-drafts .draft-story-title-card+.draft-main-nav{margin-top:0}
-.cel-drafts .draft-story-title-card .draft-title-with-play{flex:1 1 36%}
-.cel-drafts .draft-story-title-card .draft-story-top-progress{flex:1 1 48%;margin-left:0}
-.cel-drafts .draft-story-title-card .draft-story-top-progress .draft-format-icons{justify-content:center}
-.cel-drafts .draft-story-title-card+[data-project-estimate]{position:static!important;top:auto!important;width:auto;max-width:none;margin:0 0 12px 36%;padding:8px 12px;gap:6px 12px;box-shadow:none}
-.cel-drafts .draft-story-title-card+[data-project-estimate]>div{flex:1 1 105px}
-.cel-drafts .draft-story-title-card+[data-project-estimate] .cel-estimate-actions{flex:0 1 auto}
-.cel-drafts .draft-story-title-card+[data-project-estimate] .button{min-height:28px;padding:3px 8px;font-size:12px}
-.cel-drafts #cel-story-edit-form [data-audio-estimate]{display:none!important}
-@media(max-width:900px){.cel-drafts .draft-story-title-card+[data-project-estimate]{margin-left:0}.cel-drafts .draft-story-title-card .draft-story-top-progress{flex-basis:100%}}
+.cel-drafts .draft-story-title-card .draft-title-with-play{flex:1 1 230px}
+.cel-drafts .draft-story-title-card .draft-story-top-progress{flex:1 1 520px;margin-left:0;display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.cel-drafts .draft-story-title-card .draft-story-top-progress .draft-format-icons{justify-content:flex-start;flex:0 0 auto}
+.cel-drafts .draft-story-title-card.is-pinned [data-project-estimate]{display:none!important}
+.cel-drafts #cel-story-edit-form :is([data-audio-estimate],[data-book-estimate],[data-activity-estimate],[data-extra-activity-estimate]){display:none!important}
+.cel-drafts .draft-story-top-progress>.cel-estimate,.cel-drafts .draft-compact-activity-head>.cel-estimate{position:static!important;top:auto!important;display:flex;flex:0 1 auto;align-items:center;gap:6px 12px;margin:0!important;padding:5px 9px!important;border:0!important;background:transparent!important;box-shadow:none!important;min-width:0}
+.cel-drafts .draft-story-top-progress>.cel-estimate>div,.cel-drafts .draft-compact-activity-head>.cel-estimate>div{flex:0 1 auto;min-width:0}
+.cel-drafts .draft-story-top-progress>.cel-estimate small,.cel-drafts .draft-compact-activity-head>.cel-estimate small{font-size:10px;line-height:1.25}
+.cel-drafts .draft-story-top-progress>.cel-estimate strong,.cel-drafts .draft-compact-activity-head>.cel-estimate strong{font-size:12px;line-height:1.3}
+.cel-drafts .draft-story-top-progress>.cel-estimate .button,.cel-drafts .draft-compact-activity-head>.cel-estimate .button{min-height:24px;padding:0 6px;font-size:10px;line-height:22px}
+.cel-drafts .draft-compact-activity-head>.cel-estimate{order:4;margin-left:auto!important}
+@media(max-width:900px){.cel-drafts .draft-story-title-card .draft-story-top-progress{flex-basis:100%;justify-content:flex-start}.cel-drafts .draft-compact-activity-head>.cel-estimate{margin-left:0!important}}
 .cel-drafts .draft-story-topline.draft-story-title-card{position:sticky;top:calc(var(--wp-admin--admin-bar--height,32px) + 6px);z-index:35}
 .cel-drafts .draft-story-breadcrumb{display:none;flex:0 0 100%;min-width:0;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;line-height:1.35;color:#876b51;border-top:1px solid #eee5da;padding-top:5px}
 .cel-drafts .draft-story-title-card.is-pinned{padding:7px 12px;gap:4px 12px;box-shadow:0 4px 12px #50382020}
@@ -3133,7 +3136,7 @@ function preview(){const old=settings;settings={...settings};d.querySelectorAll(
 d.addEventListener('input',preview);d.querySelectorAll('[data-close]').forEach(x=>x.onclick=close);d.querySelector('[data-save]').onclick=()=>{const old=settings;settings={...settings,durations:{...settings.durations}};d.querySelectorAll('[data-setting]').forEach(x=>settings[x.dataset.setting]=num(x.value));d.querySelectorAll('[data-duration]').forEach(x=>settings.durations[x.dataset.duration]=x.value.trim());if(settings.day<.1||settings.day>24||Object.values(settings.durations).some(v=>v&&hours(v)===null)){settings=old;d.querySelector('[data-error]').textContent='Vérifie les durées : exemple 1 à 2 j, 1 h ou < 5 min.';return;}if(!save()){settings=old;d.querySelector('[data-error]').textContent='Enregistrement local indisponible.';return;}redraw();close();};preview();d.showModal();}
 document.addEventListener('click',e=>{const btn=e.target.closest('[data-estimate-action]');if(!btn)return;const el=btn.closest('.cel-estimate'),entries=mounted.get(el)||[];if(btn.dataset.estimateAction==='calculate')update(el,entries);else dialog(btn.dataset.estimateAction,entries);});
 window.CelProjectEstimate={update};
-document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelector('[data-project-estimate]');if(!el)return;let entries=[];try{entries=JSON.parse(el.dataset.entries||'[]');}catch(e){return;}const f=document.querySelector('#cel-story-edit-form');function refresh(){const live=new Map();f?.querySelectorAll('.draft-workflow-row[data-key]').forEach(row=>{const field=row.querySelector('select');if(field&&!field.disabled)live.set(row.dataset.key,field.value);});update(el,entries.map(e=>({...e,state:live.get(e.id)??e.state})));}f?.addEventListener('change',()=>queueMicrotask(refresh));refresh();});
+document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelector('[data-project-estimate]');if(!el)return;let entries=[];try{entries=JSON.parse(el.dataset.entries||'[]');}catch(e){return;}const f=document.querySelector('#cel-story-edit-form');document.querySelector('.draft-story-top-progress')?.append(el);function refresh(){const live=new Map();f?.querySelectorAll('.draft-workflow-row[data-key]').forEach(row=>{const field=row.querySelector('select');if(field&&!field.disabled)live.set(row.dataset.key,field.value);});update(el,entries.map(e=>({...e,state:live.get(e.id)??e.state})));}f?.addEventListener('change',()=>queueMicrotask(refresh));refresh();});
 })();
 </script>
 <?php }
@@ -3271,7 +3274,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   ?>
   <style>.cel-drafts [data-independent-estimate]{background:#faf4eb;border:1px solid #e8dfd3;border-radius:8px;padding:10px 14px;margin:0 0 14px}.cel-drafts [data-independent-estimate] .cel-estimate-actions{justify-content:flex-end}</style>
   <script>
-  document.addEventListener('DOMContentLoaded',()=>{const f=document.querySelector('.draft-independent-form'),el=f?.querySelector('[data-independent-estimate]');if(!el)return;function refresh(){const fields=[...f.querySelectorAll('.draft-activity-drawing-list .draft-workflow-row select')];const keys=fields.map(x=>x.closest('[data-key]')?.dataset.key.split('/').pop()||'');const type=(f.querySelector('.draft-activity-type')?.value||'').toLowerCase();const group=/manuel|éducati|bricolage|cuisine/.test(type)?'activity_manual':/complexe/.test(type)?'game_complex':'game_simple';const entries=keys.includes('line')?fields.map((x,i)=>({key:keys[i],state:x.value})):fields.map(x=>({key:group,state:x.value,weight:1/Math.max(1,fields.length)}));window.CelProjectEstimate?.update(el,entries);}f.addEventListener('change',()=>queueMicrotask(refresh));const list=f.querySelector('.draft-activity-drawing-list');if(list)new MutationObserver(()=>refresh()).observe(list,{childList:true,subtree:true});refresh();});
+  document.addEventListener('DOMContentLoaded',()=>{const f=document.querySelector('.draft-independent-form'),el=f?.querySelector('[data-independent-estimate]');if(!el)return;document.querySelector('.draft-compact-activity-head')?.append(el);function refresh(){const fields=[...f.querySelectorAll('.draft-activity-drawing-list .draft-workflow-row select')];const keys=fields.map(x=>x.closest('[data-key]')?.dataset.key.split('/').pop()||'');const type=(f.querySelector('.draft-activity-type')?.value||'').toLowerCase();const group=/manuel|éducati|bricolage|cuisine/.test(type)?'activity_manual':/complexe/.test(type)?'game_complex':'game_simple';const entries=keys.includes('line')?fields.map((x,i)=>({key:keys[i],state:x.value})):fields.map(x=>({key:group,state:x.value,weight:1/Math.max(1,fields.length)}));window.CelProjectEstimate?.update(el,entries);}f.addEventListener('change',()=>queueMicrotask(refresh));const list=f.querySelector('.draft-activity-drawing-list');if(list)new MutationObserver(()=>refresh()).observe(list,{childList:true,subtree:true});refresh();});
   </script>
   <?php
   wp_enqueue_media();self::script();

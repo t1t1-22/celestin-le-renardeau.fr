@@ -579,6 +579,17 @@ final class Celestin_Core {
         body.cel-unified-header #wpbody-content>.wrap{margin-top:0!important}
         #wpbody-content .cel-page-header{position:sticky;top:0;z-index:90;background:var(--cel-cream);padding:12px 20px 10px;margin:0 -20px 16px;border:0;border-bottom:1px solid #e6d5c3;box-shadow:0 4px 12px #47210c12;box-sizing:border-box}
         #wpbody-content .cel-page-header.cel-header-nested{margin-left:0;margin-right:0}
+        @media(min-width:783px){
+        body.cel-unified-header #wpbody-content>.wrap:has(>.cel-page-header){margin:0!important;padding:0!important;max-width:none!important}
+        body.cel-unified-header #wpbody-content .cel-page-header{margin:0 0 16px!important;width:100%;max-width:100%;padding:12px 20px 10px!important;top:0!important}
+        body.cel-unified-header #wpbody-content>.wrap:has(>.cel-page-header)>:not(.cel-page-header):not(style):not(script):not(link){margin-left:20px;margin-right:20px}
+        body.wp-admin #wpbody-content{padding-top:0!important}
+        }
+        @media(min-width:961px){
+        body.wp-admin:not(.folded) #wpcontent,body.wp-admin:not(.folded) #wpfooter{margin-left:218px!important;min-width:0}
+        body.wp-admin:not(.folded) #adminmenuwrap{width:218px!important;left:0!important;top:0!important}
+        }
+
         #wpbody-content .cel-page-header h1,#wpbody-content .cel-page-header .wp-heading-inline{margin:0 0 8px!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;font-size:26px!important;line-height:1.3!important;font-weight:700!important;letter-spacing:-.65px;color:var(--cel-ink)!important}
         #wpbody-content .cel-page-header .cel-admin-crumb{margin:0;padding:0 0 5px}
         #wpbody-content .cel-page-header :is(.draft-story-title-card,.draft-story-back,.draft-library-toolbar,.draft-list-tools,.draft-library-search,.draft-pile-toolbar,.cel-admin-intro){margin:5px 0!important;box-shadow:none}

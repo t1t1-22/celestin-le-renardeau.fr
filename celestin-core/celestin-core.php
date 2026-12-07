@@ -1536,7 +1536,7 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .button.button-primary,
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .cel-create-button,
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .cel-drafts :is(.draft-list-tools,.draft-library-toolbar,.draft-library-search)>.button-primary{
-        background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)!important;border-color:#F5B35E!important;color:#352117!important;
+        background:#F5B35E!important;border-color:#F5B35E!important;color:#352117!important;
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .draft-workspace-grid:not(.is-list) .draft-story-card:hover{
         border-color:#F5B35E!important;box-shadow:0 4px 14px #F5B35E1F!important;
@@ -1545,7 +1545,7 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active) img{
         filter:url(#cel-logo-powder-ink)!important;
     }
-    /* Gradient orange theme: identical gradient fill and dark brown ink for selected and hovered interior controls. */
+    /* Gradient orange theme: identical solid orange fill and dark brown ink for selected and hovered interior controls. */
     body.wp-admin[data-cel-sidebar=orange-gradient]{
         --cel-side-hover:#F5B35E;
         --cel-side-hover-ink:#352117;
@@ -1553,7 +1553,7 @@ add_action('admin_footer', static function () {
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible),
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]){
-        background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)!important;color:#352117!important;
+        background:#F5B35E!important;color:#352117!important;
         border-color:transparent!important;box-shadow:none!important;text-shadow:none!important;
         font-weight:500!important;
     }
@@ -1563,7 +1563,7 @@ add_action('admin_footer', static function () {
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) :is(.count,.draft-tab-count,small),
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]) :is(.count,.draft-tab-count,small){
-        background:linear-gradient(135deg,#FFF3DB,#FFF0E1)!important;color:#352117!important;
+        background:#FFF2DE!important;color:#352117!important;
     }
     /* Two-tone gradient sidebar: use golden and fox orange for the brand,
        while the navigation uses a lighter clay surface. Interior accents stay unchanged. */
@@ -1586,11 +1586,11 @@ add_action('admin_footer', static function () {
         --cel-side-hover:#FBE0C3;--cel-side-hover-ink:#352117;
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu :is(li>a:hover,li>a:focus-visible,.cel-site-classification-toggle:hover,.cel-site-classification-toggle:focus-visible,#collapse-button:hover,#cel-wp-section-toggle button:hover){
-        background:linear-gradient(135deg,#FCE8C7,#FBE0C3)!important;color:#352117!important;
+        background:#FBE4C6!important;color:#352117!important;
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a),
     html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a):is(:hover,:focus-visible){
-        background:linear-gradient(135deg,#FFF3DB,#FFF0E1)!important;color:#352117!important;
+        background:#FFF2DE!important;color:#352117!important;
     }
 
     /* Flush brand header: remove the pale strip above the darker logo panel. */
@@ -1618,7 +1618,7 @@ add_action('admin_footer', static function () {
         background:transparent!important;
     }
     html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content .cel-page-header .cel-estimate .button:not(.button-primary):is(:hover,:focus-visible){
-        background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)!important;
+        background:#F5B35E!important;
         border-color:#F5B35E!important;color:#352117!important;
     }
     /* Subtle lower shadow to distinguish the sticky top header from the workspace. */

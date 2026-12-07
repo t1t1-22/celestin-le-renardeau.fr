@@ -963,7 +963,7 @@ add_action('admin_footer', static function () {
 
     /* Warm beige header surfaces, slightly darker than the workspace. */
     html body.wp-admin #wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-        background:#EFE6DA!important;
+        background:#E7D9C9!important;
         border-bottom-color:#DED2C4!important;
     }
     

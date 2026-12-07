@@ -756,7 +756,7 @@ final class Celestin_Core {
         body.wp-admin #adminmenu :is(a,.wp-menu-name,.cel-nav-subicon,.cel-nav-chevron,.cel-site-classification-toggle,.cel-site-classification-arrow,.cel-brand-toggle,#collapse-button),body.wp-admin #adminmenu .wp-menu-image:before,body.wp-admin #adminmenu .collapse-button-icon:after,body.wp-admin #adminmenu #cel-wp-section-toggle button,body.wp-admin:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{color:#fff!important}
         body.wp-admin #adminmenu .wp-submenu{background:#E89550!important}
         body.wp-admin:not(.folded) #adminmenu .cel-nav-group .wp-submenu{background:transparent!important}
-        body.wp-admin #adminmenu :is(li.current>a, .wp-submenu li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a){background:#292929!important;color:#fff!important;box-shadow:none!important}
+        body.wp-admin #adminmenu :is(li.current>a, .wp-submenu li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a){background:rgba(255,255,255,.2)!important;color:#fff!important;box-shadow:none!important}
         body.wp-admin #adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a) :is(.cel-nav-subicon,.wp-menu-name),body.wp-admin #adminmenu li.current>a .wp-menu-image:before,body.wp-admin #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a .wp-menu-image:before{color:#fff!important}
         body.wp-admin #adminmenu .cel-sidebar-brand img{filter:brightness(0) invert(1)}
         body.wp-admin #adminmenu .cel-nav-group>a .wp-menu-image{opacity:1}

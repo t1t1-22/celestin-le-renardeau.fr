@@ -520,6 +520,16 @@ final class Celestin_Core {
         body:not(.folded) #adminmenu>li{flex-shrink:0}
         body:not(.folded) #adminmenu>#collapse-menu{margin-top:auto!important}
         }
+        @media(min-width:961px){
+        body:not(.folded) #adminmenuback{display:none!important}
+        body:not(.folded) #adminmenuwrap{position:fixed!important;top:calc(var(--wp-admin--admin-bar--height,32px) + 10px);bottom:12px;left:12px;width:218px!important;min-height:0!important;height:auto!important;border-radius:16px;box-shadow:0 6px 24px rgba(67,36,19,.19);overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#b88a69 transparent;z-index:100}
+        body:not(.folded) #adminmenu{width:100%!important;min-height:100%!important;margin:0!important;padding:8px 0 10px;box-sizing:border-box;border-radius:16px;float:none!important}
+        body:not(.folded) #wpcontent,body:not(.folded) #wpfooter{margin-left:242px!important}
+        body:not(.folded) #adminmenu .wp-submenu{left:auto}
+        body:not(.folded) #adminmenu>li:not(.cel-nav-group)>.wp-submenu{position:static!important;width:auto!important;min-width:0!important;margin:0 6px;padding:4px 8px;display:none}
+        body:not(.folded) #adminmenu>li:not(.cel-nav-group):is(.opensub,.wp-has-current-submenu,.wp-menu-open,:focus-within,:hover)>.wp-submenu{display:block!important;visibility:visible!important}
+        body:not(.folded) #adminmenu .cel-sidebar-brand.cel-brand-hidden{min-height:25px;padding-top:0!important}
+        }
         #adminmenu .cel-theme-picker-label{font-size:10px;font-weight:650;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
         #adminmenu .cel-theme-options{display:flex;gap:8px;align-items:center}
         #adminmenu .cel-theme-option{width:35px;height:24px;padding:0;border:1px solid #ffffff70;border-radius:6px;overflow:hidden;cursor:pointer;display:flex;background:transparent}

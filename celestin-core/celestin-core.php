@@ -1022,5 +1022,21 @@ add_action('admin_footer', static function () {
     
     html body.wp-admin #wpbody-content :is(.nav-tab-active,.draft-main-nav a.is-active,.draft-main-nav button.active,.draft-story-phase-tabs a.is-active,.draft-story-format-tabs a.is-active,.draft-subtab[aria-selected=true],.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.draft-character-status-tabs a.is-active,.cel-form-tab[aria-selected=true],.cel-detail-tabs button.active,.subsubsub a.current,[role=tablist]>[role=tab][aria-selected=true]) :is(.dashicons,svg,span,small){color:var(--cel-tab-on)!important}
     html body.wp-admin #wpbody-content :is(.nav-tab-active,.draft-main-nav a.is-active,.draft-main-nav button.active,.draft-story-phase-tabs a.is-active,.draft-story-format-tabs a.is-active,.draft-subtab[aria-selected=true],.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.draft-character-status-tabs a.is-active,.cel-form-tab[aria-selected=true],.cel-detail-tabs button.active,.subsubsub a.current,[role=tablist]>[role=tab][aria-selected=true]) :is(small,.count,.draft-tab-count){background:var(--cel-side-hover)!important;color:var(--cel-tab-ink)!important}
+
+    /* Editable header titles and audio playback follow the selected sidebar palette. */
+    html body.wp-admin #wpbody-content .cel-page-header :is(.cel-editable-title,#cel-draft-title):is(:hover,:focus,:focus-visible){
+        border-bottom-color:var(--cel-side-bg)!important;
+        box-shadow:0 1px 0 var(--cel-side-bg)!important;
+    }
+    html body.wp-admin #wpbody-content .cel-page-header .draft-quick-play{
+        background:var(--cel-side-bg)!important;color:var(--cel-tab-on)!important;
+    }
+    html body.wp-admin #wpbody-content .cel-page-header .draft-quick-play .dashicons{color:inherit!important}
+    html body.wp-admin #wpbody-content .cel-page-header .draft-quick-play:hover{
+        background:var(--cel-side-hover)!important;color:var(--cel-side-hover-ink)!important;
+    }
+    html body.wp-admin #wpbody-content .cel-page-header .draft-quick-play:focus-visible{
+        outline:2px solid var(--cel-side-bg)!important;outline-offset:3px;
+    }
     </style>';
 }, PHP_INT_MAX);

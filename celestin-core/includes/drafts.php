@@ -1979,6 +1979,15 @@ final class Celestin_Drafts {
 .cel-drafts .draft-story-title-card .draft-quick-play{width:32px;height:32px;flex:0 0 32px}
 .cel-drafts .draft-story-title-card .draft-story-top-progress{flex:0 1 auto}
 .cel-drafts .draft-story-title-card+.draft-main-nav{margin-top:0}
+.cel-drafts .draft-story-title-card .draft-title-with-play{flex:1 1 36%}
+.cel-drafts .draft-story-title-card .draft-story-top-progress{flex:1 1 48%;margin-left:0}
+.cel-drafts .draft-story-title-card .draft-story-top-progress .draft-format-icons{justify-content:center}
+.cel-drafts .draft-story-title-card+[data-project-estimate]{position:static!important;top:auto!important;width:auto;max-width:none;margin:0 0 12px 36%;padding:8px 12px;gap:6px 12px;box-shadow:none}
+.cel-drafts .draft-story-title-card+[data-project-estimate]>div{flex:1 1 105px}
+.cel-drafts .draft-story-title-card+[data-project-estimate] .cel-estimate-actions{flex:0 1 auto}
+.cel-drafts .draft-story-title-card+[data-project-estimate] .button{min-height:28px;padding:3px 8px;font-size:12px}
+.cel-drafts #cel-story-edit-form [data-audio-estimate]{display:none!important}
+@media(max-width:900px){.cel-drafts .draft-story-title-card+[data-project-estimate]{margin-left:0}.cel-drafts .draft-story-title-card .draft-story-top-progress{flex-basis:100%}}
 .cel-drafts .draft-story-topline.draft-story-title-card{position:sticky;top:calc(var(--wp-admin--admin-bar--height,32px) + 6px);z-index:35}
 .cel-drafts .draft-story-breadcrumb{display:none;flex:0 0 100%;min-width:0;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;line-height:1.35;color:#876b51;border-top:1px solid #eee5da;padding-top:5px}
 .cel-drafts .draft-story-title-card.is-pinned{padding:7px 12px;gap:4px 12px;box-shadow:0 4px 12px #50382020}
@@ -2307,12 +2316,6 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   echo '<p class="draft-story-back draft-story-back-button"><a class="draft-back button" href="'.esc_url(!empty($_GET['focus_activity'])?self::activities_url():self::url()).'">'.(!empty($_GET['focus_activity'])?'← Toutes mes activités':'← Toutes mes histoires').'</a></p>';
   echo '<div class="draft-story-topline draft-story-title-card"><div class="draft-title-with-play">';self::quick_audio($d);echo '<textarea id="cel-draft-title" form="cel-story-edit-form" name="title" rows="1" aria-label="Titre de l’histoire" placeholder="Donne un titre à ton histoire…">'.esc_textarea($p?$p->post_title:'').'</textarea></div><div class="draft-story-top-progress">'.self::format_icons($d).'</div></div>';
 
-  {
-   $tabIcons=['original'=>'edit-page','audio'=>'headphones','book'=>'book-alt','illustrations'=>'format-image','activities'=>'art','info'=>'info-outline','history'=>'backup','progress'=>'chart-bar'];
-   echo '<nav class="nav-tab-wrapper draft-main-nav" aria-label="Sections de l’histoire">';
-   foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'" data-story-tab="'.esc_attr($k).'"'.($tab===$k?' aria-current="page"':'').'><span class="dashicons dashicons-'.esc_attr($tabIcons[$k]??'admin-page').'" aria-hidden="true"></span><span>'.esc_html($label).'</span></a>';
-   echo '</nav>';
-  }
   $projectEntries=[];$projectGroups=self::workflow_groups($d);$projectCover=$d['covers']['audio_cover']??'';
   foreach($projectGroups as $group=>$info){
    if($group==='ill-'.$projectCover&&isset($projectGroups['audio'][1]['cover']))continue;
@@ -2324,6 +2327,12 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    }
   }
   echo '<div class="cel-estimate" data-project-estimate data-entries="'.esc_attr(wp_json_encode($projectEntries)).'"></div>';
+  {
+   $tabIcons=['original'=>'edit-page','audio'=>'headphones','book'=>'book-alt','illustrations'=>'format-image','activities'=>'art','info'=>'info-outline','history'=>'backup','progress'=>'chart-bar'];
+   echo '<nav class="nav-tab-wrapper draft-main-nav" aria-label="Sections de l’histoire">';
+   foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'" data-story-tab="'.esc_attr($k).'"'.($tab===$k?' aria-current="page"':'').'><span class="dashicons dashicons-'.esc_attr($tabIcons[$k]??'admin-page').'" aria-hidden="true"></span><span>'.esc_html($label).'</span></a>';
+   echo '</nav>';
+  }
   echo '<div class="draft-panel'.($tab==='audio'?' draft-audio-panel':($tab==='book'?' draft-audio-panel draft-book-panel':'')).'"><form id="cel-story-edit-form" method="post" data-autosave-url="'.esc_url(admin_url('admin-ajax.php','relative')).'" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="draft_creation_token" value="'.esc_attr(wp_generate_uuid4()).'"><input type="hidden" name="audio_cover_creation_token" value="'.esc_attr(wp_generate_uuid4()).'"><input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><input type="hidden" name="draft_subsection" value="'.esc_attr(sanitize_key($_GET['section']??'')).'">';
   if($tab==='original')echo '<div class="draft-stable-header is-writing">';

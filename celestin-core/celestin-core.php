@@ -1063,6 +1063,29 @@ add_action('admin_footer', static function () {
     
     html body.wp-admin #wpbody-content :is(.nav-tab-active,.draft-story-phase-tabs a.is-active,.draft-story-format-tabs a.is-active,.draft-subtab[aria-selected=true],.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.draft-character-status-tabs a.is-active,.cel-form-tab[aria-selected=true],.cel-detail-tabs button.active,.subsubsub a.current,[role=tablist]>[role=tab][aria-selected=true]) :is(.dashicons,svg,small),
     html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible) :is(.dashicons,svg,small){color:#fff!important}
+
+    /* Inverted sidebar palette: brown surface, orange navigation, white active label. */
+    html body.wp-admin #adminmenuback,
+    html body.wp-admin #adminmenuwrap,
+    html body.wp-admin #adminmenuwrap #adminmenu,
+    html body.wp-admin #adminmenuwrap #adminmenu .wp-submenu{background:#583219!important}
+    html body.wp-admin:not(.folded) #adminmenuwrap #adminmenu .cel-nav-group .wp-submenu{background:transparent!important}
+    html body.wp-admin #adminmenuwrap #adminmenu,
+    html body.wp-admin #adminmenuwrap #adminmenu :is(a,button,span,.wp-menu-name,.wp-menu-image,.wp-submenu-head,.dashicons),
+    html body.wp-admin #adminmenuwrap #adminmenu .wp-menu-image:before,
+    html body.wp-admin #adminmenuwrap #adminmenu .dashicons:before,
+    html body.wp-admin #adminmenuwrap #adminmenu .collapse-button-icon:after{color:#E98932!important}
+    html body.wp-admin #adminmenuwrap #adminmenu .cel-sidebar-brand img{filter:brightness(0) saturate(100%) invert(65%) sepia(75%) saturate(713%) hue-rotate(339deg) brightness(94%) contrast(95%)!important}
+    html body.wp-admin #adminmenuwrap #adminmenu li>a:hover,
+    html body.wp-admin #adminmenuwrap #adminmenu li>a:focus-visible{background:#E9893226!important;box-shadow:inset 0 -1px 0 #E98932!important}
+    html body.wp-admin #adminmenuwrap #adminmenu li.current>a,
+    html body.wp-admin #adminmenuwrap #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a{background:#E98932!important;color:#fff!important;box-shadow:none!important}
+    html body.wp-admin #adminmenuwrap #adminmenu li.current>a :is(span,.wp-menu-name,.dashicons),
+    html body.wp-admin #adminmenuwrap #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a :is(span,.wp-menu-name,.dashicons),
+    html body.wp-admin #adminmenuwrap #adminmenu li.current>a .wp-menu-image:before,
+    html body.wp-admin #adminmenuwrap #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a .wp-menu-image:before,
+    html body.wp-admin #adminmenuwrap #adminmenu li.current>a .dashicons:before{color:#fff!important}
+    html body.wp-admin #adminmenuwrap #adminmenu :is(.cel-nav-group,.cel-sidebar-brand,#cel-wp-section-toggle){border-color:#E9893240!important}
     </style>';
 }, PHP_INT_MAX);
 

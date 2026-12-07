@@ -607,7 +607,14 @@ final class Celestin_Core {
         body.wp-admin:has(.cel-story-list-header) #wpbody-content .wrap{margin:0!important;padding:0!important;max-width:none!important}
         body.wp-admin:has(.cel-story-list-header) #wpcontent{padding-left:0!important}
         body.wp-admin:has(.cel-story-list-header) #wpbody-content{padding-top:0!important}
-        #wpbody-content .cel-story-list-header~.draft-workspace-grid{margin:0 20px}
+        #wpbody-content .cel-story-list-header~.draft-workspace-grid{margin:12px clamp(24px,2.4vw,48px) 36px}
+        #wpbody-content .cel-story-list-header~.draft-workspace-grid:not(.is-list)[data-workspace=stories]{gap:20px!important;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),270px))!important;align-items:start}
+        #wpbody-content .cel-story-list-header~.draft-workspace-grid:not(.is-list)[data-workspace=stories] .draft-story-card{padding:18px!important;gap:12px!important}
+        #wpbody-content .cel-story-list-header~.draft-workspace-grid:not(.is-list)[data-workspace=stories] .draft-story-card-heading{gap:9px}
+        #wpbody-content .cel-story-list-header~.draft-workspace-grid:not(.is-list)[data-workspace=stories] .draft-story-section-heading{margin:10px 0 0;padding:9px 0}
+        #wpbody-content .cel-page-header~.draft-workspace-grid{margin:18px clamp(16px,1.4vw,28px) 30px}
+        #wpbody-content .cel-page-header~.draft-workspace-grid:not(.is-list){gap:20px!important}
+
         #wpbody-content .cel-story-list-header~.draft-workspace-grid.is-list[data-workspace=stories]{gap:0!important}
         #wpbody-content .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card{background:transparent!important;border:0!important;border-bottom:1px solid #eae2d8!important;border-radius:0!important;box-shadow:none!important;margin:0!important}
         #wpbody-content .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card:hover{background:#fcf8f3!important}

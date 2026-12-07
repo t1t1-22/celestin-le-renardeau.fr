@@ -1674,7 +1674,8 @@ add_action('admin_footer', static function () {
 
     /* Compact header estimates: settings in the upper corner, aligned label/value rows. */
     html body.wp-admin #wpbody-content#wpbody-content .cel-page-header :is(.draft-story-top-progress,.draft-activity-estimate-stack)>.cel-estimate{
-        display:grid!important;grid-template-columns:minmax(0,1fr) auto!important;
+        display:grid!important;grid-template-columns:minmax(0,max-content) auto!important;
+        width:fit-content!important;justify-content:start!important;flex:0 1 auto!important;
         align-items:start!important;column-gap:8px!important;row-gap:3px!important;
         padding:4px 0 4px 12px!important;min-width:0;max-width:100%;
         box-sizing:border-box;
@@ -1704,7 +1705,7 @@ add_action('admin_footer', static function () {
             flex-wrap:wrap!important;gap:6px 10px!important;
         }
         html body.wp-admin #wpbody-content#wpbody-content .cel-page-header :is(.draft-story-top-progress,.draft-activity-estimate-stack)>.cel-estimate{
-            flex:1 1 270px;row-gap:2px!important;padding-left:9px!important;
+            flex:0 1 auto!important;row-gap:2px!important;padding-left:9px!important;
         }
         html body.wp-admin #wpbody-content#wpbody-content .cel-page-header .cel-estimate>div>small:first-child{
             font-size:11px!important;line-height:1.35!important;

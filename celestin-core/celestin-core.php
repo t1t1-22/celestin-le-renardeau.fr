@@ -1531,5 +1531,22 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header){
         box-shadow:0 3px 6px -2px rgba(53,33,23,.18)!important;
     }
+
+    /* Brand logo is a static visual link: no hover fill, shadow, or movement in any theme. */
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu#adminmenu>.cel-sidebar-brand>a,
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu#adminmenu>.cel-sidebar-brand>a:is(:hover,:focus,:active,:focus-visible){
+        background:transparent!important;background-image:none!important;
+        box-shadow:none!important;border-color:transparent!important;
+        transform:none!important;opacity:1!important;transition:none!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu#adminmenu>.cel-sidebar-brand>a img,
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu#adminmenu>.cel-sidebar-brand>a:is(:hover,:focus,:active,:focus-visible) img{
+        filter:url(#cel-logo-powder-ink)!important;
+        transform:none!important;opacity:1!important;transition:none!important;
+        background:transparent!important;box-shadow:none!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu#adminmenu>.cel-sidebar-brand>a:focus-visible{
+        outline:2px solid #352117!important;outline-offset:3px;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

@@ -2341,7 +2341,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    echo '</div>';return;
   }
   $d=self::shared_illustrations($p?(array)get_post_meta($id,self::META,true):[]);if(!$p)$tab='original';
-  echo '<p class="draft-story-back draft-story-back-button"><a class="draft-back button" href="'.esc_url(!empty($_GET['focus_activity'])?self::activities_url():self::url()).'">'.(!empty($_GET['focus_activity'])?'← Toutes mes activités':'← Toutes mes histoires').'</a></p>';
+  echo '<p class="draft-story-back draft-story-back-button" hidden style="display:none!important;margin:0!important"><a class="draft-back button" href="'.esc_url(!empty($_GET['focus_activity'])?self::activities_url():self::url()).'">'.(!empty($_GET['focus_activity'])?'← Toutes mes activités':'← Toutes mes histoires').'</a></p>';
   echo '<div class="draft-story-topline draft-story-title-card"><div class="draft-title-with-play">';self::quick_audio($d);echo '<textarea id="cel-draft-title" form="cel-story-edit-form" name="title" rows="1" aria-label="Titre de l’histoire" placeholder="Donne un titre à ton histoire…">'.esc_textarea($p?$p->post_title:'').'</textarea></div><div class="draft-story-top-progress">'.self::format_icons($d).'</div></div>';
 
   $projectEntries=[];$projectGroups=self::workflow_groups($d);$projectCover=$d['covers']['audio_cover']??'';

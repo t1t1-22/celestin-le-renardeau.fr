@@ -595,6 +595,11 @@ final class Celestin_Core {
         #wpbody-content .cel-page-header :is(.draft-story-title-card,.draft-story-back,.draft-library-toolbar,.draft-list-tools,.draft-library-search,.draft-pile-toolbar,.cel-admin-intro){margin:5px 0!important;box-shadow:none}
         #wpbody-content .cel-page-header .draft-story-title-card{background:transparent!important;border:0!important;padding:0!important}
         #wpbody-content .cel-page-header .draft-library-toolbar h2{font-size:14px;margin:0}
+        #wpbody-content .cel-page-header .draft-list-tools .draft-filters{display:flex;align-items:flex-end!important;gap:8px;flex-wrap:wrap}
+        #wpbody-content .cel-page-header .draft-list-tools .draft-filters .draft-filter-field{display:flex;flex-direction:column;justify-content:flex-end;gap:4px;margin:0!important}
+        #wpbody-content .cel-page-header .draft-list-tools .draft-filters :is(input[type=search],select,button.button){box-sizing:border-box;height:34px!important;min-height:34px!important;margin:0!important;line-height:normal}
+        #wpbody-content .cel-page-header .draft-list-tools .draft-filters>button.button{align-self:flex-end!important}
+
         #wpbody-content .cel-page-header:has(.draft-activity-commandbar){display:flex;flex-direction:column}
         #wpbody-content .cel-page-header:has(.draft-activity-commandbar) .cel-admin-crumb{order:0}
         #wpbody-content .cel-page-header:has(.draft-activity-commandbar) h1{order:1}

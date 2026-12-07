@@ -739,6 +739,9 @@ final class Celestin_Core {
         #wpbody-content .cel-story-navigation .draft-story-phase-tabs{margin:0!important;padding:5px 0!important;gap:6px!important}
         #wpbody-content .cel-story-navigation .draft-story-phase-tabs a{padding:9px 12px!important;font-size:13px;font-weight:600!important}
         #wpbody-content .cel-story-navigation .draft-story-phase-tabs a.is-active{background:#ead5bf!important;color:#713b24!important}
+        #wpbody-content .cel-page-header .draft-activity-origin-tabs a,#wpbody-content .cel-page-header .draft-activity-origin-tabs a.is-active{font-weight:600!important;padding:9px 12px!important;font-size:13px!important}
+        #wpbody-content .cel-page-header .draft-activity-origin-tabs a small{font-weight:600!important}
+
         #wpbody-content .cel-story-navigation .cel-story-format-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border-top:1px solid #eee4d8;padding:4px 2px}
         #wpbody-content .cel-story-navigation .cel-story-format-label{font-size:11px;font-weight:600;color:#987b63}
         #wpbody-content .cel-story-navigation .draft-story-format-tabs{margin:0!important;padding:3px 0!important;gap:3px!important;flex:1}

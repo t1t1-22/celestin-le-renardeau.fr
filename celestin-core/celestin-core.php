@@ -991,5 +991,9 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible) :is(small,.count,.draft-tab-count){
         background:#FFFFFF!important;color:#583219!important;
     }
+
+    /* Warm near-white workspace background; keep existing cards and headers unchanged. */
+    html body.wp-admin,html body.wp-admin #wpwrap,html body.wp-admin #wpcontent,
+    html body.wp-admin #wpbody,html body.wp-admin #wpbody-content{background-color:#FAF7F2!important}
     </style>';
 }, PHP_INT_MAX);

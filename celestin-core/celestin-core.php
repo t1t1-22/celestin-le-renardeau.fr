@@ -335,7 +335,7 @@ final class Celestin_Core {
     }
     static function sidebar_style(): void {
         echo '<style>
-        #adminmenuback,#adminmenuwrap,#adminmenu{background:#fbf8f2!important}
+        #adminmenuback,#adminmenuwrap,#adminmenu{background:#f2e9db!important}
         #screen-meta-links{display:none!important}
         #screen-meta{margin-top:0}
         #wpadminbar{background:transparent!important;border:0!important;box-shadow:none!important;pointer-events:none}
@@ -356,14 +356,14 @@ final class Celestin_Core {
         #wpadminbar #wp-admin-bar-my-account .avatar{border:1px solid #e4dacb;border-radius:50%}
         #wpadminbar .ab-top-menu>li>.ab-item{font-weight:500}
 
-        #adminmenuback{border-right:1px solid #e4dacb;box-shadow:none}
+        #adminmenuback{border-right:1px solid #dfd1bd;box-shadow:4px 0 14px rgba(89,65,41,.13)}
         #adminmenu{margin-top:12px}
         #adminmenu>li{background:transparent!important}
         #adminmenu a,#adminmenu .wp-menu-name{color:#765d45!important}
         #adminmenu .wp-menu-image:before{color:#ae7948!important}
         #adminmenu>li>a{background:transparent!important;box-shadow:none!important;border-radius:7px}
         #adminmenu>li>a:hover,#adminmenu>li>a:focus,#adminmenu .wp-submenu a:hover,#adminmenu .wp-submenu a:focus{background:#f1e7d8!important;color:#754522!important}
-        #adminmenu .wp-submenu{background:#fbf8f2!important;box-shadow:none!important}
+        #adminmenu .wp-submenu{background:#f2e9db!important;box-shadow:none!important}
         #adminmenu .wp-submenu a{color:#776b5e!important;font-size:12px;line-height:1.35}
         #adminmenu .cel-site-classification-toggle{display:flex;align-items:center;gap:6px;width:100%;border:0;background:transparent;color:#776b5e;text-align:left;padding:6px 6px 6px 12px;font-size:12px;cursor:pointer;line-height:1.35}
         #adminmenu .cel-site-classification-toggle:hover{background:#f1e7d8;border-radius:6px}

@@ -760,6 +760,13 @@ final class Celestin_Core {
         body.wp-admin #adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a) :is(.cel-nav-subicon,.wp-menu-name),body.wp-admin #adminmenu li.current>a .wp-menu-image:before,body.wp-admin #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a .wp-menu-image:before{color:#fff!important}
         body.wp-admin #adminmenu .cel-sidebar-brand img{filter:brightness(0) invert(1)}
         body.wp-admin #adminmenu .cel-nav-group>a .wp-menu-image{opacity:1}
+        
+        /* Opaque white base with a translucent apricot layer: sticky header never shows scrolling content. */
+        body.wp-admin #wpbody-content .cel-page-header,
+        body.wp-admin #wpbody-content .cel-sticky-inner-tabs{
+            background:linear-gradient(rgba(232,149,80,.10),rgba(232,149,80,.10)),#fff!important;
+            border-bottom-color:rgba(232,149,80,.20)!important;
+        }
         </style>
         <script>
         (()=>{try{localStorage.removeItem("cel-admin-theme");}catch(e){}delete document.body.dataset.celTheme;})();

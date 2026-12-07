@@ -1250,5 +1250,36 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header)+:is(form,.draft-workspace-grid,.draft-editor,.draft-story-form,.draft-form,.cd-panel,.cel-drafts){
         margin-top:6px!important;
     }
+
+    /* Join the sticky header to the editor card, not merely its surrounding canvas. */
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts>.cel-page-header{
+        margin-bottom:0!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts>.cel-page-header~.draft-panel{
+        margin-top:0!important;
+        border-top:0!important;
+        border-top-left-radius:0!important;
+        border-top-right-radius:0!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts>.cel-page-header~.draft-panel>form#cel-story-edit-form{
+        margin-top:0!important;
+        padding-top:0!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts>.cel-page-header~.draft-panel>form#cel-story-edit-form>.draft-stable-header.is-writing:not(.draft-audio-header){
+        margin-top:0!important;border-top:0!important;
+        border-top-left-radius:0!important;border-top-right-radius:0!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts>.cel-page-header~.draft-panel>form#cel-story-edit-form>.draft-heading:first-of-type{
+        margin-top:0!important;
+    }
+    /* Powdered theme: neutral taupe hover rather than salmon, lighter selected labels. */
+    body.wp-admin[data-cel-sidebar=apricot]{
+        --cel-side-hover:#D8C2AD;
+        --cel-tab-on:#F7EFE8;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #wpbody-content#wpbody-content#wpbody-content .cel-page-header .button:not(.button-primary):not(.button-link-delete):not(.draft-quick-play):is(:hover,:focus-visible){
+        background:#D8C2AD!important;color:#583219!important;
+        border-color:#BCA894!important;box-shadow:none!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

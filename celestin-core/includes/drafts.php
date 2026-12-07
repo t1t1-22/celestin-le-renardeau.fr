@@ -1432,8 +1432,11 @@ final class Celestin_Drafts {
   if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
   if(!check_ajax_referer('cel_draft_classify','nonce',false))wp_send_json_error('Recharge la page.',403);
   $summary=is_string($_POST['summary']??null)?trim(wp_unslash($_POST['summary'])):'';
-  if($summary===''||strlen($summary)>24000||!mb_check_encoding($summary,'UTF-8')||mb_strlen($summary)>6000)wp_send_json_error('Renseigne un résumé de 6 000 caractères maximum.',400);
-  $taxes=['cel_collection','cel_book_season','cel_book_event'];$options=[];
+  $story=is_string($_POST['story']??null)?trim(wp_strip_all_tags(wp_unslash($_POST['story']))):'';
+  $id=absint($_POST['id']??0);
+  if($id){$draft=self::get($id);if(!$draft||!current_user_can('edit_post',$id))wp_send_json_error('Histoire inaccessible.',403);if(!isset($_POST['story']))$story=trim(wp_strip_all_tags($draft->post_content));}
+  if(($summary===''&&$story==='')||strlen($summary)>24000||strlen($story)>180000||!mb_check_encoding($summary.$story,'UTF-8')||mb_strlen($summary)>6000||mb_strlen($story)>45000)wp_send_json_error('Renseigne le résumé ou le texte de l’histoire (45 000 caractères maximum pour le texte).',400);
+  $taxes=['cel_collection','cel_book_season','cel_book_event','cel_book_month','cel_book_age'];$options=[];
   foreach($taxes as $tax){
    $options[$tax]=[];$terms=get_terms(['taxonomy'=>$tax,'hide_empty'=>false]);
    if(is_wp_error($terms))wp_send_json_error('Les catégories sont indisponibles.',503);
@@ -1442,11 +1445,14 @@ final class Celestin_Drafts {
     $options[$tax][]=['id'=>(int)$term->term_id,'name'=>$term->name];
    }
   }
+  $options['characters']=[];
+  foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>['publish','draft','pending','private','future'],'numberposts'=>-1]) as $character)if(current_user_can('read_post',$character->ID))$options['characters'][]=['id'=>(int)$character->ID,'name'=>$character->post_title];
+  $taxes[]='characters';
   $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
   $token=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_TOKEN'));
   if($bridge===''||$token==='')wp_send_json_error('Le pont Chaty doit être configuré sur le serveur.',503);
-  $text=wp_json_encode(['summary'=>$summary,'options'=>$options],JSON_UNESCAPED_UNICODE);
-  if(!$text||mb_strlen($text)>15000)wp_send_json_error('Le résumé et les catégories dépassent la limite du service.',400);
+  $text=wp_json_encode(['summary'=>$summary,'story'=>$story,'options'=>$options],JSON_UNESCAPED_UNICODE);
+  if(!$text||mb_strlen($text)>60000)wp_send_json_error('Le texte, le résumé et les catégories dépassent la limite du service.',400);
   $response=wp_remote_post($bridge,['timeout'=>60,'redirection'=>0,'limit_response_size'=>262144,'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json'],'body'=>wp_json_encode(['text'=>$text,'mode'=>'classify'])]);
   if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200)wp_send_json_error('Chaty est indisponible ou le pont Codex doit être actualisé.',502);
   $result=json_decode(wp_remote_retrieve_body($response),true);
@@ -1455,7 +1461,7 @@ final class Celestin_Drafts {
   foreach($taxes as $tax){
    $ids=$result['suggestions'][$tax]??[];if(!is_array($ids))$ids=[];
    $valid=array_column($options[$tax],'id');
-   $suggestions[$tax]=array_slice(array_values(array_unique(array_intersect(array_map('intval',array_filter($ids,'is_int')),$valid))),0,$tax==='cel_collection'?5:1);
+   $suggestions[$tax]=array_slice(array_values(array_unique(array_intersect(array_map('intval',array_filter($ids,'is_int')),$valid))),0,$tax==='cel_collection'?5:($tax==='characters'?30:1));
   }
   wp_send_json_success(['suggestions'=>$suggestions]);
  }
@@ -4585,33 +4591,42 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  }
 
  root.querySelectorAll('.draft-classify-ai').forEach(button=>button.addEventListener('click',async()=>{
-  const box=button.closest('.draft-identity-classification-box'),status=box.querySelector('.draft-classify-status'),field=root.querySelector('#draft-common-summary'),summary=field?.value.trim();
+  const box=button.closest('.draft-identity-classification-box'),status=box.querySelector('.draft-classify-status'),field=root.querySelector('#draft-common-summary');
+  const original=root.querySelector('#cel_draft_original'),editor=original?window.tinymce?.get(original.id):null;
+  const readStory=()=>original?(editor&&!editor.isHidden()?editor.getContent({format:'text'}):original.value):null;
+  const summary=field?.value.trim()||'',story=readStory(),id=root.querySelector('#cel-story-edit-form input[name=id]')?.value||'0';
+  const unchanged=()=>((field?.value.trim()||'')===summary&&readStory()===story);
   status.hidden=false;
-  if(!summary){status.textContent='Renseigne le résumé avant de lancer le classement.';return;}
-  button.disabled=true;status.textContent='Chaty analyse le résumé…';
+  if(!summary&&!story&&!Number(id)){status.textContent='Renseigne le résumé ou le texte de l’histoire avant de lancer le classement.';return;}
+  button.disabled=true;status.textContent='Chaty analyse le résumé et le texte de l’histoire…';
   try{
-   const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body:new URLSearchParams({action:'cel_draft_classify',nonce:button.dataset.nonce,summary})});
+   const body=new URLSearchParams({action:'cel_draft_classify',nonce:button.dataset.nonce,summary,id});if(story!==null)body.set('story',story);
+   const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body});
    const data=await response.json();if(!response.ok||!data.success)throw Error(typeof data.data==='string'?data.data:'Classement indisponible.');
-   if(field.value.trim()!==summary){status.textContent='Le résumé a changé. Relance le classement.';return;}
+   if(!unchanged()){status.textContent='Le texte ou le résumé a changé. Relance le classement.';return;}
    const proposed=[];
-   for(const tax of ['cel_collection','cel_book_season','cel_book_event']){
-    const group=root.querySelector('.draft-classification .draft-tax-picker[data-tax="'+tax+'"]');if(!group||group.querySelector('.draft-tax-token'))continue;
+   for(const tax of ['cel_collection','cel_book_season','cel_book_event','cel_book_month','cel_book_age']){
+    const group=root.querySelector('.draft-classification .draft-tax-picker[data-tax="'+tax+'"]');if(!group)continue;
+    const selected=new Set([...group.querySelectorAll('.draft-tax-token input')].map(i=>Number(i.value)));
+    if(tax!=='cel_collection'&&selected.size)continue;
     const ids=data.data.suggestions[tax]||[],options=JSON.parse(group.dataset.options||'[]');
-    for(const id of ids){const term=options.find(t=>Number(t.id)===Number(id));if(term)proposed.push({group,term});}
+    for(const id of ids){const term=options.find(t=>Number(t.id)===Number(id));if(term&&!selected.has(Number(id)))proposed.push({group,term,label:group.dataset.label});}
    }
+   const picker=root.querySelector('.draft-story-character-picker');
+   if(picker)for(const id of data.data.suggestions.characters||[]){const input=[...picker.querySelectorAll('input[name="story_characters[]"]')].find(i=>Number(i.value)===Number(id));if(input&&!input.checked)proposed.push({input,term:{name:input.closest('label').querySelector('strong').textContent},label:'Personnage'});}
    status.replaceChildren();
-   if(!proposed.length){status.textContent='Aucune nouvelle catégorie à proposer pour les champs vides.';return;}
+   if(!proposed.length){status.textContent='Aucune nouvelle catégorie ou personnage à proposer.';return;}
    const label=document.createElement('span');label.textContent='Suggestions : ';status.append(label);
    const checks=[];
-   for(const {group,term} of proposed){
-    const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=true;l.append(check,document.createTextNode(' '+group.dataset.label+' : '+term.name));status.append(l);checks.push({group,term,check});
+   for(const item of proposed){
+    const l=document.createElement('label'),check=document.createElement('input');check.type='checkbox';check.checked=true;l.append(check,document.createTextNode(' '+item.label+' : '+item.term.name));status.append(l);checks.push({...item,check});
    }
    const apply=document.createElement('button');apply.type='button';apply.className='button';apply.textContent='Appliquer les suggestions';status.append(apply);
    apply.addEventListener('click',()=>{
-    if(field.value.trim()!==summary){status.textContent='Le résumé a changé. Relance le classement.';return;}
-    const available=new Set(checks.filter(x=>!x.group.querySelector('.draft-tax-token')).map(x=>x.group));let n=0;
-    for(const {group,term,check} of checks)if(check.checked&&available.has(group)){group.dispatchEvent(new CustomEvent('cel:classify-choose',{detail:term.id}));n++;}
-    refreshClassification();status.textContent=n?n+' catégorie(s) ajoutée(s).':'Aucune catégorie ajoutée.';
+    if(!unchanged()){status.textContent='Le texte ou le résumé a changé. Relance le classement.';return;}
+    let n=0;
+    for(const {group,term,check,input} of checks){if(!check.checked)continue;if(input){if(!input.checked){input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));n++;}continue;}if(group.dataset.tax!=='cel_collection'&&group.querySelector('.draft-tax-token'))continue;if([...group.querySelectorAll('.draft-tax-token input')].some(i=>Number(i.value)===Number(term.id)))continue;group.dispatchEvent(new CustomEvent('cel:classify-choose',{detail:term.id}));n++;}
+    refreshClassification();status.textContent=n?n+' suggestion(s) ajoutée(s).':'Aucune suggestion ajoutée.';
    });
   }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
  }));

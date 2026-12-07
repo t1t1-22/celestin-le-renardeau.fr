@@ -2188,7 +2188,21 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
     $rank=static fn($entry)=>in_array('published',$entry[3],true)?0:(in_array('adaptation',$entry[3],true)?1:2);
     usort($storyRows,static fn($a,$b)=>($rank($a)<=>$rank($b))?:strcmp($b[0]->post_modified,$a[0]->post_modified));
    }
-   echo '<style>.cel-drafts .draft-story-section-heading{grid-column:1/-1;display:flex;align-items:center;gap:7px;margin:9px 0 0;padding:7px 0;border-bottom:1px solid #dfd3c4;color:#75421f;font-size:14px;font-weight:600}.cel-drafts .draft-story-section-heading:first-child{margin-top:0}.cel-drafts .draft-story-section-heading .dashicons{font-size:16px;width:16px;height:16px}</style><div class="draft-grid draft-workspace-grid" data-workspace="stories">';$visible_count=0;$lastSection='';
+   echo '<style>
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories]{gap:6px!important}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card{padding:7px 10px!important;gap:10px!important;min-height:0!important;height:auto!important;border-top-width:1px!important;border-radius:9px}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card .draft-fold-main{grid-template-columns:minmax(180px,1.3fr) minmax(150px,1fr);gap:14px!important;min-height:0!important}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card-heading{position:relative;padding-left:52px;min-height:42px;justify-content:center;gap:3px!important}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card-thumb{position:absolute;left:0;top:50%;transform:translateY(-50%);width:42px;height:42px;border-radius:6px}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card-heading:not(:has(.draft-story-card-thumb)):before{content:"";position:absolute;left:0;top:50%;transform:translateY(-50%);width:42px;height:42px;background:#f3e8da;border:1px solid #e8d9c7;border-radius:6px;box-sizing:border-box}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card-title h2{font-size:14px;line-height:1.2}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card .draft-card-top-terms{gap:3px!important;min-height:0!important}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card .draft-tax-chip,.cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card-stages .draft-status,.cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-format-chip{font-size:10px!important;padding:2px 5px!important;line-height:1.2}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card-progress{border:0;padding:0;gap:3px}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-progress-line{grid-template-columns:16px minmax(65px,90px) minmax(35px,1fr) 35px}
+   .cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-section-heading{margin:5px 0 0;padding:4px 0}
+   @media(max-width:600px){.cel-drafts .draft-workspace-grid.is-list[data-workspace=stories] .draft-story-card .draft-fold-main{grid-template-columns:1fr}}
+   .cel-drafts .draft-story-section-heading{grid-column:1/-1;display:flex;align-items:center;gap:7px;margin:9px 0 0;padding:7px 0;border-bottom:1px solid #dfd3c4;color:#75421f;font-size:14px;font-weight:600}.cel-drafts .draft-story-section-heading:first-child{margin-top:0}.cel-drafts .draft-story-section-heading .dashicons{font-size:16px;width:16px;height:16px}</style><div class="draft-grid draft-workspace-grid" data-workspace="stories">';$visible_count=0;$lastSection='';
    foreach($storyRows as [$row,$d,$storyStages,$phases,$formats]){
     if($phase!=='all'&&!in_array($phase,$phases,true))continue;
     $section=in_array('published',$phases,true)?'published':(in_array('adaptation',$phases,true)?'adaptation':'writing');

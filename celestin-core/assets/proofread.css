@@ -36,10 +36,10 @@
     max-height: calc(100dvh - 60px);
     overflow: auto;
     margin-top: 18px;
-    border:1px solid #DDCFC0;
+    border:1px solid #D8D8D8;
     border-radius:14px;
-    background:#F2ECE5;
-    color:#292929;
+    background:#F1F1F1;
+    color:#583219;
 }
 
 .draft-proofread-comments[hidden] {
@@ -52,14 +52,14 @@
     justify-content: space-between;
     gap: 8px;
     padding: 10px 12px;
-    border-bottom:1px solid #DDCFC0;
+    border-bottom:1px solid #D8D8D8;
 }
 
 .draft-proofread-heading h2 {
     margin: 0;
     font-size: 15px;
     font-weight: 650;
-    color:#292929;
+    color:#583219;
 }
 
 .draft-proofread-heading .button {
@@ -93,15 +93,15 @@
     margin: 0;
     padding: 10px;
     overflow-wrap: anywhere;
-    border:1px solid #DDCFC0;
-    border-left:3px solid #DDCFC0;
+    border:1px solid #D8D8D8;
+    border-left:3px solid #D8D8D8;
     border-radius:9px;
     background:#fff;
 }
 
 .draft-proofread-card.is-active {
-    border-color:#DDCFC0;
-    background:#F2ECE5;
+    border-color:#D8D8D8;
+    background:#F1F1F1;
 }
 
 .draft-proofread-excerpt,

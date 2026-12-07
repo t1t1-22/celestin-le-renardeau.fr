@@ -185,7 +185,7 @@ final class Celestin_Core {
         body:is(.post-type-cel_histoire,.post-type-cel_coloriage,.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .wp-list-table .row-actions .inline{display:none}
         body:is(.post-type-cel_histoire,.post-type-cel_coloriage,.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .wp-list-table .row-actions a:hover{border-color:#e98932}
         
-        body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) #wpcontent{background:#fcf7ef}
+        body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) #wpcontent{background:#f8f3eb}
         body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) #screen-meta-links{display:none}
         body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .tablenav.bottom .bulkactions{display:none}
         body:is(.post-type-cel_lieu,.post-type-cel_personnage,.post-type-cel_livre) .wp-list-table tbody tr.no-items{grid-column:1/-1}
@@ -335,6 +335,7 @@ final class Celestin_Core {
     }
     static function sidebar_style(): void {
         echo '<style>
+        body.wp-admin,#wpwrap,#wpcontent,#wpbody,#wpbody-content{background-color:#f8f3eb}
         #adminmenuback,#adminmenuwrap,#adminmenu{background:#f2e9db!important}
         #screen-meta-links{display:none!important}
         #screen-meta{margin-top:0}

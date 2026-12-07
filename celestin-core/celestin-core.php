@@ -994,6 +994,6 @@ add_action('admin_footer', static function () {
 
     /* Warm near-white workspace background; keep existing cards and headers unchanged. */
     html body.wp-admin,html body.wp-admin #wpwrap,html body.wp-admin #wpcontent,
-    html body.wp-admin #wpbody,html body.wp-admin #wpbody-content{background-color:#FAF7F2!important}
+    html body.wp-admin #wpbody,html body.wp-admin #wpbody-content{background-color:#F5F0E8!important}
     </style>';
 }, PHP_INT_MAX);

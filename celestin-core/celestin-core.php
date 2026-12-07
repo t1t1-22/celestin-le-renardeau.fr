@@ -976,7 +976,7 @@ add_action('admin_footer', static function () {
 
     /* Warm near-white workspace background; keep existing cards and headers unchanged. */
     html body.wp-admin,html body.wp-admin #wpwrap,html body.wp-admin #wpcontent,
-    html body.wp-admin #wpbody,html body.wp-admin #wpbody-content{background-color:#F5F0E8!important}
+    html body.wp-admin #wpbody,html body.wp-admin #wpbody-content{background-color:#F7F4F2!important}
 
     /* Sidebar-only palettes. Never change workspace variables or page colors. */
     body.wp-admin{--cel-side-bg:#583219;--cel-side-ink:#FFF8EE;--cel-side-hover:#F1D9BF;--cel-side-hover-ink:#583219;--cel-side-line:#FFFFFF26;--cel-side-logo:brightness(0) invert(96%) sepia(9%) saturate(320%)}

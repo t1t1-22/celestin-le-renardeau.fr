@@ -1740,7 +1740,8 @@ add_action('admin_footer', static function () {
     html body.wp-admin #adminmenuwrap #adminmenu>.cel-sidebar-fox-footer svg{display:block;width:100%;height:auto}
     html body.wp-admin.folded #adminmenuwrap #adminmenu>.cel-sidebar-fox-footer{display:none!important}
     @media(max-width:960px){html body.wp-admin.auto-fold #adminmenuwrap #adminmenu>.cel-sidebar-fox-footer{display:none!important}}
-    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu>.cel-sidebar-brand{border-radius:0 0 10px 10px!important}
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu>.cel-sidebar-brand{border-radius:0!important;border-bottom:0!important;box-shadow:none!important;padding-bottom:24px!important;margin-bottom:12px!important;clip-path:polygon(0 0,100% 0,100% 91%,96% 95%,90% 97%,81% 98%,69% 97%,56% 94%,43% 92%,30% 93%,17% 97%,8% 100%,0 99%);clip-path:shape(from 0 0,line to 100% 0,line to 100% 91%,curve to 56% 94% with 95% 105% / 77% 98%,curve to 0 99% with 30% 86% / 16% 103%,close)}
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu>.cel-sidebar-brand.cel-brand-hidden{clip-path:none;padding-bottom:4px!important;margin-bottom:3px!important}
     /* The main sticky banner overlays the scrolling editor; cards never cover its edge. */
     html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header){
         position:sticky!important;top:0!important;z-index:200!important;

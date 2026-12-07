@@ -1087,5 +1087,28 @@ add_action('admin_footer', static function () {
     /* Soft right-facing shadow on the visible sidebar, for all three themes. */
     html body.wp-admin #adminmenuback{box-shadow:none!important}
     html body.wp-admin #adminmenuwrap{box-shadow:5px 0 16px rgba(88,50,25,.22),1px 0 3px rgba(88,50,25,.10)!important}
+
+    /* Adaptation navigation is a separate card, not part of the editing surface. */
+    html body.wp-admin #wpbody-content .cel-drafts .draft-book-panel #cel-adaptation-fields,
+    html body.wp-admin #wpbody-content .cel-drafts .draft-audio-panel:not(.draft-book-panel) .draft-stable-header.draft-audio-header{
+        background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;
+    }
+    html body.wp-admin #wpbody-content .cel-drafts .draft-audio-panel .draft-adaptation-nav{
+        display:flex!important;align-items:center!important;flex-wrap:wrap;
+        background:#fff!important;border:2px solid #E6DDD3!important;border-radius:12px!important;
+        box-shadow:0 2px 6px rgba(80,52,30,.075)!important;
+        padding:10px 12px!important;margin:0 0 14px!important;box-sizing:border-box;
+    }
+    html body.wp-admin #wpbody-content .cel-drafts .draft-audio-panel .draft-adaptation-nav>.cel-adaptation-stop{
+        margin-left:auto!important;
+    }
+    html body.wp-admin #wpbody-content .cel-drafts .draft-book-panel #cel-adaptation-fields>.draft-subpanel:not([hidden]),
+    html body.wp-admin #wpbody-content .cel-drafts .draft-book-panel #cel-adaptation-fields>.draft-book-workspace,
+    html body.wp-admin #wpbody-content .cel-drafts .draft-audio-panel:not(.draft-book-panel) .draft-audio-header>.draft-heading{
+        background:#fff;border:1px solid #E6DDD3;border-radius:12px;box-sizing:border-box;padding:16px;
+    }
+    html body.wp-admin #wpbody-content .cel-drafts .draft-book-panel #cel-adaptation-fields>.draft-book-workspace:not(:has(#cel-book-interface>*)){
+        padding:0;border:0;background:transparent;
+    }
     </style>';
 }, PHP_INT_MAX);

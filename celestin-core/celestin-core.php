@@ -652,6 +652,20 @@ final class Celestin_Core {
         #wpbody-content .cel-page-header:has(.draft-compact-activity-head) .draft-story-back .draft-back:hover{background:#f0dfcc}
         #wpbody-content .cel-page-header:has(.draft-compact-activity-head) .draft-compact-activity-head{order:2}
         #wpbody-content .cel-page-header:has(.draft-compact-activity-head) .draft-activity-editor-tabs{order:3}
+        #wpbody-content .cel-page-header .cel-editable-title{flex:1;min-width:120px;width:100%;font-size:26px!important;line-height:1.35!important;font-weight:600!important;color:var(--cel-ink)!important;background:transparent!important;border:1px solid transparent!important;box-shadow:none!important;padding:3px 4px!important;margin:0!important}
+        #wpbody-content .cel-page-header .cel-editable-title:focus{border-color:#c5a27c!important;background:#fffdfa!important}
+        #wpbody-content .cel-page-header .cel-detail-title-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:8px 0!important;background:transparent!important;box-shadow:none!important;border:0!important;padding:0!important;position:static!important}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-story-top-progress{margin-left:auto}
+        #wpbody-content .cel-page-header .cel-detail-title-row .draft-compact-head-progress{margin-left:0}
+        #wpbody-content .cel-page-header .cel-detail-title-row .cel-title-fields{display:flex;flex:1;min-width:160px;gap:8px}
+        #wpbody-content .cel-page-header .cel-title-fields .cel-editable-title{width:0}
+        #wpbody-content .cel-page-header .cel-detail-tabs{display:flex!important;justify-content:flex-start!important;flex-wrap:wrap;gap:5px!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:4px 0!important;margin:5px 0 0!important}
+        #wpbody-content .cel-page-header .cel-detail-tabs button{flex:0 0 auto!important;display:inline-flex!important;align-items:center;gap:6px}
+        #wpbody-content .cel-page-header .cel-detail-tabs button.active{background:#ead5bf!important;color:#713b24!important}
+        #wpbody-content .cel-page-header .draft-story-back .draft-back{display:inline-flex;align-items:center;padding:7px 12px;background:#fffdfa;border:1px solid #dfcdb9;border-radius:8px;color:#75421f;text-decoration:none;font-size:13px;font-weight:600;line-height:1.4}
+        #wpbody-content .cel-page-header:has(.draft-character-title-card){display:flex;flex-direction:column;align-items:stretch}
+        #wpbody-content .cel-page-header:has(.draft-character-title-card) .draft-story-back{align-self:flex-start;margin:5px 0 8px!important}
+        #wpbody-content .cel-page-header .cel-title-mirror[hidden]{display:none!important}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}
@@ -724,11 +738,13 @@ final class Celestin_Core {
         const atelier=<?php echo wp_json_encode(admin_url('admin.php?page=cel-organisation'),JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>;
         const routes={'cel-organisation':'Tableau de bord','cel-organisation-drafts':'Mes histoires','cel-organisation-activities':'Mes activités','cel-organisation-characters':'Mes personnages'};
         const activityHead=page==='cel-organisation-activities'?wrap.querySelector('.draft-compact-activity-head .draft-current-story'):null;
-        if(routes[page]){add('Mon atelier créatif',atelier);const detail=id||url.searchParams.has('new')||!!activityHead;const parent=new URL(atelier);parent.searchParams.set('page',page);add(routes[page],parent.href,!detail);if(detail){const title=activityHead?.textContent.trim()||wrap.querySelector('#cel-draft-title')?.value||clean(wrap.querySelector('h1'))||'Détail';add(title,null,true);}}
+        const characterHead=page==='cel-organisation-characters'?wrap.querySelector('.draft-character-title-card .cel-person-live-name'):null;
+        const detailHead=activityHead||characterHead;
+        if(routes[page]){add('Mon atelier créatif',atelier);const detail=id||url.searchParams.has('new')||!!detailHead;const parent=new URL(atelier);parent.searchParams.set('page',page);add(routes[page],parent.href,!detail);if(detail){const title=detailHead?.textContent.trim()||wrap.querySelector('#cel-draft-title')?.value||clean(wrap.querySelector('h1'))||'Détail';add(title,null,true);}}
         else{const current=menu?.querySelector('li.current>a'),group=current?.closest('li.wp-has-submenu'),groupLink=group?.querySelector(':scope>a');const heading=clean(wrap.querySelector('h1'))||clean(current)||document.title.split('‹')[0].trim();add('Espace de travail',atelier);if(groupLink&&clean(groupLink)!==heading)add(clean(groupLink),groupLink.href);add(heading,null,true);}
-        if(activityHead){const heading=wrap.querySelector(':scope > h1');if(heading&&clean(heading)==='Mes activités')heading.remove();const current=nav.querySelector('[aria-current=page]');if(current)new MutationObserver(()=>{current.textContent=activityHead.textContent.trim()||'Nouvelle activité';}).observe(activityHead,{childList:true,characterData:true,subtree:true});}
+        if(detailHead){const heading=wrap.querySelector(':scope > h1');if(heading&&clean(heading)===routes[page])heading.remove();const current=nav.querySelector('[aria-current=page]');if(current)new MutationObserver(()=>{current.textContent=detailHead.textContent.trim()||routes[page];}).observe(detailHead,{childList:true,characterData:true,subtree:true});}
         const title=wrap.querySelector('h1');if(title&&title.parentNode===wrap)wrap.insertBefore(nav,title);else wrap.prepend(nav);
-        if(routes[page]&&!activityHead&&!id&&!url.searchParams.has('new')&&!wrap.querySelector('h1')){const h=document.createElement('h1');h.textContent=routes[page];nav.after(h);}
+        if(routes[page]&&!detailHead&&!id&&!url.searchParams.has('new')&&!wrap.querySelector('h1')){const h=document.createElement('h1');h.textContent=routes[page];nav.after(h);}
         if(page==='cel-organisation-drafts'&&!id&&!url.searchParams.has('new')){
           const tools=wrap.querySelector('.draft-story-list-tools'),tabs=wrap.querySelector('.cel-story-navigation'),heading=wrap.querySelector('h1');
           if(tools&&tabs&&heading&&tools.parentNode===tabs.parentNode&&heading.parentNode===tools.parentNode&&nav.parentNode===tools.parentNode){
@@ -750,6 +766,40 @@ final class Celestin_Core {
                 const relocate=()=>{if(header.contains(tabs))return;const icons={info:'info-outline',category:'tag',stories:'book-alt',files:'media-default'};tabs.querySelectorAll('button').forEach(b=>{const icon=document.createElement('span');icon.className='dashicons dashicons-'+(icons[b.dataset.activityEditorTab]||'admin-page');icon.setAttribute('aria-hidden','true');b.prepend(icon);});header.append(tabs);const sync=()=>wrap.style.setProperty('--cel-activity-header-height',header.offsetHeight+'px');sync();if(window.ResizeObserver)new ResizeObserver(sync).observe(header);};
                 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',relocate,{once:true});else relocate();
               }
+            }
+            if(detailHead){
+              const setup=()=>{
+                const character=!!characterHead,form=wrap.querySelector(character?'.draft-character-form':'.draft-independent-form');if(!form)return;
+                const titleRow=detailHead.parentElement;
+                titleRow.classList.add('cel-detail-title-row');
+                if(character&&!header.contains(titleRow)){
+                  // Keep the original portrait controls and form ownership intact.
+                  if(!form.id)form.id='cel-character-edit-form';
+                  titleRow.querySelectorAll('input,button,select,textarea').forEach(el=>el.setAttribute('form',form.id));
+                  header.append(titleRow);
+                }
+                const source=character?[form.querySelector('#cel_f_prenom'),form.querySelector('#cel_f_nom')]:[form.querySelector('.draft-act-title-input')];
+                if(source.every(Boolean)){
+                  const holder=document.createElement('div');holder.className='cel-title-fields';detailHead.before(holder);detailHead.hidden=true;detailHead.classList.add('cel-title-mirror');
+                  source.forEach((field,i)=>{const input=document.createElement('input');input.type='text';input.className='cel-editable-title';input.value=field.value;input.placeholder=character?(i?'Nom':'Prénom'):'Nom de l’activité';input.setAttribute('aria-label',input.placeholder);input.readOnly=field.readOnly||field.disabled;holder.append(input);
+                    input.addEventListener('input',()=>{field.value=input.value;field.dispatchEvent(new Event('input',{bubbles:true}));});
+                    input.addEventListener('change',()=>field.dispatchEvent(new Event('change',{bubbles:true})));
+                    field.addEventListener('input',()=>{if(input.value!==field.value)input.value=field.value;});
+                    const label=field.closest('label')||field.closest('.cel-field');if(label){label.hidden=true;label.style.setProperty('display','none','important');}else field.style.setProperty('display','none','important');
+                  });
+                }
+                if(character){
+                  const tabs=form.querySelector('.cel-form-tabs');if(tabs){
+                    const icons={identite:'admin-users',caractere:'heart',album:'format-gallery',family:'groups',relations:'admin-links',publication:'admin-site',description:'edit-page',physique:'visibility'};
+                    tabs.querySelectorAll('[role=tab]').forEach(b=>{if(!b.querySelector('.dashicons')){const icon=document.createElement('span');icon.className='dashicons dashicons-'+(icons[b.dataset.tab]||'admin-page');icon.setAttribute('aria-hidden','true');b.prepend(icon);}});
+                    // Keep original buttons in the form for delegated handlers; header buttons forward clicks.
+                    const copy=tabs.cloneNode(true);copy.classList.add('cel-detail-tabs');copy.querySelectorAll('button').forEach(b=>{b.removeAttribute('id');b.onclick=()=>tabs.querySelector('[data-tab="'+b.dataset.tab+'"]')?.click();});header.append(copy);
+                    const sync=()=>copy.querySelectorAll('[data-tab]').forEach(b=>{const original=tabs.querySelector('[data-tab="'+b.dataset.tab+'"]');b.setAttribute('aria-selected',original?.getAttribute('aria-selected')||'false');b.classList.toggle('active',!!original?.classList.contains('active'));});
+                    new MutationObserver(sync).observe(tabs,{subtree:true,attributes:true,attributeFilter:['aria-selected','class']});sync();tabs.style.setProperty('display','none','important');
+                  }
+                }
+              };
+              if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setup,{once:true});else setup();
             }
             if(page==='celestin-design'){
               const tabs=wrap.querySelector('.cel-design-tabs'),form=tabs?.closest('form');

@@ -1297,5 +1297,19 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu{
         --cel-side-hover:#D5AA92;--cel-side-hover-ink:#583219;
     }
+
+    /* Header estimate settings: fine outline and transparent resting surface. */
+    html body.wp-admin #wpbody-content#wpbody-content .cel-page-header .cel-estimate .button:not(.button-primary){
+        background:transparent!important;
+        border-width:1px!important;
+        border-style:solid!important;
+        border-color:color-mix(in srgb,var(--cel-side-bg) 55%,#DED1CA)!important;
+        box-shadow:none!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content#wpbody-content .cel-page-header .cel-estimate .button:not(.button-primary):is(:hover,:focus-visible){
+        background:var(--cel-side-bg)!important;
+        border-width:1px!important;border-color:var(--cel-side-bg)!important;
+        color:var(--cel-tab-on)!important;box-shadow:none!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

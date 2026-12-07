@@ -1979,6 +1979,12 @@ final class Celestin_Drafts {
 .cel-drafts .draft-story-title-card .draft-quick-play{width:32px;height:32px;flex:0 0 32px}
 .cel-drafts .draft-story-title-card .draft-story-top-progress{flex:0 1 auto}
 .cel-drafts .draft-story-title-card+.draft-main-nav{margin-top:0}
+.cel-drafts .draft-story-back-button:has(+.draft-story-title-card){display:none!important;margin:0!important;padding:0!important}
+.cel-drafts .draft-story-topline.draft-story-title-card{padding:3px 12px!important;margin:0 0 2px!important;gap:4px 12px!important;min-height:0!important}
+.cel-drafts .draft-story-topline.draft-story-title-card~nav.draft-main-nav.nav-tab-wrapper{margin-top:0!important;padding-top:2px!important;padding-bottom:2px!important;margin-bottom:8px!important}
+.cel-drafts .draft-story-topline.draft-story-title-card .draft-story-top-progress>.cel-estimate{padding-top:2px!important;padding-bottom:2px!important;row-gap:2px!important}
+.cel-drafts .draft-story-topline.draft-story-title-card .draft-story-top-progress>.cel-estimate>div:not(.cel-estimate-actions){line-height:1.3!important}
+.cel-drafts .draft-story-topline.draft-story-title-card .draft-story-top-progress>.cel-estimate>div>small:first-child,.cel-drafts .draft-story-topline.draft-story-title-card .draft-story-top-progress>.cel-estimate>div>strong{line-height:1.3!important}
 .cel-drafts .draft-story-title-card .draft-title-with-play{flex:0 1 38%}
 .cel-drafts .draft-story-title-card .draft-story-top-progress,.cel-drafts .draft-compact-activity-head>.draft-activity-estimate-stack{flex:1 1 420px;margin-left:0;display:flex;flex-direction:row;align-items:center;justify-content:flex-start;gap:12px;min-width:0;max-width:100%;padding:0;border:0;background:transparent;box-sizing:border-box}
 .cel-drafts .draft-story-title-card .draft-story-top-progress .draft-format-icons{justify-content:flex-start;flex:0 0 auto;align-self:center}

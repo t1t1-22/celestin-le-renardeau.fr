@@ -1052,6 +1052,14 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content .cel-dashboard :is(.cd-next,.cd-meter){background:#F2ECE5!important}
     html body.wp-admin #wpbody-content .cel-dashboard .cd-title{font-weight:600}
     html body.wp-admin #adminmenuwrap #adminmenu li.current>a{background:#FFFFFF55!important}
-        </style>';
+    
+    /* Visible hover and selection across admin navigation tabs, independent of beige header background. */
+    html body.wp-admin #wpbody-content :is(.nav-tab-active,.draft-story-phase-tabs a.is-active,.draft-story-format-tabs a.is-active,.draft-subtab[aria-selected=true],.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.draft-character-status-tabs a.is-active,.cel-form-tab[aria-selected=true],.cel-detail-tabs button.active,.subsubsub a.current,[role=tablist]>[role=tab][aria-selected=true]){
+        background:#F4A55233!important;color:#292929!important;
+    }
+    html body.wp-admin #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(:hover,:focus-visible){
+        background:#F4A55226!important;color:#292929!important;box-shadow:inset 0 -1px 0 #292929!important;cursor:pointer;
+    }
+    </style>';
 }, PHP_INT_MAX);
 

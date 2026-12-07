@@ -552,6 +552,20 @@ final class Celestin_Core {
         body:is([data-cel-theme=light],[data-cel-theme=medium]) #adminmenu :is(a:hover,a:focus,.cel-site-classification-toggle:hover){background:#ffffff45!important;color:#493126!important}
         
         
+        @media(min-width:783px){
+        html:has(body.wp-admin){margin-top:0!important;--wp-admin--admin-bar--height:0px}
+        body.wp-admin{padding-top:0!important;--wp-admin--admin-bar--height:0px}
+        body.wp-admin #wpadminbar{display:none!important}
+        body.wp-admin #wpwrap{padding-top:0!important;background:#fff!important}
+        body.wp-admin #adminmenuwrap,body.wp-admin #adminmenuback{top:0!important}
+        body.wp-admin:has(.cel-story-list-header) .cel-story-list-header{top:0!important}
+        }
+        body:not(.folded) #adminmenu .cel-sidebar-brand.cel-brand-hidden{display:block!important;position:relative;min-height:32px!important;padding:4px 8px!important;box-sizing:border-box}
+        body:not(.folded) #adminmenu .cel-sidebar-brand .cel-brand-toggle{display:grid!important;visibility:visible!important;opacity:1!important;z-index:2}
+        body:not(.folded) #adminmenu .cel-sidebar-brand.cel-brand-hidden .cel-brand-toggle{position:relative!important;top:auto;right:auto;margin-left:auto}
+        body:not(.folded) #adminmenu .cel-sidebar-brand .cel-brand-toggle .dashicons{display:inline-block!important;font-size:20px;width:20px;height:20px;line-height:1}
+        #adminmenu .cel-account-links{padding:4px 10px;display:none}
+        @media(min-width:783px){body:not(.folded) #adminmenu .cel-account-links{display:block}#adminmenu .cel-account-links a{font-size:11px;padding:3px 5px}}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}
@@ -607,6 +621,7 @@ final class Celestin_Core {
         <script>
         (()=>{const menu=document.getElementById('adminmenu');if(!menu)return;const themes=[['light','Beige clair','#eee0cc','#faf5ec'],['medium','Caramel','#c6a17f','#f5ece0'],['dark','Brun renard','#713b24','#d87936']];let selected='dark';try{const saved=localStorage.getItem('cel-admin-theme');if(themes.some(t=>t[0]===saved))selected=saved;}catch(e){}const item=document.createElement('li');item.className='cel-theme-picker';const label=document.createElement('div');label.className='cel-theme-picker-label';label.textContent='Thème de couleur';const options=document.createElement('div');options.className='cel-theme-options';options.setAttribute('role','group');options.setAttribute('aria-label','Thème de couleur');item.append(label,options);function apply(){document.body.dataset.celTheme=selected;options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===selected)));}for(const [id,name,a,b] of themes){const button=document.createElement('button');button.type='button';button.className='cel-theme-option';button.dataset.theme=id;button.title=name;button.setAttribute('aria-label',name);for(const color of [a,b]){const swatch=document.createElement('span');swatch.style.background=color;button.append(swatch);}button.onclick=()=>{selected=id;apply();try{localStorage.setItem('cel-admin-theme',id);}catch(e){}};options.append(button);}menu.append(item);apply();})();
         (()=>{const phase=document.querySelector('#wpbody-content .draft-story-phase-tabs');if(!phase||phase.closest('.cel-story-navigation'))return;const format=phase.nextElementSibling?.matches('.draft-story-format-tabs')?phase.nextElementSibling:document.querySelector('#wpbody-content .draft-story-format-tabs');const group=document.createElement('div');group.className='cel-story-navigation';phase.before(group);group.append(phase);if(format){const row=document.createElement('div');row.className='cel-story-format-row';const label=document.createElement('span');label.className='cel-story-format-label';label.textContent='Format :';row.append(label,format);group.append(row);}})();
+        (()=>{const menu=document.getElementById('adminmenu'),account=document.querySelector('#wp-admin-bar-my-account');if(!menu||!account)return;const links=Array.from(account.querySelectorAll('a')).filter(a=>/profile\.php|action=logout/.test(a.href));if(!links.length)return;const item=document.createElement('li');item.className='cel-account-links';for(const a of links){const link=document.createElement('a');link.href=a.href;link.textContent=a.href.includes('action=logout')?'Se déconnecter':'Mon profil';if(!Array.from(item.children).some(x=>x.href===link.href))item.append(link);}const picker=menu.querySelector('.cel-theme-picker');if(picker)picker.before(item);else menu.append(item);})();
         (()=>{const body=document.getElementById('wpbody-content');if(!body||body.querySelector('.cel-admin-crumb'))return;
         const wrap=body.querySelector('.wrap');if(!wrap)return;
         const menu=document.getElementById('adminmenu'),url=new URL(location.href),page=url.searchParams.get('page')||'',id=url.searchParams.get('id');

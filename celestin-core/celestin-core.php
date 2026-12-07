@@ -761,7 +761,7 @@ final class Celestin_Core {
         @media(max-width:782px){.cel-admin-crumb{font-size:11px}#wpbody-content .wrap>h1{font-size:23px}}
         </style>
         <script>
-        (()=>{const menu=document.getElementById('adminmenu');if(!menu)return;const themes=[['apricot','Terracotta poudré','#B67C5D'],['orange','Orange doré','#F5C06A'],['fox-orange','Orange renard','#F4A552']];let selected='apricot';try{const saved=localStorage.getItem('cel-sidebar-theme');if(themes.some(t=>t[0]===saved))selected=saved;else if(saved==='chocolate'||saved==='beige')localStorage.setItem('cel-sidebar-theme',selected);}catch(e){}const item=document.createElement('li');item.className='cel-theme-picker';const label=document.createElement('div');label.className='cel-theme-picker-label';label.textContent='Couleur du menu';const options=document.createElement('div');options.className='cel-theme-options';options.setAttribute('role','group');options.setAttribute('aria-label','Couleur du menu latéral');item.append(label,options);function apply(){delete document.body.dataset.celTheme;document.body.dataset.celSidebar=selected;options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===selected)));}for(const [id,name,color] of themes){const button=document.createElement('button');button.type='button';button.className='cel-theme-option';button.dataset.theme=id;button.title=name;button.setAttribute('aria-label',name);button.style.backgroundColor=color;button.onclick=()=>{selected=id;apply();try{localStorage.setItem('cel-sidebar-theme',id);}catch(e){}};options.append(button);}menu.append(item);apply();})();
+        (()=>{const menu=document.getElementById('adminmenu');if(!menu)return;const themes=[['apricot','Terracotta poudré','#B67C5D'],['orange','Orange doré','#F5C06A'],['fox-orange','Orange renard','#F4A552'],['orange-gradient','Dégradé orange','linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)']];let selected='apricot';try{const saved=localStorage.getItem('cel-sidebar-theme');if(themes.some(t=>t[0]===saved))selected=saved;else if(saved==='chocolate'||saved==='beige')localStorage.setItem('cel-sidebar-theme',selected);}catch(e){}const item=document.createElement('li');item.className='cel-theme-picker';const label=document.createElement('div');label.className='cel-theme-picker-label';label.textContent='Couleur du menu';const options=document.createElement('div');options.className='cel-theme-options';options.setAttribute('role','group');options.setAttribute('aria-label','Couleur du menu latéral');item.append(label,options);function apply(){delete document.body.dataset.celTheme;document.body.dataset.celSidebar=selected;options.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.theme===selected)));}for(const [id,name,color] of themes){const button=document.createElement('button');button.type='button';button.className='cel-theme-option';button.dataset.theme=id;button.title=name;button.setAttribute('aria-label',name);button.style.background=color;button.onclick=()=>{selected=id;apply();try{localStorage.setItem('cel-sidebar-theme',id);}catch(e){}};options.append(button);}menu.append(item);apply();})();
         (()=>{const phase=document.querySelector('#wpbody-content .draft-story-phase-tabs');if(!phase||phase.closest('.cel-story-navigation'))return;const format=phase.nextElementSibling?.matches('.draft-story-format-tabs')?phase.nextElementSibling:document.querySelector('#wpbody-content .draft-story-format-tabs');const group=document.createElement('div');group.className='cel-story-navigation';phase.before(group);group.append(phase);if(format){const row=document.createElement('div');row.className='cel-story-format-row';const label=document.createElement('span');label.className='cel-story-format-label';label.textContent='Format :';row.append(label,format);group.append(row);}})();
         (()=>{const menu=document.getElementById('adminmenu'),account=document.querySelector('#wp-admin-bar-my-account');if(!menu||!account)return;const links=Array.from(account.querySelectorAll('a')).filter(a=>/profile\.php|action=logout/.test(a.href));if(!links.length)return;const item=document.createElement('li');item.className='cel-account-links';for(const a of links){const link=document.createElement('a');link.href=a.href;link.textContent=a.href.includes('action=logout')?'Se déconnecter':'Mon profil';if(!Array.from(item.children).some(x=>x.href===link.href))item.append(link);}const picker=menu.querySelector('.cel-theme-picker');if(picker)picker.before(item);else menu.append(item);})();
         (()=>{const body=document.getElementById('wpbody-content');if(!body||body.querySelector('.cel-admin-crumb'))return;
@@ -1527,6 +1527,100 @@ add_action('admin_footer', static function () {
         border-top:0!important;
     }
 
+    /* Gradient orange palette: dark ink for readable text on the light accent. */
+    body.wp-admin[data-cel-sidebar=orange-gradient]{
+        --cel-side-bg:#F5B35E;--cel-side-ink:#352117;
+        --cel-side-line:#35211726;--cel-side-logo:url(#cel-logo-powder-ink);
+        --cel-tab-ink:#79502C;--cel-tab-on:#352117;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .button.button-primary,
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .cel-create-button,
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .cel-drafts :is(.draft-list-tools,.draft-library-toolbar,.draft-library-search)>.button-primary{
+        background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)!important;border-color:#F5B35E!important;color:#352117!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content .draft-workspace-grid:not(.is-list) .draft-story-card:hover{
+        border-color:#F5B35E!important;box-shadow:0 4px 14px #F5B35E1F!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a img,
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active) img{
+        filter:url(#cel-logo-powder-ink)!important;
+    }
+    /* Gradient orange theme: identical gradient fill and dark brown ink for selected and hovered interior controls. */
+    body.wp-admin[data-cel-sidebar=orange-gradient]{
+        --cel-side-hover:#F5B35E;
+        --cel-side-hover-ink:#352117;
+        --cel-tab-on:#352117;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible),
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]){
+        background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)!important;color:#352117!important;
+        border-color:transparent!important;box-shadow:none!important;text-shadow:none!important;
+        font-weight:500!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) :is(.dashicons,svg,span,small),
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]) :is(.dashicons,svg,span,small){
+        color:#352117!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab],.button:not(.disabled),button:not([disabled]),input[type=button],input[type=submit],[role=button]):not(.button-link-delete):not(.submitdelete):not(.is-destructive):not(.button-danger):not(.draft-delete):not(.draft-quick-play):not([data-tone=red]):not([data-tone=green]):not([data-status]):not([aria-disabled=true]):not(:disabled):is(:hover,:focus-visible) :is(.count,.draft-tab-count,small),
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]) :is(.count,.draft-tab-count,small){
+        background:linear-gradient(135deg,#FFF3DB,#FFF0E1)!important;color:#352117!important;
+    }
+    /* Two-tone gradient sidebar: use golden and fox orange for the brand,
+       while the navigation uses a lighter clay surface. Interior accents stay unchanged. */
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuback,
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap,
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu,
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu .wp-submenu{
+        background:linear-gradient(180deg,#F9DEAF 0%,#F8CDA0 100%)!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient]:not(.folded) #adminmenuwrap #adminmenu .cel-nav-group .wp-submenu{
+        background:transparent!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu .cel-sidebar-brand{
+        background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)!important;
+        margin-left:0!important;margin-right:0!important;
+        padding-left:16px;padding-right:16px;
+        border-bottom-color:color-mix(in srgb,#352117 24%,transparent)!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu{
+        --cel-side-hover:#FBE0C3;--cel-side-hover-ink:#352117;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu :is(li>a:hover,li>a:focus-visible,.cel-site-classification-toggle:hover,.cel-site-classification-toggle:focus-visible,#collapse-button:hover,#cel-wp-section-toggle button:hover){
+        background:linear-gradient(135deg,#FCE8C7,#FBE0C3)!important;color:#352117!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a),
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu#adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a):is(:hover,:focus-visible){
+        background:linear-gradient(135deg,#FFF3DB,#FFF0E1)!important;color:#352117!important;
+    }
+
+    /* Flush brand header: remove the pale strip above the darker logo panel. */
+    html body.wp-admin[data-cel-sidebar=orange-gradient]:not(.folded) #adminmenuwrap #adminmenu:has(>.cel-sidebar-brand){
+        padding-top:0!important;
+        margin-top:0!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu>.cel-sidebar-brand{
+        margin-top:0!important;
+        border-top:0!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient]:not(.folded) #adminmenuwrap:has(#adminmenu>.cel-sidebar-brand){
+        padding-top:0!important;
+        border-top:0!important;
+    }
+
+
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu{
+        --cel-side-hover:#FBE4C6;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #adminmenuwrap #adminmenu .wp-submenu{
+        background:#F8D6A7!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient]:not(.folded) #adminmenuwrap #adminmenu .cel-nav-group .wp-submenu{
+        background:transparent!important;
+    }
+    html body.wp-admin[data-cel-sidebar=orange-gradient] #wpbody-content#wpbody-content#wpbody-content#wpbody-content .cel-page-header .cel-estimate .button:not(.button-primary):is(:hover,:focus-visible){
+        background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%)!important;
+        border-color:#F5B35E!important;color:#352117!important;
+    }
     /* Subtle lower shadow to distinguish the sticky top header from the workspace. */
     html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header){
         box-shadow:0 3px 6px -2px rgba(53,33,23,.18)!important;

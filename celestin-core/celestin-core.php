@@ -1000,5 +1000,13 @@ add_action('admin_footer', static function () {
     html body.wp-admin #adminmenuwrap #adminmenu :is(.cel-nav-group,.cel-sidebar-brand,#cel-wp-section-toggle,.cel-theme-picker){border-color:var(--cel-side-line)!important}
     html body.wp-admin #adminmenuwrap #adminmenu .cel-theme-option{border:1px solid var(--cel-side-line)!important;box-shadow:inset 0 0 0 1px #58321920}
     html body.wp-admin #adminmenuwrap #adminmenu .cel-theme-option[aria-pressed=true]{outline:2px solid var(--cel-side-ink)!important;outline-offset:3px}
+
+    /* Logo remains a link to the public site, without a hover background. */
+    html body.wp-admin #adminmenuwrap #adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active){
+        background:transparent!important;box-shadow:none!important;color:var(--cel-side-ink)!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active) img{
+        filter:var(--cel-side-logo)!important;opacity:1!important;transform:none!important;
+    }
     </style>';
 }, PHP_INT_MAX);

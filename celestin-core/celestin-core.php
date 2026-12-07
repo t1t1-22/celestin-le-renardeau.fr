@@ -774,6 +774,16 @@ final class Celestin_Core {
         body.wp-admin #adminmenu .cel-site-classification-toggle:hover {
             box-shadow:inset 0 -1px 0 #292929!important;
         }
+        
+        /* Anthracite section headings; navigation entries remain white. */
+        body.wp-admin #adminmenu .cel-nav-group > a,
+        body.wp-admin #adminmenu .cel-nav-group > a .wp-menu-name,
+        body.wp-admin:not(.folded) #adminmenu .cel-nav-group > a .wp-menu-name,
+        body.wp-admin #adminmenu .cel-nav-group > a .wp-menu-image:before,
+        body.wp-admin #adminmenu .cel-nav-group > a .cel-nav-chevron,
+        body.wp-admin #adminmenu #cel-wp-section-toggle button {
+            color:#292929!important;
+        }
         </style>
         <script>
         (()=>{try{localStorage.removeItem("cel-admin-theme");}catch(e){}delete document.body.dataset.celTheme;})();

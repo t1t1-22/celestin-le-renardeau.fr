@@ -1733,6 +1733,18 @@ add_action('admin_footer', static function () {
     html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-identity-actions .dashicons{
         width:16px!important;height:16px!important;font-size:16px!important;line-height:1!important;flex:none;
     }
+
+    /* The main sticky banner overlays the scrolling editor; cards never cover its edge. */
+    html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header){
+        position:sticky!important;top:0!important;z-index:200!important;
+        isolation:isolate;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts>.cel-page-header~.draft-panel{
+        position:relative;z-index:0!important;isolation:isolate;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-audio-panel .draft-adaptation-nav{
+        position:relative!important;top:auto!important;z-index:0!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);
 

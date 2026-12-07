@@ -1083,5 +1083,9 @@ add_action('admin_footer', static function () {
         border-color:var(--cel-side-bg)!important;
         color:var(--cel-side-hover-ink)!important;
     }
+
+    /* Soft right-facing shadow on the visible sidebar, for all three themes. */
+    html body.wp-admin #adminmenuback{box-shadow:none!important}
+    html body.wp-admin #adminmenuwrap{box-shadow:5px 0 16px rgba(88,50,25,.22),1px 0 3px rgba(88,50,25,.10)!important}
     </style>';
 }, PHP_INT_MAX);

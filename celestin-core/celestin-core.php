@@ -1352,5 +1352,19 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a):is(:hover,:focus-visible){
         background:#F5E7DE!important;color:#352117!important;
     }
+
+    /* Flush brand header: remove the pale strip above the darker logo panel. */
+    html body.wp-admin[data-cel-sidebar=apricot]:not(.folded) #adminmenuwrap #adminmenu:has(>.cel-sidebar-brand){
+        padding-top:0!important;
+        margin-top:0!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu>.cel-sidebar-brand{
+        margin-top:0!important;
+        border-top:0!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot]:not(.folded) #adminmenuwrap:has(#adminmenu>.cel-sidebar-brand){
+        padding-top:0!important;
+        border-top:0!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

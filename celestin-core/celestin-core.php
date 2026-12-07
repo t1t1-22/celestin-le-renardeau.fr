@@ -616,7 +616,7 @@ final class Celestin_Core {
         }
         #wpbody-content :is(.cel-design-tabs,.draft-activity-origin-tabs,.draft-activity-editor-tabs,.draft-character-subtabs,.cel-form-tabs,.subsubsub,.nav-tab-wrapper){background:transparent!important;border:0!important;box-shadow:none!important;gap:5px!important;padding:4px 0!important}
         #wpbody-content :is(.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.cel-form-tab,.subsubsub a){background:transparent!important;color:#806b59!important;border:0!important;border-radius:7px!important;box-shadow:none!important;margin:0!important;padding:8px 11px!important;line-height:1.4!important;font-weight:500!important}
-        #wpbody-content :is(.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.cel-form-tab[aria-selected=true],.subsubsub a.current){background:#ead5bf!important;color:#713b24!important;font-weight:650!important}
+        #wpbody-content :is(.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.cel-form-tab[aria-selected=true],.subsubsub a.current){background:#ead5bf!important;color:#713b24!important;font-weight:500!important}
         #wpbody-content .subsubsub{float:none;display:flex;flex-wrap:wrap;align-items:center}
         #wpbody-content .cel-page-header .draft-main-nav{margin:5px 0 0!important}
         #wpbody-content .cel-page-header .draft-compact-activity-head{margin:8px 0!important;box-shadow:none;background:transparent}
@@ -737,7 +737,7 @@ final class Celestin_Core {
         }
         #wpbody-content .cel-story-navigation{background:#fffdfa;border:1px solid var(--cel-border);border-radius:11px;box-shadow:0 2px 8px #9a55200a;padding:5px 10px;margin:10px 0 14px}
         #wpbody-content .cel-story-navigation .draft-story-phase-tabs{margin:0!important;padding:5px 0!important;gap:6px!important}
-        #wpbody-content .cel-story-navigation .draft-story-phase-tabs a{padding:9px 12px!important;font-size:13px;font-weight:600!important}
+        #wpbody-content .cel-story-navigation .draft-story-phase-tabs a,#wpbody-content .cel-story-navigation .draft-story-phase-tabs a.is-active{padding:9px 12px!important;font-size:13px;font-weight:500!important}
         #wpbody-content .cel-story-navigation .draft-story-phase-tabs a.is-active{background:#ead5bf!important;color:#713b24!important}
         #wpbody-content .cel-page-header .draft-activity-origin-tabs a,#wpbody-content .cel-page-header .draft-activity-origin-tabs a.is-active{font-weight:600!important;padding:9px 12px!important;font-size:13px!important}
         #wpbody-content .cel-page-header .draft-activity-origin-tabs a small{font-weight:600!important}
@@ -752,6 +752,11 @@ final class Celestin_Core {
         #wpbody-content :is(.button,.page-title-action),.media-modal .button{border-radius:8px;border-color:#dcc7b0;color:#874b2b;background:#fffdfa;box-shadow:none}
         #wpbody-content .button-primary,.media-modal .button-primary{background:#b95c25!important;border-color:#b95c25!important;color:#fff!important;text-shadow:none!important}
         #wpbody-content .button-primary:hover,.media-modal .button-primary:hover{background:#99481c!important;border-color:#99481c!important}
+        #wpbody-content .cel-drafts :is(.draft-list-tools,.draft-library-toolbar,.draft-library-search)>.button-primary{background:var(--cel-brown)!important;border-color:var(--cel-brown)!important;color:#fff!important} 
+        #wpbody-content .cel-drafts :is(.draft-list-tools,.draft-library-toolbar,.draft-library-search)>.button-primary:hover{filter:brightness(.92)}
+        #wpbody-content .cel-page-header .draft-character-status-tabs{margin:8px 0 0!important;padding:5px 0 0!important;border:0!important;border-top:1px solid #eadbca!important;flex:1}
+        #wpbody-content .cel-page-header .draft-character-status-tabs a{padding:9px 12px!important;font-size:13px!important;font-weight:500!important}
+        #wpbody-content .cel-page-header .draft-character-status-tabs a.is-active{background:#ead5bf!important;color:#713b24!important;font-weight:500!important}
         #wpbody-content :is(input[type=text],input[type=search],input[type=email],input[type=url],input[type=number],select,textarea),.media-modal :is(input[type=text],input[type=search],select,textarea){border-color:#decbb7;border-radius:7px;box-shadow:none}
         #wpbody-content :is(input,textarea,select):focus,.media-modal :is(input,textarea,select):focus{outline:2px solid #d8793666;outline-offset:1px}
         #wpbody-content :is(.postbox,.stuffbox,.card,.draft-panel,.cd-panel),.media-modal-content{border-radius:12px;border-color:var(--cel-border);box-shadow:0 3px 12px #9a55200d}
@@ -794,7 +799,7 @@ final class Celestin_Core {
         if(!wrap.querySelector('.cel-story-list-header')){
           const head=wrap.querySelector('h1'),file=url.pathname.split('/').pop();
           const direct=sel=>Array.from(wrap.children).filter(el=>el.matches(sel));
-          const parts=direct('.cel-admin-crumb,h1,.page-title-action,.draft-story-back,.draft-story-topline,.draft-main-nav,.draft-compact-activity-head,.draft-list-tools,.draft-library-toolbar,.draft-activity-origin-tabs,.draft-library-search,.draft-pile-toolbar,.draft-trash-corner,.cel-workshop-tabs-row,.cel-admin-intro,.subsubsub,.nav-tab-wrapper,.wp-header-end');
+          const parts=direct('.cel-admin-crumb,h1,.page-title-action,.draft-story-back,.draft-story-topline,.draft-main-nav,.draft-compact-activity-head,.draft-list-tools,.draft-library-toolbar,.draft-activity-origin-tabs,.draft-character-status-tabs,.draft-library-search,.draft-pile-toolbar,.draft-trash-corner,.cel-workshop-tabs-row,.cel-admin-intro,.subsubsub,.nav-tab-wrapper,.wp-header-end');
           if(parts.length>1){
             const header=document.createElement('div');header.className='cel-page-header';parts[0].before(header);parts.forEach(el=>header.append(el));document.body.classList.add('cel-unified-header');
             const title=header.querySelector('h1'),actions=Array.from(header.children).filter(el=>el.matches('.page-title-action'));

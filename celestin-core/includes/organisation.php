@@ -7,7 +7,34 @@ final class Celestin_Organisation {
     const TABS=['dashboard'=>'Tableau de bord','planning'=>'Mon planning','characters'=>'Fiches personnages','activities'=>'Activités','editorial'=>'Calendrier éditorial','stats'=>'Mes statistiques','ideas'=>'Ma boîte à idées'];
     static function init(): void {
         add_action('admin_menu',[self::class,'menu'],90);
+        add_filter('login_redirect',[self::class,'login_destination'],20,3);
+        add_action('load-index.php',[self::class,'default_admin_destination']);
+        add_action('admin_footer',[self::class,'wordpress_dashboard_link']);
+
         add_action('admin_post_cel_org_save',[self::class,'save']);
+    }
+    static function login_destination($redirect,$requested,$user) {
+        if(!($user instanceof WP_User)||!user_can($user,self::CAP))return $redirect;
+        if(!empty($requested)){
+            $target=untrailingslashit((string)$requested);
+            if(!in_array($target,[untrailingslashit(admin_url()),admin_url('index.php')],true))return $redirect;
+        }
+        return self::url('dashboard');
+    }
+    static function default_admin_destination(): void {
+        if(!current_user_can(self::CAP)||is_network_admin()||is_user_admin()||!empty($_GET))return;
+        wp_safe_redirect(self::url('dashboard'));exit;
+    }
+    static function wordpress_dashboard_link(): void {
+        if(!current_user_can(self::CAP)||is_network_admin()||is_user_admin())return;
+        ?>
+        <script>
+        document.querySelectorAll('#menu-dashboard a').forEach(function(a){
+            const u=new URL(a.href,location.href);
+            if(u.pathname.endsWith('/wp-admin/index.php')&&!u.search){u.searchParams.set('wp_dashboard','1');a.href=u.href;}
+        });
+        </script>
+        <?php
     }
     static function menu(): void {
         add_menu_page('Mon atelier créatif','Mon atelier créatif',self::CAP,self::SLUG,[self::class,'dashboard'],'dashicons-calendar-alt',3.5);

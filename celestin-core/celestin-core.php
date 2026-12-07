@@ -556,6 +556,13 @@ final class Celestin_Core {
         #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab){background:transparent!important;color:#806b59!important;border:0!important;border-radius:8px!important;box-shadow:none!important;font-weight:500!important}
         #wpbody-content :is(.nav-tab-active,.draft-story-phase-tabs a.is-active,.draft-story-format-tabs a.is-active,.draft-subtab[aria-selected=true]){background:#ead5bf!important;color:#713b24!important;font-weight:650!important}
         #wpbody-content :is(.nav-tab,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab):hover{background:#f0dfcc!important;color:#713b24!important}
+        @media(min-width:961px){
+        #wpbody-content .cel-story-list-header{position:sticky;top:calc(var(--wp-admin--admin-bar--height,32px) + 10px);z-index:90;background:var(--cel-cream);padding:10px 12px 8px;border:1px solid var(--cel-border);border-radius:16px;box-shadow:0 4px 16px #47210c14;margin:0 0 14px;box-sizing:border-box}
+        #wpbody-content .cel-story-list-header h1{margin:0 0 8px;padding:0;font-size:26px;line-height:1.3;color:var(--cel-ink);font-weight:700;letter-spacing:-.65px}
+        #wpbody-content .cel-story-list-header .cel-admin-crumb{margin:0;padding:0 0 5px}
+        #wpbody-content .cel-story-list-header .draft-story-list-tools{margin:6px 0!important}
+        #wpbody-content .cel-story-list-header .cel-story-navigation{margin:8px 0 0!important}
+        }
         #wpbody-content .cel-story-navigation{background:#fffdfa;border:1px solid var(--cel-border);border-radius:11px;box-shadow:0 2px 8px #9a55200a;padding:5px 10px;margin:10px 0 14px}
         #wpbody-content .cel-story-navigation .draft-story-phase-tabs{margin:0!important;padding:5px 0!important;gap:6px!important}
         #wpbody-content .cel-story-navigation .draft-story-phase-tabs a{padding:9px 12px!important;font-size:13px;font-weight:600!important}
@@ -597,6 +604,13 @@ final class Celestin_Core {
         else{const current=menu?.querySelector('li.current>a'),group=current?.closest('li.wp-has-submenu'),groupLink=group?.querySelector(':scope>a');const heading=clean(wrap.querySelector('h1'))||clean(current)||document.title.split('‹')[0].trim();add('Espace de travail',atelier);if(groupLink&&clean(groupLink)!==heading)add(clean(groupLink),groupLink.href);add(heading,null,true);}
         const title=wrap.querySelector('h1');if(title&&title.parentNode===wrap)wrap.insertBefore(nav,title);else wrap.prepend(nav);
         if(routes[page]&&!id&&!url.searchParams.has('new')&&!wrap.querySelector('h1')){const h=document.createElement('h1');h.textContent=routes[page];nav.after(h);}
+        if(page==='cel-organisation-drafts'&&!id&&!url.searchParams.has('new')){
+          const tools=wrap.querySelector('.draft-story-list-tools'),tabs=wrap.querySelector('.cel-story-navigation'),heading=wrap.querySelector('h1');
+          if(tools&&tabs&&heading&&tools.parentNode===tabs.parentNode&&heading.parentNode===tools.parentNode&&nav.parentNode===tools.parentNode){
+            const header=document.createElement('div');header.className='cel-story-list-header';nav.before(header);header.append(nav,heading,tools,tabs);
+          }
+        }
+
         })();
         </script>
         <?php

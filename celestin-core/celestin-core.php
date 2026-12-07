@@ -1179,5 +1179,16 @@ add_action('admin_footer', static function () {
     }
     html body.wp-admin #wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]):not(:disabled):hover :is(.dashicons,svg,span){color:inherit!important}
     html body.wp-admin #wpbody-content#wpbody-content#wpbody-content :is(.nav-tab,.draft-main-nav a,.draft-main-nav button,.draft-story-phase-tabs a,.draft-story-format-tabs a,.draft-subtab,.cel-design-tab,.draft-activity-origin-tabs a,.draft-activity-editor-tabs button,.draft-character-subtabs button,.draft-character-status-tabs a,.cel-form-tab,.cel-detail-tabs button,.subsubsub a,[role=tablist]>[role=tab]):is(.nav-tab-active,.is-active,.active,.current,[aria-selected=true],[aria-current=page]):not(:disabled):hover :is(small,.count,.draft-tab-count){background:var(--cel-side-hover)!important;color:var(--cel-side-hover-ink)!important}
+
+    /* Apricot sidebar: keep warm translucent hover distinct from selected navigation. Interior controls keep their light brown hover. */
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu :is(li>a:hover,li>a:focus-visible,.cel-site-classification-toggle:hover,.cel-site-classification-toggle:focus-visible,#collapse-button:hover,#cel-wp-section-toggle button:hover){
+        background:rgba(255,255,255,.16)!important;color:#583219!important;box-shadow:none!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a){
+        background:#FBE3CC!important;color:#583219!important;box-shadow:none!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active){
+        background:transparent!important;box-shadow:none!important;
+    }
     </style>';
 }, PHP_INT_MAX);

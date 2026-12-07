@@ -1324,5 +1324,33 @@ add_action('admin_footer', static function () {
         border-top-color:color-mix(in srgb,var(--cel-side-ink) 24%,transparent)!important;
     }
 
+
+    /* Two-tone powdered sidebar: retain the original terracotta for the brand,
+       while the navigation uses a lighter clay surface. Interior accents stay unchanged. */
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuback,
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap,
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu,
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu .wp-submenu{
+        background:#DAB7A3!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot]:not(.folded) #adminmenuwrap #adminmenu .cel-nav-group .wp-submenu{
+        background:transparent!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu .cel-sidebar-brand{
+        background:#B67C5D!important;
+        margin-left:0!important;margin-right:0!important;
+        padding-left:16px;padding-right:16px;
+        border-bottom-color:color-mix(in srgb,#352117 24%,transparent)!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu{
+        --cel-side-hover:#E8CFC0;--cel-side-hover-ink:#352117;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu :is(li>a:hover,li>a:focus-visible,.cel-site-classification-toggle:hover,.cel-site-classification-toggle:focus-visible,#collapse-button:hover,#cel-wp-section-toggle button:hover){
+        background:#E8CFC0!important;color:#352117!important;
+    }
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a),
+    html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a):is(:hover,:focus-visible){
+        background:#F5E7DE!important;color:#352117!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

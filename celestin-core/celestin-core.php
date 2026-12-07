@@ -632,6 +632,12 @@ final class Celestin_Core {
         #wpbody-content :is(.nav-tab-active,.draft-story-phase-tabs a.is-active,.draft-story-format-tabs a.is-active,.draft-subtab[aria-selected=true],.cel-design-tab.is-active,.draft-activity-origin-tabs a.is-active,.draft-activity-editor-tabs button[aria-selected=true],.draft-character-subtabs button[aria-selected=true],.cel-form-tab[aria-selected=true],.subsubsub a.current,[role=tablist]>[role=tab][aria-selected=true]){background:#ead5bf!important;color:#713b24!important;font-weight:650!important}
         #wpbody-content :is(.nav-tab,.draft-subtab,.cel-design-tab,.cel-form-tab,[role=tablist]>[role=tab]):hover{background:#f0dfcc!important;color:#713b24!important}
         #wpbody-content :is(.nav-tab,.draft-subtab,.cel-design-tab,.cel-form-tab,[role=tablist]>[role=tab]) .dashicons{width:16px;height:16px;font-size:16px;color:inherit}
+        #wpbody-content input[type=checkbox],.media-modal input[type=checkbox]{accent-color:#b9602a}
+        #wpbody-content input[type=checkbox]:not(.screen-reader-text),.media-modal input[type=checkbox]:not(.screen-reader-text){border:1px solid #b89472!important;border-radius:4px!important;box-shadow:none!important;background-color:#fffdf9}
+        #wpbody-content input[type=checkbox]:checked,.media-modal input[type=checkbox]:checked{background-color:#b9602a!important;border-color:#9a4d21!important}
+        #wpbody-content input[type=checkbox]:checked::before,.media-modal input[type=checkbox]:checked::before{content:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='m4 10 4 4 8-8' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")!important;width:1.15em;height:1.15em;margin:-.15em 0 0 -.15em}
+        #wpbody-content input[type=checkbox]:focus-visible,.media-modal input[type=checkbox]:focus-visible{outline:2px solid #b9602a!important;outline-offset:2px}
+        #wpbody-content input[type=checkbox]:disabled{opacity:.5;cursor:not-allowed}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}

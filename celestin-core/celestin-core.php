@@ -963,7 +963,7 @@ add_action('admin_footer', static function () {
 
     /* Warm beige header surfaces, slightly darker than the workspace. */
     html body.wp-admin #wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-        background:#EEE5E0!important;
+        background:#F7F4F2!important;
         border-bottom-color:#DED1CA!important;
     }
     
@@ -1234,6 +1234,21 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a img,
     html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu#adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active) img{
         filter:url(#cel-logo-powder-ink)!important;opacity:1!important;transform:none!important;
+    }
+
+    /* Continuous workspace surface: sticky header with only a fine divider. */
+    html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
+        background:#F7F4F2!important;
+        border-bottom:1px solid #DED1CA!important;
+        box-shadow:none!important;
+        border-radius:0!important;
+        margin-bottom:0!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header)~.draft-workspace-grid{
+        margin-top:8px!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header)+:is(form,.draft-workspace-grid,.draft-editor,.draft-story-form,.draft-form,.cd-panel,.cel-drafts){
+        margin-top:6px!important;
     }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

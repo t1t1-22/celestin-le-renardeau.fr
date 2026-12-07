@@ -1548,5 +1548,20 @@ add_action('admin_footer', static function () {
     html body.wp-admin #adminmenuwrap #adminmenu#adminmenu#adminmenu#adminmenu>.cel-sidebar-brand>a:focus-visible{
         outline:2px solid #352117!important;outline-offset:3px;
     }
+
+    /* Shared greige top banner, regardless of selected navigation palette. */
+    html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
+        background:#E8DFD8!important;
+        border-bottom-color:#D7CBC2!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header){
+        box-shadow:0 3px 6px -2px rgba(53,33,23,.18)!important;
+    }
+    /* Short lower shadow at the junction between the logo and navigation surfaces. */
+    html body.wp-admin #adminmenuwrap #adminmenu>.cel-sidebar-brand{
+        position:relative;
+        z-index:2;
+        box-shadow:0 3px 5px -2px rgba(53,33,23,.22)!important;
+    }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

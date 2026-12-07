@@ -165,8 +165,15 @@ final class Celestin_Drafts {
  static function story_card_thumbnail($d){
   $items=(array)($d['illustrations']??[]);$covers=(array)($d['covers']??[]);$candidates=[];
   $approved=self::audio_cover_approved($d);$versions=self::audio_cover_versions($d);
+  $front=$d['book_workspace']['items']['front']??[];
+  $legacyFront=$items[$covers['book_front']??'']??[];
+  if(self::adaptation_enabled($d,'book')){
+   foreach(['image','line','reference'] as $field){$candidates[]=$front[$field]??0;$candidates[]=$legacyFront[$field]??0;}
+  }
   if($approved)$candidates[]=$versions[$approved]['image']??0;
-  foreach(['audio_cover','book_front','book_back'] as $slot)$candidates[]=$items[$covers[$slot]??'']['image']??0;
+  $active=$approved&&isset($versions[$approved])?$versions[$approved]:(end($versions)?:[]);
+  foreach(['image','coloring_image','reference'] as $field)$candidates[]=$active[$field]??0;
+  foreach(['audio_cover','book_front','book_back'] as $slot)foreach(['image','line','reference'] as $field)$candidates[]=$items[$covers[$slot]??''][$field]??0;
   foreach($items as $item)$candidates[]=$item['image']??0;
   foreach((array)($d['pages']??[]) as $page)$candidates[]=$page['image']??0;
   foreach($candidates as $candidate)if($id=self::media($candidate,'image')){$image=wp_get_attachment_image($id,'thumbnail',false,['loading'=>'lazy','alt'=>'']);if($image)return '<span class="draft-story-card-thumb">'.$image.'</span>';}

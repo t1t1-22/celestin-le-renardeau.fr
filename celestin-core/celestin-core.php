@@ -502,13 +502,13 @@ final class Celestin_Core {
         #adminmenu .cel-nav-group>a .wp-menu-name,#adminmenu #cel-wp-section-toggle button{color:#292929!important}
         #adminmenu .cel-nav-group>a .wp-menu-name{text-transform:uppercase;letter-spacing:.055em;font-size:11px!important}
         #adminmenu .cel-nav-group>a .wp-menu-image{opacity:.8}
-        body:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{color:#FFFFFF!important;opacity:1;font-weight:650}
-        body:not(.folded) #adminmenu .cel-nav-group>a:hover .wp-menu-name,body:not(.folded) #adminmenu .cel-nav-group>a:focus .wp-menu-name{color:#fff!important}
-        #adminmenu #cel-wp-section-toggle button{color:#FFFFFF!important}
+        body:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{color:#292929!important;opacity:1;font-weight:650}
+        body:not(.folded) #adminmenu .cel-nav-group>a:hover .wp-menu-name,body:not(.folded) #adminmenu .cel-nav-group>a:focus .wp-menu-name{color:#292929!important}
+        #adminmenu #cel-wp-section-toggle button{color:#292929!important}
 
         #adminmenu .cel-nav-group .wp-submenu a{font-size:13px!important;padding:9px 8px!important;gap:8px!important;border-radius:8px!important}
         #adminmenu .cel-nav-group,#adminmenu .cel-sidebar-brand,#adminmenu li.wp-menu-separator,#adminmenu #cel-wp-section-toggle{border-color:#ffffff20!important}
-        #adminmenu>li>a:hover,#adminmenu>li>a:focus,#adminmenu .wp-submenu a:hover,#adminmenu .wp-submenu a:focus,#adminmenu .cel-site-classification-toggle:hover{background:#ffffff18!important;color:#fff!important}
+        #adminmenu>li>a:hover,#adminmenu>li>a:focus,#adminmenu .wp-submenu a:hover,#adminmenu .wp-submenu a:focus,#adminmenu .cel-site-classification-toggle:hover{background:#ffffff18!important;color:#292929!important}
         #adminmenu li.current>a,#adminmenu .wp-submenu li.current>a,#adminmenu>li.wp-has-current-submenu:not(.cel-nav-group)>a{background:var(--cel-orange)!important;color:#292929!important;box-shadow:0 3px 8px #F4A55220!important;border-radius:8px!important}
         #adminmenu li.current>a .cel-nav-subicon,#adminmenu li.current>a .wp-menu-image:before{color:#292929!important}
         body.wp-admin #adminmenu li.current>a,body.wp-admin #adminmenu .wp-submenu li.current>a,body.wp-admin #adminmenu>li.wp-has-current-submenu:not(.cel-nav-group)>a{background:#F4A5521A!important;color:#292929!important;box-shadow:none!important}
@@ -516,7 +516,7 @@ final class Celestin_Core {
 
         #adminmenu .cel-sidebar-brand a,#adminmenu .cel-sidebar-brand .cel-brand-toggle{color:#292929!important}
         #adminmenu .cel-sidebar-brand img{filter:brightness(0) invert(94%) sepia(10%) saturate(450%) hue-rotate(326deg)}
-        #adminmenu .cel-sidebar-brand .cel-brand-toggle:hover{background:#ffffff18;color:white}
+        #adminmenu .cel-sidebar-brand .cel-brand-toggle:hover{background:#ffffff18;color:#292929}
         #wpbody-content .wrap>h1,#wpbody-content .wrap .wp-heading-inline{font-size:28px;line-height:1.3;font-weight:700;letter-spacing:-.65px;color:var(--cel-ink)}
         @media(min-width:783px){
         body:not(.folded) #adminmenuwrap{min-height:calc(100vh - var(--wp-admin--admin-bar--height,32px))}
@@ -753,11 +753,11 @@ final class Celestin_Core {
         
         /* Fixed Apricot identity: white foreground on solid orange, no legacy themes. */
         body.wp-admin #adminmenuback,body.wp-admin #adminmenuwrap,body.wp-admin #adminmenu{background:#F4A552!important}
-        body.wp-admin #adminmenu :is(a,.wp-menu-name,.cel-nav-subicon,.cel-nav-chevron,.cel-site-classification-toggle,.cel-site-classification-arrow,.cel-brand-toggle,#collapse-button),body.wp-admin #adminmenu .wp-menu-image:before,body.wp-admin #adminmenu .collapse-button-icon:after,body.wp-admin #adminmenu #cel-wp-section-toggle button,body.wp-admin:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{color:#fff!important}
+        body.wp-admin #adminmenu :is(a,.wp-menu-name,.cel-nav-subicon,.cel-nav-chevron,.cel-site-classification-toggle,.cel-site-classification-arrow,.cel-brand-toggle,#collapse-button),body.wp-admin #adminmenu .wp-menu-image:before,body.wp-admin #adminmenu .collapse-button-icon:after,body.wp-admin #adminmenu #cel-wp-section-toggle button,body.wp-admin:not(.folded) #adminmenu .cel-nav-group>a .wp-menu-name{color:#292929!important}
         body.wp-admin #adminmenu .wp-submenu{background:#F4A552!important}
         body.wp-admin:not(.folded) #adminmenu .cel-nav-group .wp-submenu{background:transparent!important}
-        body.wp-admin #adminmenu :is(li.current>a, .wp-submenu li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a){background:rgba(255,255,255,.2)!important;color:#fff!important;box-shadow:none!important}
-        body.wp-admin #adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a) :is(.cel-nav-subicon,.wp-menu-name),body.wp-admin #adminmenu li.current>a .wp-menu-image:before,body.wp-admin #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a .wp-menu-image:before{color:#fff!important}
+        body.wp-admin #adminmenu :is(li.current>a, .wp-submenu li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a){background:rgba(255,255,255,.2)!important;color:#292929!important;box-shadow:none!important}
+        body.wp-admin #adminmenu :is(li.current>a,li.wp-has-current-submenu:not(.cel-nav-group)>a) :is(.cel-nav-subicon,.wp-menu-name),body.wp-admin #adminmenu li.current>a .wp-menu-image:before,body.wp-admin #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a .wp-menu-image:before{color:#292929!important}
         body.wp-admin #adminmenu .cel-sidebar-brand img{filter:brightness(0) invert(1)}
         body.wp-admin #adminmenu .cel-nav-group>a .wp-menu-image{opacity:1}
         
@@ -1010,3 +1010,26 @@ add_action('admin_head', static function () {
     body.wp-admin .wrap a:not(.button):not(.submitdelete):not(.button-link-delete){text-decoration-color:#F4A55280}
     </style>';
 }, 999);
+ 
+// Final sidebar palette, after all legacy admin footer styles.
+add_action('admin_footer', static function () {
+    echo '<style id="celestin-sidebar-final">
+    html body.wp-admin #adminmenuwrap #adminmenu,
+    html body.wp-admin #adminmenuwrap #adminmenu :is(a,button,span,.wp-menu-name,.wp-menu-image,.wp-submenu-head,.dashicons),
+    html body.wp-admin #adminmenuwrap #adminmenu .wp-menu-image:before,
+    html body.wp-admin #adminmenuwrap #adminmenu .dashicons:before,
+    html body.wp-admin #adminmenuwrap #adminmenu .collapse-button-icon:after {
+        color:#292929!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu li.current>a,
+    html body.wp-admin #adminmenuwrap #adminmenu li.wp-has-current-submenu:not(.cel-nav-group)>a {
+        background:rgba(255,255,255,.2)!important;color:#292929!important;box-shadow:none!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu li>a:hover,
+    html body.wp-admin #adminmenuwrap #adminmenu li>a:focus-visible {
+        box-shadow:inset 0 -1px 0 #292929!important;
+    }
+    html body.wp-admin #adminmenuwrap #adminmenu .cel-sidebar-brand img{filter:brightness(0) invert(1)!important}
+    </style>';
+}, PHP_INT_MAX);
+

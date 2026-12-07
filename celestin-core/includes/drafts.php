@@ -1998,6 +1998,13 @@ final class Celestin_Drafts {
 @media(max-width:520px){.cel-drafts .draft-story-top-progress>.cel-estimate,.cel-drafts .draft-activity-estimate-stack>.cel-estimate{grid-template-columns:minmax(0,1fr);border-left:0!important;padding-left:0!important}.cel-drafts .draft-story-top-progress>.cel-estimate .cel-estimate-actions,.cel-drafts .draft-activity-estimate-stack>.cel-estimate .cel-estimate-actions{grid-column:1;grid-row:auto;flex-direction:row;flex-wrap:wrap}}
 .cel-drafts .cel-estimate-actions .dashicons{font-size:16px;width:16px;height:16px;flex-shrink:0}
 .cel-estimate-tabs{display:flex;gap:6px;border-bottom:1px solid #e8dfd3;margin:10px 0 16px}.cel-estimate-tabs button{display:inline-flex;align-items:center;gap:6px;padding:9px 13px;border:0;border-bottom:3px solid transparent;background:transparent;color:#80664c;cursor:pointer;font-weight:600}.cel-estimate-tabs button[aria-selected=true]{border-bottom-color:#b6814b;color:#75421f;background:#faf4eb}.cel-estimate-dialog [data-estimate-panel][hidden]{display:none!important}.cel-estimate-actions .dashicons{color:inherit}
+.cel-drafts .draft-story-title-card .draft-story-top-progress,.cel-drafts .draft-compact-activity-head>.draft-activity-estimate-stack{background:transparent!important;box-shadow:none!important}
+.cel-drafts .draft-story-top-progress>.cel-estimate,.cel-drafts .draft-activity-estimate-stack>.cel-estimate{color:#75421f;column-gap:18px;padding-right:18px!important}
+.cel-drafts .draft-story-top-progress>.cel-estimate small,.cel-drafts .draft-activity-estimate-stack>.cel-estimate small{color:#80664c}
+.cel-drafts .draft-story-top-progress>.cel-estimate .button,.cel-drafts .draft-activity-estimate-stack>.cel-estimate .button{background:#faf7f1;border-color:#d8cbb9;color:#75421f}
+.cel-estimate-dialog .cel-estimate-tabs button{flex:1;justify-content:center;min-height:40px;padding:8px 12px;box-sizing:border-box;font-size:13px;line-height:20px;color:#75421f}
+.cel-estimate-dialog .cel-estimate-tabs button .dashicons{color:inherit;font-size:17px;width:17px;height:17px}
+.cel-estimate-dialog [data-estimate-panel]{margin:0;padding:0;background:transparent;color:inherit}
 .cel-drafts .draft-story-topline.draft-story-title-card{position:sticky;top:calc(var(--wp-admin--admin-bar--height,32px) + 6px);z-index:35}
 .cel-drafts .draft-story-breadcrumb{display:none;flex:0 0 100%;min-width:0;align-items:center;gap:6px;flex-wrap:wrap;font-size:11px;line-height:1.35;color:#876b51;border-top:1px solid #eee5da;padding-top:5px}
 .cel-drafts .draft-story-title-card.is-pinned{padding:7px 12px;gap:4px 12px;box-shadow:0 4px 12px #50382020}

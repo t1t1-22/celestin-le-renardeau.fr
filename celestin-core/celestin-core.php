@@ -1029,7 +1029,7 @@ add_action('admin_footer', static function () {
     html body.wp-admin #adminmenuwrap #adminmenu li>a:focus-visible {
         box-shadow:inset 0 -1px 0 #292929!important;
     }
-    html body.wp-admin #adminmenuwrap #adminmenu .cel-sidebar-brand img{filter:brightness(0) invert(1)!important}
+    html body.wp-admin #adminmenuwrap #adminmenu .cel-sidebar-brand img{filter:brightness(0) saturate(100%) invert(16%)!important}
     </style>';
 }, PHP_INT_MAX);
 

@@ -1199,5 +1199,21 @@ add_action('admin_footer', static function () {
     html body.wp-admin[data-cel-sidebar=apricot] #adminmenuwrap #adminmenu#adminmenu .cel-sidebar-brand>a:is(:hover,:focus,:focus-visible,:active){
         background:transparent!important;box-shadow:none!important;
     }
+
+    /* Outlined audio play control: fixed brown ink, no fill; shadow only on hover. */
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content .cel-drafts .draft-quick-play:not(:disabled){
+        background:transparent!important;color:#79502C!important;border:1px solid #79502C!important;
+        box-shadow:none!important;border-radius:50%!important;box-sizing:border-box;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content .cel-drafts .draft-quick-play:not(:disabled):is(:hover,:focus-visible){
+        background:transparent!important;color:#79502C!important;border-color:#79502C!important;
+        box-shadow:0 2px 6px rgba(88,50,25,.24)!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content .cel-drafts .draft-quick-play:not(:disabled) .dashicons{
+        color:#79502C!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content#wpbody-content .cel-drafts .draft-quick-play:focus-visible{
+        outline:2px solid #79502C!important;outline-offset:3px;
+    }
     </style>';
 }, PHP_INT_MAX);

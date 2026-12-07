@@ -642,6 +642,9 @@ final class Celestin_Core {
         #wpbody-content .draft-activity-tax fieldset legend{margin-bottom:8px;padding:0}
         #wpbody-content .draft-tax-choices input[type=checkbox]{appearance:none!important;-webkit-appearance:none!important;display:inline-grid!important;place-items:center;position:relative;flex:0 0 16px;width:16px!important;height:16px!important;min-width:16px!important;margin:0!important;padding:0!important;vertical-align:middle;float:none!important}
         #wpbody-content .draft-tax-choices input[type=checkbox]:checked::before{content:""!important;display:block;position:absolute;left:50%;top:46%;width:4px;height:8px;margin:0!important;border:solid white;border-width:0 2px 2px 0;transform:translate(-50%,-55%) rotate(45deg);box-sizing:content-box}
+        #wpbody-content .draft-compact-activity-shell .draft-pub-card{box-shadow:none!important;border:2px solid #e6d9c9!important}
+        #wpbody-content .draft-independent-form [data-independent-estimate]{box-shadow:none!important;border:2px solid #e6d9c9!important}
+        #wpbody-content .draft-compact-activity-shell .draft-pub-card :is(.draft-activity-details,.draft-asset-fields,.draft-activity-images,.draft-workflow){box-shadow:none!important}
         .cel-admin-crumb{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--cel-muted);padding:4px 0 6px;margin:0 0 5px}
         .cel-admin-crumb a{color:#805b42;text-decoration:none}.cel-admin-crumb a:hover{text-decoration:underline}
         .cel-admin-crumb [aria-current=page]{color:var(--cel-ink)}

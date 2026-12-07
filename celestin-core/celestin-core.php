@@ -976,7 +976,7 @@ add_action('admin_footer', static function () {
 
     /* Warm near-white workspace background; keep existing cards and headers unchanged. */
     html body.wp-admin,html body.wp-admin #wpwrap,html body.wp-admin #wpcontent,
-    html body.wp-admin #wpbody,html body.wp-admin #wpbody-content{background-color:#F7F4F2!important}
+    html body.wp-admin #wpbody,html body.wp-admin #wpbody-content{background-color:#F4F0EC!important}
 
     /* Sidebar-only palettes. Never change workspace variables or page colors. */
     body.wp-admin{--cel-side-bg:#583219;--cel-side-ink:#FFF8EE;--cel-side-hover:#F1D9BF;--cel-side-hover-ink:#583219;--cel-side-line:#FFFFFF26;--cel-side-logo:brightness(0) invert(96%) sepia(9%) saturate(320%)}
@@ -1238,8 +1238,8 @@ add_action('admin_footer', static function () {
 
     /* Continuous workspace surface: sticky header with only a fine divider. */
     html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-        background:#F7F4F2!important;
-        border-bottom:1px solid #DED1CA!important;
+        background:#E6DDD6!important;
+        border-bottom:1px solid #D8CCC3!important;
         box-shadow:none!important;
         border-radius:0!important;
         margin-bottom:0!important;
@@ -1645,8 +1645,8 @@ add_action('admin_footer', static function () {
 
     /* Shared greige top banner, regardless of selected navigation palette. */
     html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header,.cel-sticky-inner-tabs){
-        background:#E8DFD8!important;
-        border-bottom-color:#D7CBC2!important;
+        background:#E6DDD6!important;
+        border-bottom-color:#D8CCC3!important;
     }
     html body.wp-admin #wpbody-content#wpbody-content :is(.cel-page-header,.cel-story-list-header){
         box-shadow:0 3px 6px -2px rgba(53,33,23,.18)!important;

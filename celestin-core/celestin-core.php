@@ -1693,15 +1693,36 @@ add_action('admin_footer', static function () {
         background:color-mix(in srgb,var(--cel-side-bg,#F5B35E) 22%,#fff)!important;
         color:var(--cel-tab-on,#352117)!important;
     }
-    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-compact[data-version-approved=true] .draft-audio-version-approved{
-        color:#2f6a3b!important;
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-approved{
+        display:inline-flex;align-items:center;gap:6px;min-height:24px;
+        padding:3px 8px;box-sizing:border-box;border:1px solid #DCC5AE;border-radius:999px;
+        background:#FFFDF9;font-size:11px;font-weight:500;line-height:1.25;
+        cursor:pointer;transition:background .15s ease,border-color .15s ease;
     }
-    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-check:checked{
-        background-color:var(--cel-side-bg,#F5B35E)!important;
-        border-color:var(--cel-side-bg,#F5B35E)!important;
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-approved:has(.draft-audio-version-check:checked){
+        color:#326B45!important;background:#EAF3E9;border-color:#D5E6D3;font-weight:600;
     }
-    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-check:checked::before{
-        filter:brightness(0) saturate(100%);
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-approved .draft-audio-version-check{
+        appearance:none!important;-webkit-appearance:none!important;
+        display:inline-grid!important;place-items:center;position:relative;
+        width:14px!important;height:14px!important;min-width:14px!important;flex:0 0 14px;
+        margin:0!important;padding:0!important;float:none!important;
+        border:1px solid #BCA68E!important;border-radius:50%!important;background:#fff!important;
+        box-shadow:none!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-approved .draft-audio-version-check:checked{
+        background:#438454!important;border-color:#438454!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-approved .draft-audio-version-check:checked::before{
+        content:""!important;display:block;position:absolute;left:50%;top:46%;
+        width:3px;height:6px;margin:0!important;border:solid #fff;border-width:0 1.6px 1.6px 0;
+        transform:translate(-50%,-55%) rotate(45deg);box-sizing:content-box;filter:none!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-approved .draft-audio-version-check:focus-visible{
+        outline:2px solid var(--cel-side-bg,#F5B35E)!important;outline-offset:3px;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-approved:has(.draft-audio-version-check:disabled){
+        opacity:.6;cursor:not-allowed;
     }
     html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-toggle .dashicons-arrow-down-alt2{
         display:none!important;

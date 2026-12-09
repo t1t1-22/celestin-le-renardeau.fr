@@ -1672,6 +1672,41 @@ add_action('admin_footer', static function () {
         border-color:#DCC5AE!important;
     }
 
+    /* Audio files: share the active workspace palette and keep validation green. */
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-audio-library{
+        color:var(--cel-tab-ink,#79502C);
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library :is(h3,.draft-audio-role-head,.draft-audio-title strong,.draft-audio-version-toggle,.draft-file-dialog-head h3){
+        color:var(--cel-tab-on,#352117)!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library :is(.media-name,.draft-audio-role-empty,.draft-dialog-file-name,.draft-annotation-remaining,.draft-audio-version-approved){
+        color:var(--cel-tab-ink,#79502C)!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library :is(.draft-audio-symbol,.draft-annotation-open .dashicons){
+        color:var(--cel-side-bg,#F5B35E)!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-annotation-open .dashicons::before{color:inherit!important;}
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library :is(.draft-audio-note-actions .button,.draft-audio-add-role,#cel-add-audio,.draft-audio-download,.draft-audio-gear){
+        color:var(--cel-tab-ink,#79502C)!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-annotation-count{
+        background:color-mix(in srgb,var(--cel-side-bg,#F5B35E) 22%,#fff)!important;
+        color:var(--cel-tab-on,#352117)!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-compact[data-version-approved=true] .draft-audio-version-approved{
+        color:#2f6a3b!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-check:checked{
+        background-color:var(--cel-side-bg,#F5B35E)!important;
+        border-color:var(--cel-side-bg,#F5B35E)!important;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-check:checked::before{
+        filter:brightness(0) saturate(100%);
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .draft-audio-library .draft-audio-version-toggle .dashicons-arrow-down-alt2{
+        display:none!important;
+    }
+
     /* Compact header estimates: settings in the upper corner, aligned label/value rows. */
     html body.wp-admin #wpbody-content#wpbody-content .cel-page-header :is(.draft-story-top-progress,.draft-activity-estimate-stack)>.cel-estimate{
         display:grid!important;grid-template-columns:minmax(0,max-content) auto!important;

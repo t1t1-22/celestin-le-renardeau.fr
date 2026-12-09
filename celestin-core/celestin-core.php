@@ -787,6 +787,36 @@ final class Celestin_Core {
           }
         }
 
+        // Preserve the real form controls and their listeners while pinning the second menu.
+        if(page==='cel-organisation-drafts'){
+          const setupAdaptationPin=()=>{
+            const panel=wrap.querySelector('.draft-audio-panel'),header=wrap.querySelector('.cel-page-header'),tabs=panel?.querySelector('.draft-adaptation-nav');
+            if(!panel||!header||!tabs||tabs.dataset.celPinReady)return;
+            tabs.dataset.celPinReady='1';
+            const spacer=document.createElement('div');spacer.className='cel-adaptation-nav-spacer';spacer.setAttribute('aria-hidden','true');tabs.before(spacer);
+            let pinned=false,frame=0;
+            const update=()=>{
+              frame=0;
+              const h=header.getBoundingClientRect(),r=(pinned?spacer:tabs).getBoundingClientRect();
+              const enabled=!panel.classList.contains('cel-adaptation-inactive')&&!tabs.closest('[inert]');
+              const shouldPin=enabled&&r.width>0&&r.top<h.bottom-2;
+              if(!shouldPin){if(pinned){tabs.classList.remove('cel-adaptation-pinned');spacer.classList.remove('is-pinned');pinned=false;}return;}
+              if(!pinned){spacer.style.setProperty('--cel-adaptation-height',r.height+'px');spacer.classList.add('is-pinned');pinned=true;}
+              const slot=spacer.getBoundingClientRect();
+              tabs.style.setProperty('--cel-adaptation-top',Math.max(0,h.bottom)+'px');
+              tabs.style.setProperty('--cel-adaptation-left',slot.left+'px');
+              tabs.style.setProperty('--cel-adaptation-width',slot.width+'px');
+              tabs.classList.add('cel-adaptation-pinned');
+              const height=tabs.getBoundingClientRect().height+'px';if(spacer.style.getPropertyValue('--cel-adaptation-height')!==height)spacer.style.setProperty('--cel-adaptation-height',height);
+            };
+            const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
+            window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule,{passive:true});
+            if(window.ResizeObserver){const ro=new ResizeObserver(schedule);ro.observe(header);ro.observe(tabs);ro.observe(panel);}
+            new MutationObserver(schedule).observe(panel,{attributes:true,attributeFilter:['class']});
+            schedule();
+          };
+          if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',setupAdaptationPin,{once:true});else requestAnimationFrame(setupAdaptationPin);
+        }
         if(!wrap.querySelector('.cel-story-list-header')){
           const head=wrap.querySelector('h1'),file=url.pathname.split('/').pop();
           const direct=sel=>Array.from(wrap.children).filter(el=>el.matches(sel));
@@ -1808,6 +1838,19 @@ add_action('admin_footer', static function () {
     }
     html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-audio-panel .draft-adaptation-nav{
         position:relative!important;top:auto!important;z-index:0!important;
+    }
+    /* Keep the adaptation menu just below the main sticky banner for the full editor. */
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .cel-adaptation-nav-spacer{
+        display:none;box-sizing:border-box;margin:-1px 0 14px;min-width:0;
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .cel-adaptation-nav-spacer.is-pinned{
+        display:block;height:var(--cel-adaptation-height);
+    }
+    html body.wp-admin #wpbody-content#wpbody-content .cel-drafts .draft-audio-panel .draft-adaptation-nav.cel-adaptation-pinned{
+        position:fixed!important;top:var(--cel-adaptation-top)!important;
+        left:var(--cel-adaptation-left)!important;width:var(--cel-adaptation-width)!important;
+        max-width:none!important;margin:0!important;z-index:190!important;
+        background:#fff!important;box-shadow:0 3px 6px -2px rgba(53,33,23,.18)!important;
     }
     </style><svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute;pointer-events:none"><defs><filter id="cel-logo-powder-ink" color-interpolation-filters="sRGB"><feColorMatrix type="matrix" values="0 0 0 0 0.2078431373  0 0 0 0 0.1294117647  0 0 0 0 0.0901960784  0 0 0 1 0"/></filter></defs></svg>';
 }, PHP_INT_MAX);

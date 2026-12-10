@@ -4701,6 +4701,19 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
     const ids=data.data.suggestions[tax]||[],options=JSON.parse(group.dataset.options||'[]');
     for(const id of ids){const term=options.find(t=>Number(t.id)===Number(id));if(term&&!selected.has(Number(id)))proposed.push({group,term,label:group.dataset.label});}
    }
+   // Infer an unambiguous season from the selected or proposed month.
+   // Equinox/solstice months remain dependent on the story's context.
+   const monthGroup=root.querySelector('.draft-classification .draft-tax-picker[data-tax="cel_book_month"]');
+   const seasonGroup=root.querySelector('.draft-classification .draft-tax-picker[data-tax="cel_book_season"]');
+   const seasonByMonth={janvier:'hiver',fevrier:'hiver',avril:'printemps',mai:'printemps',juillet:'ete',aout:'ete',octobre:'automne',novembre:'automne'};
+   const monthOptions=monthGroup?JSON.parse(monthGroup.dataset.options||'[]'):[];
+   const currentMonth=()=>monthOptions.find(t=>Number(t.id)===Number(monthGroup?.querySelector('.draft-tax-token input')?.value));
+   if(seasonGroup&&!seasonGroup.querySelector('.draft-tax-token')&&!proposed.some(p=>p.group===seasonGroup)){
+    const month=currentMonth()||proposed.find(p=>p.group===monthGroup)?.term;
+    const inferred=month?seasonByMonth[normalize(month.name)]:null;
+    const term=inferred?JSON.parse(seasonGroup.dataset.options||'[]').find(t=>normalize(t.name)===inferred):null;
+    if(term)proposed.push({group:seasonGroup,term,label:seasonGroup.dataset.label,derivedMonthId:month.id});
+   }
    const picker=root.querySelector('.draft-story-character-picker');
    if(picker)for(const id of data.data.suggestions.characters||[]){const input=[...picker.querySelectorAll('input[name="story_characters[]"]')].find(i=>Number(i.value)===Number(id));if(input&&!input.checked)proposed.push({input,term:{name:input.closest('label').querySelector('strong').textContent},label:'Personnage'});}
    status.replaceChildren();
@@ -4714,7 +4727,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    apply.addEventListener('click',()=>{
     if(!unchanged()){status.textContent='Le texte ou le résumé a changé. Relance le classement.';return;}
     let n=0;
-    for(const {group,term,check,input} of checks){if(!check.checked)continue;if(input){if(!input.checked){input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));n++;}continue;}if(group.dataset.tax!=='cel_collection'&&group.querySelector('.draft-tax-token'))continue;if([...group.querySelectorAll('.draft-tax-token input')].some(i=>Number(i.value)===Number(term.id)))continue;group.dispatchEvent(new CustomEvent('cel:classify-choose',{detail:term.id}));n++;}
+    for(const {group,term,check,input,derivedMonthId} of checks){if(!check.checked)continue;if(derivedMonthId&&Number(currentMonth()?.id)!==Number(derivedMonthId))continue;if(input){if(!input.checked){input.checked=true;input.dispatchEvent(new Event('change',{bubbles:true}));n++;}continue;}if(group.dataset.tax!=='cel_collection'&&group.querySelector('.draft-tax-token'))continue;if([...group.querySelectorAll('.draft-tax-token input')].some(i=>Number(i.value)===Number(term.id)))continue;group.dispatchEvent(new CustomEvent('cel:classify-choose',{detail:term.id}));n++;}
     refreshClassification();status.textContent=n?n+' suggestion(s) ajoutée(s).':'Aucune suggestion ajoutée.';
    });
   }catch(e){status.textContent=e.message;}finally{button.disabled=false;}

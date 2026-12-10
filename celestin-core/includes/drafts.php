@@ -5064,7 +5064,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    const body=editor.getBody(),doc=editor.getDoc(),win=doc?.defaultView;
    if(!body||!win?.CSS?.highlights||!win.Highlight)return;
    if(paintedDoc!==doc){
-    const sheet=doc.createElement('style');sheet.textContent='::highlight(cel-audio-tags){color:#2563b8}';
+    const sheet=doc.createElement('style');sheet.textContent='::highlight(cel-audio-tags){color:#2563b8;text-shadow:-0.35px 0 currentColor,0.35px 0 currentColor,0 0.25px currentColor}';
     doc.head.append(sheet);paintedDoc=doc;
    }
    const ranges=[],walker=doc.createTreeWalker(body,win.NodeFilter.SHOW_TEXT);

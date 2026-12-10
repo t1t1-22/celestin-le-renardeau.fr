@@ -5103,23 +5103,23 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  if(audioTagButton){
   const status=root.querySelector('.draft-audio-tag-status');
   const getAudioEditor=()=>window.tinymce?.get('cel_draft_audio');
-  let savedRange=null,savedText='',savedContent='';
+  let savedRange=null,savedText='',savedContent='',savedRangeText='';
   const capture=()=>{
    const editor=getAudioEditor();
-   savedRange=null;savedText='';savedContent='';
+   savedRange=null;savedText='';savedContent='';savedRangeText='';
    if(!editor||editor.isHidden()||!editor.initialized)return;
    const range=editor.selection.getRng();
    if(range.collapsed)return;
    const text=editor.selection.getContent({format:'text'}).trim();
    if(!text)return;
-   savedRange=range.cloneRange();savedText=text;savedContent=editor.getContent();
+   savedRange=range.cloneRange();savedText=text;savedContent=editor.getContent();savedRangeText=range.toString();
   };
   audioTagButton.addEventListener('mousedown',e=>{capture();e.preventDefault();});
   audioTagButton.addEventListener('click',async()=>{
    const editor=getAudioEditor();
    if(!editor||editor.isHidden()||!editor.initialized){status.textContent='Passe en mode Visuel pour ajouter une balise.';return;}
    if(!savedRange)capture();
-   const range=savedRange,text=savedText,content=savedContent;
+   const range=savedRange,text=savedText,content=savedContent,rangeText=savedRangeText;
    savedRange=null;savedText='';savedContent='';
    if(!range||!text){status.textContent='Sélectionne d’abord une phrase ou un passage dans le texte audio.';return;}
    if(text.length>6000){status.textContent='Sélectionne un passage plus court (6 000 caractères maximum).';return;}
@@ -5131,7 +5131,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
     if(!response.ok||!data.success)throw Error(typeof data.data==='string'?data.data:'Balise indisponible.');
     const {tag,placement}=data.data;
     if(!/^\[[a-zA-Z][a-zA-Z0-9 ,'-]{0,78}\]$/.test(tag)||!['before','after'].includes(placement))throw Error('Balise invalide.');
-    if(editor!==getAudioEditor()||editor.isHidden()||editor.getContent()!==content||!editor.getBody().contains(range.startContainer)||!editor.getBody().contains(range.endContainer)||range.toString().trim()!==text)throw Error('Le texte a changé. Sélectionne à nouveau le passage.');
+    if(editor!==getAudioEditor()||editor.isHidden()||editor.getContent()!==content||!editor.getBody().contains(range.startContainer)||!editor.getBody().contains(range.endContainer)||range.toString()!==rangeText)throw Error('Le texte a changé. Sélectionne à nouveau le passage.');
     if(text.includes(tag)){status.textContent='Cette balise est déjà présente dans le passage.';return;}
     editor.focus();
     editor.undoManager.transact(()=>{

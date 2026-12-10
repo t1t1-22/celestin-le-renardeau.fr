@@ -24,6 +24,7 @@ final class Celestin_Drafts {
   add_action('wp_ajax_cel_draft_audio_toggle',[self::class,'audio_toggle']);
   add_action('wp_ajax_cel_draft_proofread',[self::class,'proofread']);
   add_action('wp_ajax_cel_draft_classify',[self::class,'classify_summary']);
+  add_action('wp_ajax_cel_draft_summarize',[self::class,'generate_summary']);
  }
  static function workshop_trash_button($kind,$id,$key='',$restore=false){
   $op=$restore?'restore':'trash';
@@ -1435,6 +1436,32 @@ final class Celestin_Drafts {
   $offset=strlen($zip);$zip.=$central.pack('VvvvvVVv',0x06054b50,0,0,$count,$count,strlen($central),$offset,0);
   self::download_document($zip,$filename.'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
  }
+ static function generate_summary(){
+  if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
+  if(!check_ajax_referer('cel_draft_summarize','nonce',false))wp_send_json_error('Recharge la page.',403);
+  $id=absint($_POST['id']??0);
+  $draft=null;
+  if($id){$draft=self::get($id);if(!$draft||!current_user_can('edit_post',$id))wp_send_json_error('Histoire inaccessible.',403);}
+  $story=isset($_POST['story'])&&is_string($_POST['story'])?wp_unslash($_POST['story']):($draft?$draft->post_content:'');
+  if(strlen($story)>300000||!mb_check_encoding($story,'UTF-8'))wp_send_json_error('Le texte de l’histoire est trop long ou invalide.',400);
+  $story=trim(wp_strip_all_tags($story));
+  if($story===''||mb_strlen($story,'UTF-8')>45000)wp_send_json_error('Renseigne le texte de l’histoire (45 000 caractères maximum).',400);
+  $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
+  $token=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_TOKEN'));
+  if($bridge===''||$token==='')wp_send_json_error('Le pont Chaty doit être configuré sur le serveur.',503);
+  $response=wp_remote_post($bridge,['timeout'=>115,'redirection'=>0,'limit_response_size'=>262144,'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json'],'body'=>wp_json_encode(['text'=>$story,'mode'=>'summarize'])]);
+  if(is_wp_error($response))wp_send_json_error('Chaty : connexion au pont Codex impossible.',502);
+  $http=wp_remote_retrieve_response_code($response);
+  if($http!==200){
+   $message=match($http){400=>'Le pont Codex a refusé la génération du résumé. Vérifie que le pont est à jour.',403=>'Le pont Codex a refusé l’authentification.',503=>'Chaty est déjà occupé par une autre analyse.',504=>'Chaty a dépassé le délai maximal.',default=>'Le pont Codex a renvoyé une erreur.'};
+   wp_send_json_error('Chaty : '.$message.' (HTTP '.$http.')',502);
+  }
+  $result=json_decode(wp_remote_retrieve_body($response),true);
+  if(($result['mode']??'')!=='summarize'||!is_string($result['summary']??null))wp_send_json_error('Réponse de résumé invalide.',502);
+  $summary=trim(sanitize_textarea_field($result['summary']));
+  if($summary===''||mb_strlen($summary,'UTF-8')>2000)wp_send_json_error('Le résumé reçu est vide ou trop long.',502);
+  wp_send_json_success(['summary'=>$summary]);
+ }
  static function classify_summary(){
   if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
   if(!check_ajax_referer('cel_draft_classify','nonce',false))wp_send_json_error('Recharge la page.',403);
@@ -2031,6 +2058,12 @@ final class Celestin_Drafts {
 @media(max-width:782px){.cel-drafts .draft-story-topline.draft-story-title-card{top:0}}
 
 .cel-drafts .draft-writing-identity{margin-top:0}
+.cel-drafts .draft-summary-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px}
+.cel-drafts .draft-summary-head>label{margin:0}
+.cel-drafts .draft-summary-head .draft-summary-ai.button{min-height:26px;line-height:24px;padding:0 8px;border-color:transparent;background:#f5ece1;color:#75421f;font-size:11px;border-radius:6px}
+.cel-drafts .draft-summary-status{margin:6px 0;padding:8px;border-radius:6px;background:#faf4eb;color:#75421f;white-space:pre-wrap}
+.cel-drafts .draft-summary-status[hidden]{display:none}
+.cel-drafts .draft-summary-status .draft-summary-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .cel-drafts .draft-writing-identity #draft-common-summary{display:block;width:100%;height:auto;min-height:72px;max-height:none;box-sizing:border-box;overflow-y:hidden;resize:none;line-height:1.5}
 @media(max-width:600px){.cel-drafts .draft-story-title-card{padding:10px 12px;gap:8px}.cel-drafts .draft-story-title-card .draft-title-with-play{flex-basis:100%}.cel-drafts .draft-story-title-card .draft-story-top-progress{margin-left:0}.cel-drafts .draft-story-title-card .draft-format-icons{justify-content:flex-start}}
 
@@ -2396,7 +2429,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   }
   echo '<div class="draft-heading'.($tab==='activities'?' draft-activities-icons-only':'').'"><div class="draft-title-field">';
   if(in_array($tab,['original','audio'],true)){
-   echo '<div class="draft-writing-identity"><label for="draft-common-summary">Résumé de l’histoire</label><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><span class="draft-identity-actions"><button type="button" class="button draft-classify-ai" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_classify')).'">✨ Préremplir</button><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></span></div><p class="draft-classify-status" role="status" hidden></p><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div></div>';
+   echo '<div class="draft-writing-identity"><div class="draft-summary-head"><label for="draft-common-summary">Résumé de l’histoire</label><button type="button" class="button draft-summary-ai" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_summarize')).'" title="Générer le résumé à partir du texte original">✨ Générer le résumé</button></div><textarea id="draft-common-summary" name="summary" rows="3" placeholder="Résumé de l’histoire…">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-summary-status" role="status" hidden></div><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><span class="draft-identity-actions"><button type="button" class="button draft-classify-ai" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_classify')).'">✨ Préremplir</button><button type="button" class="button draft-identity-open" aria-haspopup="dialog"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span> Modifier</button></span></div><p class="draft-classify-status" role="status" hidden></p><div class="draft-writing-tags" aria-label="Classement de l’histoire"></div></div></div>';
   }
   if($tab==='audio'){
    echo '<fieldset id="draft-section-files" class="draft-audio-library-fields" role="tabpanel" aria-label="Fichiers audio et notes" hidden '.disabled(!$enabled,true,false).'>';
@@ -2477,7 +2510,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   }
   if($tab==='audio'||$tab==='book'){
    echo '<section id="draft-section-text" class="draft-subpanel" role="tabpanel"><div class="draft-editorial-toolbar">';
-   if($tab==='book')echo '<div class="bk-grid" id="cel-book-writing"><div class="bk-card"><label>Résumé de l’histoire<textarea id="draft-common-summary" name="summary">'.esc_textarea($d['summary']??'').'</textarea></label><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><span class="draft-identity-actions"><button type="button" class="button draft-classify-ai" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_classify')).'">✨ Préremplir</button><button type="button" class="button draft-identity-open">Modifier</button></span></div><p class="draft-classify-status" role="status" hidden></p><div class="draft-writing-tags"></div></div></div><div id="cel-book-writing-steps"></div></div><div class="bk-scene-toolbar" id="cel-book-scene-toolbar"><button type="button" class="button" data-bk-mark="start">Début de scène</button></div>';echo '</div><div class="draft-text-next" aria-live="polite"'.($tab==='audio'?' hidden':'').'></div>';
+   if($tab==='book')echo '<div class="bk-grid" id="cel-book-writing"><div class="bk-card"><div class="draft-summary-head"><label for="draft-common-summary">Résumé de l’histoire</label><button type="button" class="button draft-summary-ai" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_summarize')).'" title="Générer le résumé à partir du texte original">✨ Générer le résumé</button></div><textarea id="draft-common-summary" name="summary">'.esc_textarea($d['summary']??'').'</textarea><div class="draft-summary-status" role="status" hidden></div><div class="draft-identity-classification-box"><div class="draft-identity-summary-head"><strong>Classement de l’histoire</strong><span class="draft-identity-actions"><button type="button" class="button draft-classify-ai" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_classify')).'">✨ Préremplir</button><button type="button" class="button draft-identity-open">Modifier</button></span></div><p class="draft-classify-status" role="status" hidden></p><div class="draft-writing-tags"></div></div></div><div id="cel-book-writing-steps"></div></div><div class="bk-scene-toolbar" id="cel-book-scene-toolbar"><button type="button" class="button" data-bk-mark="start">Début de scène</button></div>';echo '</div><div class="draft-text-next" aria-live="polite"'.($tab==='audio'?' hidden':'').'></div>';
    if(empty($d[$tab]))echo '<button name="operation" value="copy" class="button">Dupliquer le texte original</button>';
    self::editor($d[$tab]??'',$tab);
    echo '<label>Annotations et commentaires<textarea name="notes">'.esc_textarea($d[$tab.'_notes']??'').'</textarea></label>';
@@ -4679,6 +4712,34 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   identityDialog.addEventListener('close',refreshClassification);
  }
 
+ root.querySelectorAll('.draft-summary-ai').forEach(button=>button.addEventListener('click',async()=>{
+  const field=root.querySelector('#draft-common-summary'),status=button.closest('.draft-summary-head')?.parentElement.querySelector('.draft-summary-status');
+  if(!field||!status)return;
+  const original=root.querySelector('#cel_draft_original');
+  const readStory=()=>{const editor=original?window.tinymce?.get(original.id):null;return original?(editor&&!editor.isHidden()?editor.getContent({format:'text'}):original.value):null;};
+  const story=readStory(),initial=field.value,id=root.querySelector('#cel-story-edit-form input[name=id]')?.value||'0';
+  const unchanged=()=>field.value===initial&&readStory()===story;
+  status.hidden=false;
+  if((story!==null&&!story.trim())||(story===null&&!Number(id))){status.textContent='Renseigne le texte original de l’histoire avant de générer son résumé.';return;}
+  button.disabled=true;status.textContent='Chaty rédige le résumé…';
+  try{
+   const body=new URLSearchParams({action:'cel_draft_summarize',nonce:button.dataset.nonce,id});if(story!==null)body.set('story',story);
+   const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body});
+   const data=await response.json();if(!response.ok||!data.success||typeof data.data?.summary!=='string')throw Error(typeof data.data==='string'?data.data:'Résumé indisponible.');
+   if(!unchanged()){status.textContent='Le texte ou le résumé a changé. Relance la génération.';return;}
+   const applySummary=()=>{
+    if(!unchanged()){status.textContent='Le texte ou le résumé a changé. Relance la génération.';return;}
+    field.value=data.data.summary;field.dispatchEvent(new Event('input',{bubbles:true}));field.dispatchEvent(new Event('change',{bubbles:true}));
+    status.textContent='Résumé ajouté. Tu peux encore le modifier.';
+   };
+   if(!initial.trim()){applySummary();return;}
+   status.textContent=data.data.summary;
+   const actions=document.createElement('div');actions.className='draft-summary-actions';
+   const accept=document.createElement('button');accept.type='button';accept.className='button button-primary';accept.textContent='Remplacer le résumé';accept.addEventListener('click',applySummary);
+   const cancel=document.createElement('button');cancel.type='button';cancel.className='button';cancel.textContent='Conserver mon résumé';cancel.addEventListener('click',()=>{status.replaceChildren();status.hidden=true;});
+   actions.append(accept,cancel);status.append(actions);
+  }catch(e){status.textContent=e.message;}finally{button.disabled=false;}
+ }));
  root.querySelectorAll('.draft-classify-ai').forEach(button=>button.addEventListener('click',async()=>{
   const box=button.closest('.draft-identity-classification-box'),status=box.querySelector('.draft-classify-status'),field=root.querySelector('#draft-common-summary');
   const original=root.querySelector('#cel_draft_original'),editor=original?window.tinymce?.get(original.id):null;

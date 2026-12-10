@@ -25,6 +25,7 @@ final class Celestin_Drafts {
   add_action('wp_ajax_cel_draft_proofread',[self::class,'proofread']);
   add_action('wp_ajax_cel_draft_classify',[self::class,'classify_summary']);
   add_action('wp_ajax_cel_draft_summarize',[self::class,'generate_summary']);
+  add_action('wp_ajax_cel_draft_audio_tag',[self::class,'generate_audio_tag']);
  }
  static function workshop_trash_button($kind,$id,$key='',$restore=false){
   $op=$restore?'restore':'trash';
@@ -1436,6 +1437,28 @@ final class Celestin_Drafts {
   $offset=strlen($zip);$zip.=$central.pack('VvvvvVVv',0x06054b50,0,0,$count,$count,strlen($central),$offset,0);
   self::download_document($zip,$filename.'.docx','application/vnd.openxmlformats-officedocument.wordprocessingml.document');
  }
+ static function generate_audio_tag(){
+  if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
+  if(!check_ajax_referer('cel_draft_audio_tag','nonce',false))wp_send_json_error('Recharge la page.',403);
+  $id=absint($_POST['id']??0);
+  if($id&&(!self::get($id)||!current_user_can('edit_post',$id)))wp_send_json_error('Histoire inaccessible.',403);
+  $text=is_string($_POST['text']??null)?trim(wp_unslash($_POST['text'])):'';
+  if($text===''||strlen($text)>24000||!mb_check_encoding($text,'UTF-8')||mb_strlen($text,'UTF-8')>6000)wp_send_json_error('Sélectionne un passage de 6 000 caractères maximum.',400);
+  $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
+  $token=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_TOKEN'));
+  if($bridge===''||$token==='')wp_send_json_error('Le pont Chaty doit être configuré sur le serveur.',503);
+  $response=wp_remote_post($bridge,['timeout'=>65,'redirection'=>0,'limit_response_size'=>65536,'headers'=>['Authorization'=>'Bearer '.$token,'Content-Type'=>'application/json'],'body'=>wp_json_encode(['text'=>$text,'mode'=>'audio_tag'])]);
+  if(is_wp_error($response))wp_send_json_error('Chaty : connexion au pont Codex impossible.',502);
+  $http=wp_remote_retrieve_response_code($response);
+  if($http!==200){
+   $message=match($http){400=>'Le pont Codex a refusé la demande. Vérifie que le pont est à jour.',403=>'Le pont Codex a refusé l’authentification.',503=>'Chaty est déjà occupé par une autre analyse.',504=>'Chaty a dépassé le délai maximal.',default=>'Le pont Codex a renvoyé une erreur.'};
+   wp_send_json_error('Chaty : '.$message.' (HTTP '.$http.')',502);
+  }
+  $result=json_decode(wp_remote_retrieve_body($response),true);
+  $tag=$result['tag']??null;$placement=$result['placement']??null;
+  if(($result['mode']??'')!=='audio_tag'||!is_string($tag)||!preg_match('/^\[[a-zA-Z][a-zA-Z0-9 ,\x27-]{0,78}\]$/D',$tag)||!in_array($placement,['before','after'],true))wp_send_json_error('Chaty a renvoyé une balise audio invalide.',502);
+  wp_send_json_success(['tag'=>$tag,'placement'=>$placement]);
+ }
  static function generate_summary(){
   if(!current_user_can('manage_options'))wp_send_json_error('Accès refusé.',403);
   if(!check_ajax_referer('cel_draft_summarize','nonce',false))wp_send_json_error('Recharge la page.',403);
@@ -1637,7 +1660,7 @@ final class Celestin_Drafts {
   </aside>
   <?php
  }
- static function editor($value,$key){echo '<div class="draft-writing-workspace"><div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><div class="draft-editor-zoom" role="group" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-out" title="Dézoomer" aria-label="Dézoomer">−</button><input type="range" class="draft-zoom-range" min="25" max="150" step="5" value="100" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-in" title="Zoomer" aria-label="Zoomer">+</button><button type="button" class="button draft-zoom-reset" title="Revenir à 100 %">100 %</button><button type="button" class="button draft-zoom-fit" title="Adapter à la largeur de la page" aria-label="Adapter à la largeur"><span class="dashicons dashicons-editor-expand" aria-hidden="true"></span></button></div><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'" data-export-url="'.esc_url(admin_url('admin-ajax.php','relative')).'"><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> Exporter en PDF</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><span class="draft-editor-stats"><span class="draft-page-count">1 page</span><span class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'">0 mot</span><span class="draft-line-count">0 ligne</span>'.($key==='book'?'<span class="draft-scene-count" aria-live="polite">0 scène</span>':'').'</span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button>'.($key==='book'?'<button type="button" class="button" data-bk-scene-list><span class="dashicons dashicons-list-view" aria-hidden="true"></span> Liste des scènes</button>':'').'</div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['extended_valid_elements'=>'span[class|style|id|data-scene-id]','browser_spellcheck'=>true,'contextmenu'=>false,'wordpress_adv_hidden'=>false,'toolbar1'=>'formatselect,bold,italic,bullist,numlist,blockquote,alignleft,aligncenter,alignright,link,wp_more,fullscreen','toolbar2'=>'strikethrough,hr,forecolor,pastetext,removeformat,charmap,outdent,indent,undo,redo,wp_help','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce .cel-book-scene-marker { color:#2563b8 !important; font-weight:700 !important; display:block !important; text-align:center !important; margin:8px 0; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '</div>';}
+ static function editor($value,$key){echo '<div class="draft-writing-workspace"><div class="cel-draft-font-control"><label for="cel-draft-font">Police de rédaction</label><select id="cel-draft-font"><option value="default">Police actuelle</option><option value="agenda">Agenda</option><option value="arial">Arial</option></select><label class="draft-spell-control"><input type="checkbox" id="cel-draft-spell" checked> Correcteur français</label><div class="draft-editor-zoom" role="group" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-out" title="Dézoomer" aria-label="Dézoomer">−</button><input type="range" class="draft-zoom-range" min="25" max="150" step="5" value="100" aria-label="Zoom de la page"><button type="button" class="button draft-zoom-in" title="Zoomer" aria-label="Zoomer">+</button><button type="button" class="button draft-zoom-reset" title="Revenir à 100 %">100 %</button><button type="button" class="button draft-zoom-fit" title="Adapter à la largeur de la page" aria-label="Adapter à la largeur"><span class="dashicons dashicons-editor-expand" aria-hidden="true"></span></button></div><span class="draft-export-actions" data-export-tab="'.esc_attr($key).'" data-export-nonce="'.esc_attr(wp_create_nonce('cel_draft_export')).'" data-export-url="'.esc_url(admin_url('admin-ajax.php','relative')).'"><button type="button" class="button" data-export-format="pdf"><span class="dashicons dashicons-pdf" aria-hidden="true"></span> Exporter en PDF</button></span></div><div class="draft-page-tools"><span class="dashicons dashicons-media-document" aria-hidden="true"></span><span class="draft-editor-stats"><span class="draft-page-count">1 page</span><span class="cel-wordcount" data-editor="cel_draft_'.esc_attr($key).'">0 mot</span><span class="draft-line-count">0 ligne</span>'.($key==='book'?'<span class="draft-scene-count" aria-live="polite">0 scène</span>':'').'</span><button type="button" class="button draft-page-prev" aria-label="Page précédente">‹</button><label>Page <input type="number" class="draft-page-number" min="1" value="1" aria-label="Aller à la page"></label><button type="button" class="button draft-page-next" aria-label="Page suivante">›</button><button type="button" class="button draft-page-go">Aller</button><button type="button" class="button draft-find">Rechercher dans le texte</button>'.($key==='audio'?'<button type="button" class="button draft-audio-tag-ai" data-nonce="'.esc_attr(wp_create_nonce('cel_draft_audio_tag')).'" title="Sélectionne un passage puis demande à Chaty une balise ElevenLabs">✨ Chaty · Trouver une balise</button><span class="draft-audio-tag-status" role="status" aria-live="polite"></span>':'').($key==='book'?'<button type="button" class="button" data-bk-scene-list><span class="dashicons dashicons-list-view" aria-hidden="true"></span> Liste des scènes</button>':'').'</div>';wp_editor($value,'cel_draft_'.$key,['textarea_name'=>$key,'media_buttons'=>false,'textarea_rows'=>18,'teeny'=>false,'quicktags'=>true,'tinymce'=>['extended_valid_elements'=>'span[class|style|id|data-scene-id]','browser_spellcheck'=>true,'contextmenu'=>false,'wordpress_adv_hidden'=>false,'toolbar1'=>'formatselect,bold,italic,bullist,numlist,blockquote,alignleft,aligncenter,alignright,link,wp_more,fullscreen','toolbar2'=>'strikethrough,hr,forecolor,pastetext,removeformat,charmap,outdent,indent,undo,redo,wp_help','content_style'=>'html { background:#ebe5de; } body#tinymce { width: min(794px, calc(100% - 24px)); max-width:794px; margin: 0 auto; padding: 68px 76px; box-sizing:border-box; font-size:16px; line-height:1.45; color:#302820; background: white; overflow-wrap:break-word; box-shadow:0 2px 12px #50382016; } body#tinymce .cel-book-scene-marker { color:#2563b8 !important; font-weight:700 !important; display:block !important; text-align:center !important; margin:8px 0; } body#tinymce p { margin:0 0 7px; } body#tinymce ul,body#tinymce ol { margin:0 0 7px; } @media(max-width:650px){body#tinymce{padding:24px;width:calc(100% - 12px);}}']]);echo '</div>';}
  static function classification_panel($d,$expanded=false){
   $groups=[];$filled=0;
   $taxonomyOrder=self::taxonomies();if($expanded)$taxonomyOrder=['cel_book_event'=>'Événement','cel_collection'=>'Thèmes','cel_book_season'=>'Saison','cel_book_collection'=>'Collection','cel_book_age'=>'Tranche d’âge','cel_book_month'=>'Mois'];
@@ -2058,6 +2081,9 @@ final class Celestin_Drafts {
 @media(max-width:782px){.cel-drafts .draft-story-topline.draft-story-title-card{top:0}}
 
 .cel-drafts .draft-writing-identity{margin-top:0}
+.cel-drafts .draft-audio-tag-ai.button{background:#f5ece1;color:#75421f;border-color:#e1d5c7;border-radius:6px}
+.cel-drafts .draft-audio-tag-status{font-size:11px;color:#75421f;flex-basis:100%}
+.cel-drafts .draft-audio-tag-status:empty{display:none}
 .cel-drafts .draft-summary-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:5px}
 .cel-drafts .draft-summary-head>label{margin:0}
 .cel-drafts .draft-summary-head .draft-summary-ai.button{min-height:26px;line-height:24px;padding:0 8px;border-color:transparent;background:#f5ece1;color:#75421f;font-size:11px;border-radius:6px}
@@ -5026,11 +5052,104 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    if(font.parentElement!==controls){if(label)controls.append(label);controls.append(font,spell);}if(zoom&&zoom.parentElement!==controls)controls.append(zoom);const sceneTools=root.querySelector('#cel-book-scene-toolbar');if(sceneTools)controls.prepend(sceneTools);controls.hidden=false;
   }
  }
+ // Use a paint-only CSS highlight; the saved HTML and copied script never contain color markup.
+ const audioTagEditors=new WeakSet();
+ function bindAudioTags(editor){
+  if(editor.id!=='cel_draft_audio'||audioTagEditors.has(editor))return;
+  audioTagEditors.add(editor);
+  let frame=0,paintedDoc=null;
+  const paint=()=>{
+   frame=0;
+   if(!editor.initialized||editor.isHidden())return;
+   const body=editor.getBody(),doc=editor.getDoc(),win=doc?.defaultView;
+   if(!body||!win?.CSS?.highlights||!win.Highlight)return;
+   if(paintedDoc!==doc){
+    const sheet=doc.createElement('style');sheet.textContent='::highlight(cel-audio-tags){color:#2563b8}';
+    doc.head.append(sheet);paintedDoc=doc;
+   }
+   const ranges=[],walker=doc.createTreeWalker(body,win.NodeFilter.SHOW_TEXT);
+   let nodes=[],block=null;
+   const flush=()=>{
+    if(!nodes.length)return;
+    const value=nodes.map(n=>n.data).join('');
+    for(const match of value.matchAll(/\[[^\[\]\r\n]+\]/g)){
+     const start=match.index,end=start+match[0].length;
+     let cursor=0,first=null,last=null;
+     for(const n of nodes){
+      const next=cursor+n.length;
+      if(!first&&start<next)first=[n,start-cursor];
+      if(end<=next){last=[n,end-cursor];break;}
+      cursor=next;
+     }
+     if(first&&last){const range=doc.createRange();range.setStart(...first);range.setEnd(...last);ranges.push(range);}
+    }
+    nodes=[];
+   };
+   for(let node=walker.nextNode();node;node=walker.nextNode()){
+    const parent=node.parentElement;if(!parent||parent.closest('script,style,[data-mce-bogus]'))continue;
+    const nextBlock=parent.closest('p,div,li,blockquote,h1,h2,h3,h4,h5,h6,td,th,pre')||body;
+    if(nextBlock!==block){flush();block=nextBlock;}
+    nodes.push(node);
+   }
+   flush();
+   win.CSS.highlights.set('cel-audio-tags',new win.Highlight(...ranges));
+  };
+  const schedule=()=>{if(!frame)frame=requestAnimationFrame(paint);};
+  editor.on('init SetContent change input keyup Paste Undo Redo NodeChange Show',schedule);
+  editor.on('remove',()=>{if(frame)cancelAnimationFrame(frame);paintedDoc?.defaultView?.CSS?.highlights?.delete('cel-audio-tags');});
+  schedule();
+ }
+ const audioTagButton=root.querySelector('.draft-audio-tag-ai');
+ if(audioTagButton){
+  const status=root.querySelector('.draft-audio-tag-status');
+  const getAudioEditor=()=>window.tinymce?.get('cel_draft_audio');
+  let savedRange=null,savedText='',savedContent='';
+  const capture=()=>{
+   const editor=getAudioEditor();
+   savedRange=null;savedText='';savedContent='';
+   if(!editor||editor.isHidden()||!editor.initialized)return;
+   const range=editor.selection.getRng();
+   if(range.collapsed)return;
+   const text=editor.selection.getContent({format:'text'}).trim();
+   if(!text)return;
+   savedRange=range.cloneRange();savedText=text;savedContent=editor.getContent();
+  };
+  audioTagButton.addEventListener('mousedown',e=>{capture();e.preventDefault();});
+  audioTagButton.addEventListener('click',async()=>{
+   const editor=getAudioEditor();
+   if(!editor||editor.isHidden()||!editor.initialized){status.textContent='Passe en mode Visuel pour ajouter une balise.';return;}
+   if(!savedRange)capture();
+   const range=savedRange,text=savedText,content=savedContent;
+   savedRange=null;savedText='';savedContent='';
+   if(!range||!text){status.textContent='Sélectionne d’abord une phrase ou un passage dans le texte audio.';return;}
+   if(text.length>6000){status.textContent='Sélectionne un passage plus court (6 000 caractères maximum).';return;}
+   audioTagButton.disabled=true;status.textContent='Chaty recherche la balise adaptée…';
+   try{
+    const id=root.querySelector('#cel-story-edit-form input[name=id]')?.value||'0';
+    const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',body:new URLSearchParams({action:'cel_draft_audio_tag',nonce:audioTagButton.dataset.nonce,id,text})});
+    const data=await response.json();
+    if(!response.ok||!data.success)throw Error(typeof data.data==='string'?data.data:'Balise indisponible.');
+    const {tag,placement}=data.data;
+    if(!/^\[[a-zA-Z][a-zA-Z0-9 ,'-]{0,78}\]$/.test(tag)||!['before','after'].includes(placement))throw Error('Balise invalide.');
+    if(editor!==getAudioEditor()||editor.isHidden()||editor.getContent()!==content||!editor.getBody().contains(range.startContainer)||!editor.getBody().contains(range.endContainer)||range.toString().trim()!==text)throw Error('Le texte a changé. Sélectionne à nouveau le passage.');
+    if(text.includes(tag)){status.textContent='Cette balise est déjà présente dans le passage.';return;}
+    editor.focus();
+    editor.undoManager.transact(()=>{
+     range.collapse(placement==='before');
+     editor.selection.setRng(range);
+     editor.insertContent(placement==='before'?tag+' ': ' '+tag);
+    });
+    editor.nodeChanged();editor.fire('change');editor.save();
+    status.textContent='Balise ajoutée : '+tag+' · Annulable avec Ctrl+Z ou Cmd+Z.';
+   }catch(e){status.textContent=e.message;}finally{audioTagButton.disabled=false;}
+  });
+ }
  function bindDraftEditors(){
   integrateDraftToolbar();
   if(!window.tinymce)return;
   root.querySelectorAll('.cel-wordcount').forEach(marker=>{
    const editor=tinymce.get(marker.dataset.editor);
+   if(editor)bindAudioTags(editor);
    if(!editor||resizeBoundEditors.has(editor))return;
    resizeBoundEditors.add(editor);
    editor.on('init SetContent change input keyup Paste Undo Redo NodeChange',scheduleDraftResize);

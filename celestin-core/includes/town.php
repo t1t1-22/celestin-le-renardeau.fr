@@ -8,6 +8,7 @@ final class Celestin_Town {
   add_action('admin_menu',[__CLASS__,'menu'],20);
   add_action('admin_enqueue_scripts',static function($hook){if(isset($_GET['page'])&&$_GET['page']==='cel-town')wp_enqueue_media();});
   add_action('admin_post_cel_town_settings',[__CLASS__,'save_settings']);
+  add_action('wp_ajax_cel_town_settings',[__CLASS__,'save_settings']);
   add_action('wp_ajax_cel_character_album_save',[__CLASS__,'save_album_ajax']);
  }
  static function menu(){add_submenu_page('celestin-core','Fleuriville','Fleuriville','manage_options','cel-town',[__CLASS__,'settings']);}
@@ -27,7 +28,9 @@ final class Celestin_Town {
  static function save_settings(){
   if(!current_user_can('manage_options'))wp_die('Accès refusé');
   check_admin_referer('cel_town_settings');
+        if(wp_doing_ajax()&&($_POST['cel_settings_complete']??'')!=='1')wp_send_json_error(['message'=>'Données incomplètes. Aucun changement enregistré.'],400);
   update_option('cel_town',['intro'=>sanitize_textarea_field(wp_unslash($_POST['intro']??'')),'hero'=>esc_url_raw(wp_unslash($_POST['hero']??'')),'map'=>esc_url_raw(wp_unslash($_POST['map']??''))]);
+        if(wp_doing_ajax())wp_send_json_success(['saved'=>true]);
   wp_safe_redirect(admin_url('admin.php?page=cel-town&updated=1'));exit;
  }
  static function boxes(){

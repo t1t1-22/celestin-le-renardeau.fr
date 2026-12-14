@@ -1752,7 +1752,7 @@ final class Celestin_Drafts {
 .cel-drafts .draft-format-icons{display:inline-flex;gap:6px;align-items:center;flex:none;flex-wrap:wrap}.cel-drafts .draft-format-icon[data-tone=neutral]{background:#f5eee6;color:#75421f}.cel-drafts .draft-card-link>.draft-format-icons{margin:4px 0 10px}.cel-drafts .draft-card-link>.draft-status{align-self:flex-start}.cel-drafts .draft-format-icon{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:8px;background:#eee;color:#777}.cel-drafts .draft-format-icon[data-tone=green]{background:#e5f5e8;color:#2f6a3b}.cel-drafts .draft-format-icon[data-tone=orange]{background:#fff0df;color:#a85722}.cel-drafts .draft-format-icon[data-tone=gray]{background:#efefef;color:#777}.cel-drafts .draft-adaptation-toggle{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;background:#faf5ee;border:1px solid #e8dfd3;border-radius:10px;margin-bottom:12px}.cel-drafts .draft-adaptation-hint{font-size:12px;color:#786354}.cel-drafts #cel-adaptation-fields{border:0;margin:0;padding:0;min-width:0}.cel-drafts #cel-adaptation-fields:disabled{opacity:.42;pointer-events:none}.cel-drafts .draft-adaptation-progress{margin:0 0 14px}.cel-drafts .draft-adaptation-progress label{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
 .cel-drafts .draft-title-with-play{display:flex;align-items:center;gap:12px}.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon:has(small){padding:8px 12px;gap:7px;min-height:36px;box-sizing:border-box}.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon small{font-size:19px;font-weight:700;line-height:1.2}.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon .dashicons{font-size:25px;width:25px;height:25px}.cel-drafts .draft-stable-header .draft-title-with-play .draft-format-icon svg{width:25px;height:25px}.cel-drafts .draft-title-with-play input{min-width:0;flex:1}
 .cel-drafts .draft-quick-play{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border:0;border-radius:50%;background:#a85722;color:white;cursor:pointer}.cel-drafts .draft-quick-play:hover{background:#87421b}.cel-drafts .draft-quick-play:focus-visible{outline:2px solid #a85722;outline-offset:3px}
-.cel-drafts .draft-audio-annotations{margin:12px 0;padding:12px;background:#fcf8f3;border:1px solid #eadfd3;border-radius:10px}.cel-drafts .draft-annotation-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#75421f}.cel-drafts .draft-audio-time{font-variant-numeric:tabular-nums;margin-left:auto}.cel-drafts .draft-annotation{display:grid;grid-template-columns:65px minmax(0,1fr) auto 34px;gap:8px;align-items:center;margin-top:8px}.cel-drafts .draft-annotation textarea{margin:0!important;min-height:44px!important}.cel-drafts .draft-annotation-done{white-space:nowrap}.cel-drafts .draft-annotation:has(.draft-annotation-done input:checked){opacity:.6;background:#e5f5e8;border-radius:8px}.cel-drafts .draft-annotation-seek{font-variant-numeric:tabular-nums}.cel-drafts .draft-annotation-head .dashicons{vertical-align:middle}@media(max-width:650px){.cel-drafts .draft-annotation{grid-template-columns:65px 1fr}.cel-drafts .draft-annotation-done{grid-column:2}}
+.cel-drafts .draft-annotation-save-state{min-height:1.4em;font-size:12px;color:#75421f;margin:8px 0 0}.cel-drafts .draft-annotation-save-state[data-state=saved]{color:#326b45}.cel-drafts .draft-annotation-save-state[data-state=error]{color:#b42328;font-weight:600}.cel-drafts .draft-audio-annotations{margin:12px 0;padding:12px;background:#fcf8f3;border:1px solid #eadfd3;border-radius:10px}.cel-drafts .draft-annotation-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#75421f}.cel-drafts .draft-audio-time{font-variant-numeric:tabular-nums;margin-left:auto}.cel-drafts .draft-annotation{display:grid;grid-template-columns:65px minmax(0,1fr) auto 34px;gap:8px;align-items:center;margin-top:8px}.cel-drafts .draft-annotation textarea{margin:0!important;min-height:44px!important}.cel-drafts .draft-annotation-done{white-space:nowrap}.cel-drafts .draft-annotation:has(.draft-annotation-done input:checked){opacity:.6;background:#e5f5e8;border-radius:8px}.cel-drafts .draft-annotation-seek{font-variant-numeric:tabular-nums}.cel-drafts .draft-annotation-head .dashicons{vertical-align:middle}@media(max-width:650px){.cel-drafts .draft-annotation{grid-template-columns:65px 1fr}.cel-drafts .draft-annotation-done{grid-column:2}}
 .cel-drafts .draft-audio-compact{padding:12px!important}.cel-drafts .draft-audio-summary{display:grid;grid-template-columns:30px minmax(140px,1fr) minmax(180px,3fr) 38px 38px;align-items:center;gap:12px}.cel-drafts .draft-audio-symbol{color:#a85722;font-size:26px;width:26px;height:26px}.cel-drafts .draft-audio-title{display:grid;gap:4px;min-width:0}.cel-drafts .draft-audio-title strong{color:#75421f;overflow-wrap:anywhere}.cel-drafts .draft-audio-title .media-name{margin:0;font-size:12px;color:#786354;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cel-drafts .draft-audio-summary audio{margin:0!important;height:38px;min-width:0}.cel-drafts .draft-audio-summary .draft-audio-download,.cel-drafts .draft-audio-gear{width:38px;height:38px;display:grid;place-items:center;margin:0;padding:0}.cel-drafts .draft-audio-edit{border-top:1px solid #eadfd3;margin-top:12px;padding-top:12px}.cel-drafts .draft-audio-edit label{display:block;margin:10px 0}.cel-drafts .draft-audio-edit[hidden]{display:none!important}.cel-drafts .draft-audio-compact .draft-audio-annotations{margin:8px 0 0;padding:7px 10px}.cel-drafts .draft-audio-compact .draft-annotation-head .button{min-height:30px}.cel-drafts .draft-audio-compact .draft-annotation-head strong{font-size:12px}@media(max-width:850px){.cel-drafts .draft-audio-summary{grid-template-columns:26px minmax(0,1fr) 38px 38px}.cel-drafts .draft-audio-summary audio{grid-column:1/-1;grid-row:2}.cel-drafts .draft-audio-summary .draft-audio-download{grid-column:3;grid-row:1}.cel-drafts .draft-audio-gear{grid-column:4;grid-row:1}}
 .cel-drafts .draft-audio-inner{padding:0 15px 15px}.cel-drafts .draft-audio-inner .page-row{background:white;padding:14px}.cel-drafts .draft-audio-inner .media-name{margin-left:8px}.cel-drafts .draft-audio-inner textarea{margin-top:8px}.cel-drafts .draft-audio-inner audio{width:100%;margin-top:10px}.cel-drafts .draft-audio-download{display:inline-flex;align-items:center;gap:6px;margin-left:10px}.cel-drafts .draft-audio-download[hidden],.cel-drafts .draft-file-player[hidden]{display:none!important}.cel-drafts .draft-audio-download .dashicons{font-size:16px;width:16px;height:16px}
 .cel-drafts select.draft-progress-select{font-weight:600;min-width:190px;background-color:#f8efdb;color:#8c6224;border-color:#ead7ae}.cel-drafts select.draft-progress-select[data-status=writing]{background-color:#e8f0fb;color:#355b8c;border-color:#c7d8f3}.cel-drafts select.draft-progress-select[data-status=production]{background-color:#fff0df;color:#9a501d;border-color:#efc79d}.cel-drafts select.draft-progress-select[data-status=review]{background-color:#f1eafa;color:#6f4c89;border-color:#dac8ef}.cel-drafts select.draft-progress-select[data-status=ready]{background-color:#e5f5e8;color:#2f6a3b;border-color:#c5e5cc}.cel-drafts select.draft-progress-select[data-status=published]{background-color:#d0ebd6;color:#245e31;border-color:#b8dfc1}.cel-drafts select.draft-progress-select[data-status=paused]{background-color:#efefef;color:#5f5f5f;border-color:#dbdbdb}
@@ -3780,7 +3780,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    $key=$n.'['.$j.']';$time=max(0,(float)($item['time']??0));$display=sprintf('%02d:%02d',floor($time/60),floor($time)%60);
    echo '<div class="draft-annotation"><input type="hidden" name="'.esc_attr($key.'[time]').'" value="'.esc_attr($time).'"><button type="button" class="button draft-annotation-seek" data-time="'.esc_attr($time).'" title="Écouter à cet instant">'.esc_html($display).'</button><textarea rows="2" name="'.esc_attr($key.'[comment]').'" placeholder="Correction à apporter…">'.esc_textarea($item['comment']??'').'</textarea><label class="draft-annotation-done"><input type="checkbox" name="'.esc_attr($key.'[done]').'" value="1" '.checked(!empty($item['done']),true,false).'> Corrigé</label><button type="button" class="button draft-annotation-remove" aria-label="Supprimer l’annotation">×</button></div>';
   }
-  echo '</div><p class="draft-annotation-empty"'.(!empty($a['annotations'])?' hidden':'').'>Aucune annotation pour le moment.</p><div class="draft-dialog-actions"><button type="button" class="button button-primary draft-file-dialog-close">Fermer</button></div></dialog></div>';
+  echo '</div><p class="draft-annotation-empty"'.(!empty($a['annotations'])?' hidden':'').'>Aucune annotation pour le moment.</p><p class="draft-annotation-save-state" role="status" aria-live="polite"></p><div class="draft-dialog-actions"><button type="button" class="button button-primary draft-file-dialog-close">Enregistrer et fermer</button></div></dialog></div>';
  }
  static function audio_row($i,$a){
   $n='audio_files['.$i.']';$url=!empty($a['id'])?wp_get_attachment_url($a['id']):'';
@@ -4101,12 +4101,12 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const button=e.target.closest('.draft-annotation-open,.draft-annotation-add,.draft-annotation-seek,.draft-annotation-remove,.draft-annotation-play,.draft-file-dialog-close');if(!button)return;
   const row=button.closest('.draft-audio-compact'),player=row?.querySelector('.draft-file-player'),panel=button.closest('.draft-audio-annotations');if(!panel||!player)return;
   const dialog=panel.querySelector('dialog');
-  if(button.matches('.draft-file-dialog-close')){dialog.close();return;}
+  if(button.matches('.draft-file-dialog-close')){panel.dispatchEvent(new CustomEvent('cel:annotation-save-close',{bubbles:true}));return;}
   if(button.matches('.draft-annotation-remove')){button.closest('.draft-annotation').remove();refreshAnnotationCount(panel);panel.dispatchEvent(new Event('change',{bubbles:true}));return;}
   if(button.matches('.draft-annotation-open,.draft-annotation-add')){
    if(button.matches('.draft-annotation-add')&&!player.getAttribute('src')){alert('Choisis d’abord un fichier audio.');return;}
    dialog.querySelector('.draft-dialog-file-name').textContent=row.querySelector('.draft-audio-label').textContent+' · '+row.querySelector('.media-name').textContent;
-   if(!dialog.open)dialog.showModal();syncAnnotationPlayer(row);refreshAnnotationCount(panel);
+   if(!dialog.open){dialog.showModal();panel.dispatchEvent(new CustomEvent('cel:annotation-open',{bubbles:true}));}syncAnnotationPlayer(row);refreshAnnotationCount(panel);
    if(button.matches('.draft-annotation-open'))return;
   }
   if(!player.getAttribute('src')){alert('Choisis d’abord un fichier audio.');return;}
@@ -5552,14 +5552,37 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    ['_wpnonce','id','draft_subsection','action','operation','autosave_complete','draft_creation_token','audio_cover_creation_token'].forEach(k=>stable.delete(k));
    return {payload,key:stable.toString()};
   }
-  function show(state,message){autoIndicator.dataset.state=state;autoIndicator.textContent=message;}
+  function show(state,message){
+   autoIndicator.dataset.state=state;autoIndicator.textContent=message;
+   root.querySelectorAll('.draft-annotation-dialog[open] .draft-annotation-save-state').forEach(el=>{el.dataset.state=state;el.textContent=message;});
+  }
+  const blockingDialog=()=>!!root.querySelector('dialog[open]:not(.draft-annotation-dialog)');
+  root.addEventListener('cel:annotation-open',e=>{
+   const state=e.target.querySelector('.draft-annotation-save-state');if(state){state.dataset.state=autoIndicator.dataset.state||'';state.textContent=autoIndicator.textContent||'Enregistrement automatique actif.';}
+  });
+  const closingAnnotations=new WeakSet();
+  async function saveAnnotationAndClose(dialog){
+   if(!dialog?.open||closingAnnotations.has(dialog))return;
+   closingAnnotations.add(dialog);
+   const buttons=[...dialog.querySelectorAll('.draft-file-dialog-close')];
+   buttons.forEach(b=>b.disabled=true);
+   try{
+    show('saving','Enregistrement des annotations…');
+    if(!await flushAll()){show('error','Annotations non enregistrées. Réessaie avant de fermer.');return;}
+    show('saved','✓ Annotations enregistrées');
+    dialog.close();
+   }catch(error){show('error',error.message||'Annotations non enregistrées. Réessaie.');}
+   finally{closingAnnotations.delete(dialog);buttons.forEach(b=>b.disabled=false);}
+  }
+  root.addEventListener('cel:annotation-save-close',e=>{void saveAnnotationAndClose(e.target.querySelector('.draft-annotation-dialog'));});
+  root.addEventListener('cancel',e=>{if(e.target.matches?.('.draft-annotation-dialog')){e.preventDefault();void saveAnnotationAndClose(e.target);}},true);
   function observe(){
    if(leaving)return;
    const now=snapshot();
    if(saved===null){saved=now.key;observed=now.key;return;}
    if(now.key!==observed){observed=now.key;changedAt=Date.now();if(now.key!==saved&&!inFlight)show('pending','Modifications à enregistrer…');}
    if(now.key===saved&&!inFlight)return;
-   if(!inFlight&&Date.now()-changedAt>=1200&&Date.now()-lastError>=8000&&!root.querySelector('dialog[open]'))void flush();
+   if(!inFlight&&Date.now()-changedAt>=1200&&Date.now()-lastError>=8000&&!blockingDialog())void flush();
   }
   async function flush(manualVersion=false){
    if(inFlight){await inFlight;return flush(manualVersion);}
@@ -5610,9 +5633,9 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const readyEditor=editorMarker&&window.tinymce&&tinymce.get(editorMarker.dataset.editor);
   if(readyEditor&&!readyEditor.initialized)readyEditor.on('init',()=>{if(!changedAt){const initial=snapshot();saved=observed=initial.key;}});
   setInterval(observe,500);
-  autoForm.addEventListener('input',()=>{changedAt=Date.now();});
+  autoForm.addEventListener('input',e=>{changedAt=Date.now();if(e.target.closest('.draft-annotation-dialog'))show('pending','Annotations à enregistrer…');});
   currentStoryInput?.addEventListener('input',()=>{changedAt=Date.now();});
-  autoForm.addEventListener('change',()=>{changedAt=Date.now();if(!root.querySelector('dialog[open]'))setTimeout(observe,0);});
+  autoForm.addEventListener('change',()=>{changedAt=Date.now();if(!blockingDialog())setTimeout(observe,0);});
   autoForm.addEventListener('submit',async e=>{
    if(nativeSubmit||e.defaultPrevented)return;
    const submitter=e.submitter;

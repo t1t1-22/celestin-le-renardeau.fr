@@ -965,6 +965,53 @@ require_once __DIR__ . '/includes/public.php';
 require_once __DIR__ . '/includes/town.php';
 require_once __DIR__ . '/includes/organisation.php';
 require_once __DIR__ . '/includes/drafts.php';
+
+/* Autosave only explicitly supported admin settings forms; never autosubmit publication or deletion. */
+add_action('admin_footer',static function(){
+ if(!current_user_can('manage_options'))return;
+ echo <<<'HTML'
+<script id="cel-settings-autosave">
+
+document.addEventListener('DOMContentLoaded',()=>{
+ const allowed=new Set(['celestin_save_design','cel_town_settings','cel_org_save']);
+ for(const form of document.querySelectorAll('form')){
+  const action=form.querySelector('input[name="action"]')?.value;
+  if(!allowed.has(action))continue;
+  const indicator=document.createElement('span');indicator.className='cel-settings-autosave';indicator.setAttribute('role','status');indicator.setAttribute('aria-live','polite');indicator.style.cssText='display:inline-block;margin:8px 12px;color:#75421f;font-size:12px';
+  const button=form.querySelector('input[type="submit"],button[type="submit"],.button-primary');if(button)button.after(indicator);else form.append(indicator);
+  const snapshot=()=>{const p=new URLSearchParams(new FormData(form));p.delete('new_task');p.delete('cel_active_tab');p.delete('_wp_http_referer');p.sort();return p;};
+  let saved=snapshot().toString(),observed=saved,lastChange=0,lastError=0,busy=null,leaving=false,nativeSubmit=false;
+  const show=(state,msg)=>{indicator.dataset.state=state;indicator.textContent=msg;indicator.style.color=state==='error'?'#b42328':state==='saved'?'#326b45':'#75421f';};
+  show('ready',action==='cel_org_save'?'Enregistrement automatique des tâches existantes':'Enregistrement automatique · paramètres du site');
+  async function flush(){
+   if(busy){await busy;return flush();}
+   const data=snapshot(),key=data.toString();if(key===saved)return true;
+   data.set('cel_settings_complete','1');
+   show('saving','Enregistrement…');
+   busy=(async()=>{try{
+    const response=await fetch(ajaxurl,{method:'POST',credentials:'same-origin',cache:'no-store',body:data});
+    const result=await response.json();if(!response.ok||!result.success)throw Error(result.data?.message||'Enregistrement impossible');
+    saved=key;lastError=0;show(saved===snapshot().toString()?'saved':'pending',saved===snapshot().toString()?'✓ Enregistré à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}):'Modifications à enregistrer…');return true;
+   }catch(error){lastError=Date.now();show('error',error.message||'Enregistrement impossible');return false;}})();
+   try{return await busy;}finally{busy=null;}
+  }
+  async function flushAll(){for(let i=0;i<8;i++){if(!await flush())return false;if(snapshot().toString()===saved)return true;}return false;}
+  function observe(){if(leaving)return;const key=snapshot().toString();if(key!==observed){observed=key;lastChange=Date.now();if(key!==saved)show('pending','Modifications à enregistrer…');}if(key!==saved&&!busy&&Date.now()-lastChange>=1400&&Date.now()-lastError>=8000)void flush();}
+  setInterval(observe,500);
+  form.addEventListener('input',observe);form.addEventListener('change',observe);
+  const hasNewTask=()=>!!form.querySelector('[name="new_task"]')?.value.trim();
+  form.addEventListener('submit',async e=>{if(nativeSubmit)return;e.preventDefault();if(leaving)return;leaving=true;const submitter=e.submitter;try{
+   if(!await flushAll())return;
+   if(action==='cel_org_save'&&hasNewTask()){nativeSubmit=true;form.requestSubmit(submitter||undefined);}
+  }finally{if(!nativeSubmit)leaving=false;}});
+  window.addEventListener('beforeunload',e=>{if(!nativeSubmit&&(busy||snapshot().toString()!==saved||hasNewTask())){e.preventDefault();e.returnValue='';}});
+ }
+});
+
+</script>
+HTML;
+});
+
 Celestin_Core::init();
 register_activation_hook(__FILE__, ['Celestin_Core','activate']);
 register_deactivation_hook(__FILE__, ['Celestin_Core','deactivate']);

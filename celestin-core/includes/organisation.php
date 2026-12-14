@@ -12,6 +12,7 @@ final class Celestin_Organisation {
         add_action('admin_footer',[self::class,'wordpress_dashboard_link']);
 
         add_action('admin_post_cel_org_save',[self::class,'save']);
+        add_action('wp_ajax_cel_org_save',[self::class,'save']);
     }
     static function login_destination($redirect,$requested,$user) {
         if(!($user instanceof WP_User)||!user_can($user,self::CAP))return $redirect;
@@ -163,19 +164,21 @@ final class Celestin_Organisation {
     static function save(): void {
         if(!current_user_can(self::CAP))wp_die('Accès refusé.');
         check_admin_referer('cel_org_save');
+        if(wp_doing_ajax()&&($_POST['cel_settings_complete']??'')!=='1')wp_send_json_error(['message'=>'Données incomplètes. Aucun changement enregistré.'],400);
         $tab=sanitize_key($_POST['tab']??'');
         if(!isset(self::TABS[$tab])||in_array($tab,['dashboard','stats'],true))wp_die('Rubrique invalide.');
         $data=self::data(); $rows=$data[$tab]??[]; $input=wp_unslash($_POST['rows']??[]);
-        foreach($rows as &$r){$v=$input[$r['id']]??[]; if(!is_array($v))continue;
+        foreach($rows as &$r){$v=$input[$r['id']]??null; if(!is_array($v))continue;
             $r['done']=!empty($v['done']);
             $r['name']=sanitize_text_field($v['name']??$r['name']);
             $date=sanitize_text_field($v['date']??''); $r['date']=preg_match('/^\d{4}-\d{2}-\d{2}$/',$date)?$date:'';
             $r['minutes']=max(0,min(100000,(int)($v['minutes']??0)));
             $r['notes']=sanitize_textarea_field($v['notes']??'');
         }unset($r);
-        $name=sanitize_text_field(wp_unslash($_POST['new_task']??''));
+        $name=wp_doing_ajax()?'':sanitize_text_field(wp_unslash($_POST['new_task']??''));
         if($name!=='')$rows[]=['id'=>wp_generate_uuid4(),'name'=>$name,'done'=>false,'date'=>'','minutes'=>0,'notes'=>''];
         $data[$tab]=$rows; update_option(self::OPTION,$data,false);
+        if(wp_doing_ajax())wp_send_json_success(['saved'=>true]);
         wp_safe_redirect(add_query_arg('saved','1',self::url($tab)));exit;
     }
     static function progress(array $rows): array {return [count(array_filter($rows,static fn($r)=>!empty($r['done']))),count($rows)];}

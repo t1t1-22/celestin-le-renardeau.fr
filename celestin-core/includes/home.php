@@ -14,6 +14,7 @@ final class Celestin_Home {
         add_action('admin_enqueue_scripts', [__CLASS__, 'admin_assets']);
         add_action('wp_enqueue_scripts', [__CLASS__, 'assets']);
         add_action('admin_post_celestin_save_design', [__CLASS__, 'save_design']);
+        add_action('wp_ajax_celestin_save_design', [__CLASS__, 'save_design']);
     }
     static function defaults(): array {
         return [
@@ -327,6 +328,7 @@ final class Celestin_Home {
     static function save_design(): void {
         if (!current_user_can('manage_options')) wp_die('Accès refusé.');
         check_admin_referer('celestin_save_design');
+        if(wp_doing_ajax()&&($_POST['cel_settings_complete']??'')!=='1')wp_send_json_error(['message'=>'Données incomplètes. Aucun changement enregistré.'],400);
         $raw=isset($_POST['design'])&&is_array($_POST['design'])?wp_unslash($_POST['design']):[];
         $out=self::options();
         foreach(['logo','footer_logo','hero','footer','story','book','character','city','activity'] as $key) $out[$key]=absint($raw[$key]??$out[$key]??0);
@@ -365,6 +367,7 @@ final class Celestin_Home {
         $allowed_tabs = ['identite', 'reseaux', 'rubriques', 'evenements', 'fleuriville', 'newsletter'];
         $active = isset($_POST['cel_active_tab']) ? sanitize_key(wp_unslash($_POST['cel_active_tab'])) : 'identite';
         if (!in_array($active, $allowed_tabs, true)) $active = 'identite';
+        if(wp_doing_ajax())wp_send_json_success(['saved'=>true]);
         wp_safe_redirect(add_query_arg(['saved' => '1', 'tab' => $active], admin_url('admin.php?page=celestin-design')));
         exit;
     }

@@ -19,7 +19,7 @@ services:
   wordpress:
     build:
       context: .
-      dockerfile: Dockerfile.wordpress
+      dockerfile: docker/wordpress-audio.Dockerfile
     image: celestin-wordpress:php8.3-apache
     restart: unless-stopped
     depends_on:

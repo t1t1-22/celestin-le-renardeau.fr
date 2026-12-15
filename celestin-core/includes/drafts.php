@@ -1129,7 +1129,10 @@ final class Celestin_Drafts {
    $d[$tab.'_notes']=sanitize_textarea_field($v['notes']??'');
    if($tab==='audio'){
     $files=[];foreach((array)($v['audio_files']??[]) as $i=>$a){$a=(array)$a;$mid=self::media($a['id']??0,'audio');if($mid){$annotations=[];foreach((array)($a['annotations']??[]) as $annotation){if(!is_array($annotation))continue;$comment=sanitize_textarea_field($annotation['comment']??'');if($comment==='')continue;$annotations[]=['time'=>max(0,min(86400,(float)($annotation['time']??0))),'comment'=>$comment,'done'=>!empty($annotation['done'])];}usort($annotations,static fn($x,$y)=>$x['time']<=>$y['time']);$fileStatus=sanitize_key($a['status']??'todo');$role=sanitize_key($a['role']??'other');$files[]=['id'=>$mid,'note'=>sanitize_textarea_field($a['note']??''),'annotations'=>$annotations,'status'=>isset(self::editorial_statuses()[$fileStatus])?$fileStatus:'todo','approval_previous_status'=>in_array($fileStatus,['done','validated'],true)&&in_array($a['approval_previous_status']??'', ['todo','working','review','correction','paused'],true)?$a['approval_previous_status']:'','role'=>in_array($role,['full','summary','other'],true)?$role:'other','checks'=>array_intersect_key(array_map('sanitize_key',(array)($a['checks']??[])),array_flip(['listen','listener']))];}}
-    $d['audio_files']=$files;
+    // Keep at most one approved version per final role; legacy other files remain intact.
+     $approved=[];for($j=count($files)-1;$j>=0;$j--){$role=$files[$j]['role'];if(!in_array($role,['full','summary'],true)||!in_array($files[$j]['status'],['done','validated'],true))continue;if(isset($approved[$role])){$files[$j]['status']=$files[$j]['approval_previous_status']?:'todo';$files[$j]['approval_previous_status']='';}else $approved[$role]=true;}
+     $d['audio_files']=$files;
+     if(isset($v['audio_studio_json'])){$studio=Celestin_Audio_Studio::clean($v['audio_studio_json']);if($studio!==null)$d['audio_studio']=$studio;}
    }else{
     $pages=[];foreach((array)($v['pages']??[]) as $row){$row=(array)$row;$txt=self::clean($row['text']??'');$img=self::media($row['image']??0,'image');$note=sanitize_textarea_field($row['note']??'');if($txt!==''||$img||$note!=='')$pages[]=['text'=>$txt,'image'=>$img,'note'=>$note,'layout'=>($row['layout']??'')==='double'?'double':'single'];}
     if(isset($v['pages']))$d['pages']=$pages;
@@ -1283,7 +1286,7 @@ final class Celestin_Drafts {
    $redirect['tab']=$action==='go_audio'?'audio':'book';wp_safe_redirect(self::url($redirect));exit;
   }
   $section=sanitize_key($v['draft_subsection']??'');
-  $allowed=$tab==='original'?['classification','text']:($tab==='audio'?['text','files','artwork','publish','progress']:($tab==='book'?['text','files','artwork','final','publish']:[]));
+  $allowed=$tab==='original'?['classification','text']:($tab==='audio'?['text','montage','files','artwork','publish','progress']:($tab==='book'?['text','files','artwork','final','publish']:[]));
   if(in_array($section,$allowed,true))$redirect['section']=$section;
   wp_safe_redirect(self::url($redirect));exit;
  }
@@ -2455,7 +2458,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   if($tab==='audio'){
    $enabled=self::adaptation_enabled($d,'audio');
    echo '<div class="draft-adaptation-toggle draft-audio-activation"><input type="hidden" name="adaptation_toggle_present" value="1"><label><input type="checkbox" id="cel-adaptation-enabled" name="adaptation_enabled" value="1" '.checked($enabled,true,false).'> <strong>Créer une adaptation audio</strong></label><span class="draft-adaptation-hint" aria-live="polite">'.($enabled?'Adaptation activée':'Non prévue · les données existantes sont conservées').'</span></div><div class="draft-stable-header is-writing draft-audio-header"><div class="draft-adaptation-nav" role="tablist" aria-label="Sections audio">';
-   foreach(['text'=>'1- Adaptation du texte','files'=>'2- Fichiers audio','artwork'=>'3- Pochette audio','publish'=>'4- Vérification et mise en ligne'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
+   foreach(['text'=>'1- Adaptation du texte','montage'=>'2- Montage audio','files'=>'3- Fichiers audio','artwork'=>'4- Pochette audio','publish'=>'5- Vérification et mise en ligne'] as $section=>$label)echo '<button type="button" role="tab" class="draft-subtab" data-section="'.esc_attr($section).'" aria-controls="draft-section-'.esc_attr($section).'" aria-selected="'.($section==='text'?'true':'false').'">'.esc_html($label).'</button>';
    echo '</div>';
   }
   echo '<div class="draft-heading'.($tab==='activities'?' draft-activities-icons-only':'').'"><div class="draft-title-field">';
@@ -2465,6 +2468,8 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   if($tab==='audio'){
    echo '<fieldset id="draft-section-files" class="draft-audio-library-fields" role="tabpanel" aria-label="Fichiers audio et notes" hidden '.disabled(!$enabled,true,false).'>';
    self::audio_panel($d);echo '</fieldset>';
+   echo '<fieldset id="draft-section-montage" class="draft-audio-extra-fields draft-subpanel" role="tabpanel" aria-label="Montage audio" hidden '.disabled(!$enabled,true,false).'>';
+   Celestin_Audio_Studio::render($d);echo '</fieldset>';
    echo '<fieldset id="draft-section-artwork" class="draft-audio-artwork-fields" role="tabpanel" aria-label="Pochette audio" hidden '.disabled(!$enabled,true,false).'>';
    self::illustration_library($d,'audio');echo '</fieldset>';
    echo '<fieldset id="draft-section-publish" class="draft-audio-extra-fields draft-subpanel" role="tabpanel" hidden '.disabled(!$enabled,true,false).'>';
@@ -3538,7 +3543,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    $filename=$url?rawurldecode(wp_basename((string)wp_parse_url($url,PHP_URL_PATH))):'';
    echo '<div class="draft-pub-content-item draft-pub-audio-item" data-role="'.esc_attr($role).'"><span class="draft-pub-tile dashicons dashicons-format-audio"></span><div class="draft-pub-content-copy"><strong>'.esc_html($label).'</strong><div class="draft-pub-audio-file"><span class="draft-pub-audio-filename">'.esc_html($filename?:'Aucune version validée').'</span><span class="draft-pub-audio-valid"'.($url?'':' hidden').'><span class="dashicons dashicons-yes-alt" aria-hidden="true"></span> Version validée</span></div><input type="hidden" name="audio_publish_'.esc_attr($key).'" value="0"><audio class="draft-pub-audio-player" controls preload="none" aria-label="'.esc_attr('Écouter : '.$label).'"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio></div></div>';
   }
-  echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-format-image"></span><div class="draft-pub-content-copy"><strong>Pochette audio</strong><small class="draft-pub-cover-state">Onglet 3</small></div><button type="button" class="button" data-pub-section="artwork">Voir</button></div></section><section class="draft-pub-card"><h3>Texte intégral</h3><div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-edit-page"></span><div class="draft-pub-content-copy"><strong>Lecture du texte intégral</strong><small>Récupéré depuis le texte original</small></div><div class="draft-pub-text-actions"><label><input type="checkbox" name="audio_publish_read_text" value="1" '.checked($settings['read_text']??true,true,false).'> Afficher</label><button type="button" class="button draft-pub-text-open" aria-haspopup="dialog">Voir le texte</button></div></div></section>';
+  echo '<div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-format-image"></span><div class="draft-pub-content-copy"><strong>Pochette audio</strong><small class="draft-pub-cover-state">Onglet 4</small></div><button type="button" class="button" data-pub-section="artwork">Voir</button></div></section><section class="draft-pub-card"><h3>Texte intégral</h3><div class="draft-pub-content-item"><span class="draft-pub-tile dashicons dashicons-edit-page"></span><div class="draft-pub-content-copy"><strong>Lecture du texte intégral</strong><small>Récupéré depuis le texte original</small></div><div class="draft-pub-text-actions"><label><input type="checkbox" name="audio_publish_read_text" value="1" '.checked($settings['read_text']??true,true,false).'> Afficher</label><button type="button" class="button draft-pub-text-open" aria-haspopup="dialog">Voir le texte</button></div></div></section>';
   echo '<dialog class="draft-file-dialog draft-pub-text-dialog" aria-labelledby="draft-pub-text-heading"><div class="draft-file-dialog-head"><h3 id="draft-pub-text-heading">Texte intégral</h3><button type="button" class="button draft-pub-text-close" aria-label="Fermer">×</button></div><h4 class="draft-pub-text-story">'.esc_html($title).'</h4><div class="draft-pub-text-body">'.esc_html(self::publication_text($body)?:'Aucun texte original enregistré.').'</div><div class="draft-dialog-actions"><button type="button" class="button button-primary draft-pub-text-close">Fermer</button></div></dialog>';
   echo '<dialog class="draft-file-dialog draft-pub-coloring-dialog" aria-labelledby="draft-pub-coloring-heading"><div class="draft-file-dialog-head"><h3 id="draft-pub-coloring-heading">Coloriage de la pochette</h3><button type="button" class="button draft-pub-coloring-close" aria-label="Fermer">×</button></div><div class="draft-pub-coloring-dialog-grid"><div class="draft-pub-cover-file"><strong>Fichier à colorier</strong><div class="draft-pub-coloring-preview"></div></div><div class="draft-pub-cover-file"><strong>Exemple colorié / solution</strong><div class="draft-pub-colored-preview"></div></div></div><div class="draft-dialog-actions"><button type="button" class="button button-primary draft-pub-coloring-close">Fermer</button></div></dialog>';
   echo '<section class="draft-pub-card"><h3>Personnages de l’histoire</h3>';
@@ -3780,8 +3785,8 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  }
  static function audio_panel($d){
   $files=(array)($d['audio_files']??[]);
-  echo '<div class="draft-audio-library"><h3>Fichiers audio et notes</h3><div id="cel-audio-rows">';
-  foreach(['full'=>'Narration','summary'=>'Résumé audio','other'=>'Autres fichiers'] as $role=>$label){
+  echo '<div class="draft-audio-library"><h3>Exports audio et versions validées</h3><p>Les fichiers générés dans le montage apparaissent ici. Écoute puis coche la version à utiliser. Les anciens fichiers restent disponibles.</p><div id="cel-audio-rows">';
+  foreach(['full'=>'Histoire montée','summary'=>'Résumé audio monté','other'=>'Anciens / autres fichiers'] as $role=>$label){
    $group=array_filter($files,static function($file)use($role){return self::audio_role($file)===$role;});
    echo '<section class="draft-audio-role-group" data-audio-role="'.esc_attr($role).'"'.($role==='other'&&!$group?' hidden':'').'><div class="draft-audio-role-head"><strong>'.esc_html($label).'</strong><button type="button" class="button draft-audio-add-role" data-role="'.esc_attr($role).'">+ Ajouter</button></div><div class="draft-audio-role-rows">';
    foreach($group as $i=>$a)self::audio_row($i,$a);
@@ -4258,7 +4263,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
     activityActions.querySelectorAll('button').forEach(button=>button.disabled=!root.querySelector('#cel-adaptation-enabled')?.checked);
    }
    const production=root.querySelector('[data-audio-workflow-section="production"]'),drawing=root.querySelector('[data-audio-workflow-section="drawing"]');
-   if(production&&drawing){production.open=['text','files'].includes(section);drawing.open=['artwork','activities'].includes(section);}
+   if(production&&drawing){production.open=['text','montage','files'].includes(section);drawing.open=['artwork','activities'].includes(section);}
    if(section==='activities'||section==='publish')root.dispatchEvent(new Event('cel-publication-refresh'));
    if(section==='progress'||section==='files'||section==='classification')panel?.querySelectorAll('details').forEach(d=>d.open=true);
    if(section==='text')requestAnimationFrame(()=>scheduleDraftResize());
@@ -5302,7 +5307,8 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   });
  }
  if(audio){
-  audio.addEventListener('click',e=>{
+  document.addEventListener('cel:studio-export',e=>{const a=e.detail;if(!a?.id||!['full','summary'].includes(a.role))return;const count=audio.querySelectorAll('[data-audio-role="'+a.role+'"] .draft-audio-compact').length;const row=appendAudioVersion(a.role,(a.role==='full'?'Histoire montée':'Résumé monté')+' — V'+(count+1));const field=row.querySelector('.media-id'),player=row.querySelector('.draft-file-player'),link=row.querySelector('.draft-audio-download');field.value=a.id;row.querySelector('.media-name').textContent=a.name;player.src=a.url;player.hidden=false;link.href=a.url;link.hidden=false;const pick=row.querySelector('.cel-media');if(pick){pick.classList.remove('cel-media');pick.classList.add('draft-audio-new-version');pick.textContent='+ Ajouter une nouvelle version audio';}field.dispatchEvent(new Event('change',{bubbles:true}));refreshAudioRoleGroups();root.dispatchEvent(new Event('cel-publication-refresh'));});
+   audio.addEventListener('click',e=>{
    const toggle=e.target.closest('.draft-audio-version-toggle');if(!toggle)return;
    const row=toggle.closest('.draft-audio-compact');setAudioVersionExpanded(row,row.dataset.versionExpanded!=='true');
   });
@@ -5311,7 +5317,8 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    if(e.target.matches('.draft-audio-version-check')){
     const status=row.querySelector('select[name$="[status]"]'),previous=row.querySelector('.draft-audio-approval-previous'),checks=[...row.querySelectorAll('.draft-audio-checks select')];
     const result=versionApprovalTransition(e.target.checked,status.value,previous.value,checks.map(field=>field.value));
-    previous.value=result.previous;
+    if(e.target.checked){const role=row.querySelector('select[name$="[role]"]').value;if(['full','summary'].includes(role)){for(const other of audio.querySelectorAll('.draft-audio-compact')){if(other===row||other.querySelector('select[name$="[role]"]').value!==role)continue;const os=other.querySelector('select[name$="[status]"]'),op=other.querySelector('.draft-audio-approval-previous');if(!['done','validated'].includes(os.value))continue;const oc=[...other.querySelectorAll('.draft-audio-checks select')],or=versionApprovalTransition(false,os.value,op.value,oc.map(f=>f.value));os.value=or.status;os.dataset.status=os.value;op.value=or.previous;oc.forEach((f,i)=>{f.value=or.checks[i];f.dataset.status=f.value;decorateStatus(f);});decorateStatus(os);refreshAudioVersionApproval(other);}}}
+     previous.value=result.previous;
     checks.forEach((field,i)=>{field.value=result.checks[i];field.dataset.status=field.value;decorateStatus(field);});
     status.value=result.status;status.dataset.status=status.value;decorateStatus(status);status.dispatchEvent(new Event('change',{bubbles:true}));
    }
@@ -5690,4 +5697,5 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  </script>
  <?php }
 }
+require_once __DIR__.'/audio-studio.php';
 Celestin_Drafts::init();

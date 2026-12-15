@@ -2468,8 +2468,6 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   if($tab==='audio'){
    echo '<fieldset id="draft-section-files" class="draft-audio-library-fields" role="tabpanel" aria-label="Fichiers audio et notes" hidden '.disabled(!$enabled,true,false).'>';
    self::audio_panel($d);echo '</fieldset>';
-   echo '<fieldset id="draft-section-montage" class="draft-audio-extra-fields draft-subpanel" role="tabpanel" aria-label="Montage audio" hidden '.disabled(!$enabled,true,false).'>';
-   Celestin_Audio_Studio::render($d);echo '</fieldset>';
    echo '<fieldset id="draft-section-artwork" class="draft-audio-artwork-fields" role="tabpanel" aria-label="Pochette audio" hidden '.disabled(!$enabled,true,false).'>';
    self::illustration_library($d,'audio');echo '</fieldset>';
    echo '<fieldset id="draft-section-publish" class="draft-audio-extra-fields draft-subpanel" role="tabpanel" hidden '.disabled(!$enabled,true,false).'>';
@@ -2502,7 +2500,10 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
    $coverConfig=[];foreach(self::cover_steps($audioDraft) as $key=>$title)$coverConfig[]=['id'=>$key,'title'=>$title];
    echo '<input type="hidden" name="audio_cover_steps_config" value="'.esc_attr(wp_json_encode($coverConfig)).'">';
    echo '<input type="hidden" name="audio_steps_config" value="'.esc_attr(wp_json_encode($stepsConfig)).'"><dialog class="draft-audio-steps-dialog" aria-labelledby="draft-audio-steps-title"><div class="draft-identity-dialog-head"><h2 id="draft-audio-steps-title">Modifier les étapes</h2><button type="button" class="button draft-audio-steps-cancel" aria-label="Fermer">×</button></div><p>Glisse les étapes pour changer leur ordre ou utilise la corbeille pour en retirer. Les statuts des étapes conservées restent inchangés. Les suppressions prennent effet après Appliquer.</p><section class="draft-workflow-edit-section"><h3>Production audio</h3><div class="draft-audio-steps-list"></div><button type="button" class="button draft-audio-steps-add">+ Ajouter une étape</button></section><section class="draft-workflow-edit-section"><h3>Atelier dessin</h3><small>Créer la pochette audio</small><div class="draft-cover-steps-list draft-audio-steps-list"></div><button type="button" class="button draft-cover-steps-add">+ Ajouter une étape</button></section><div class="draft-dialog-actions"><button type="button" class="button draft-audio-steps-cancel">Annuler</button><button type="button" class="button button-primary draft-audio-steps-apply">Appliquer</button></div></dialog>';
-   echo '</fieldset></div></div>';
+   echo '</fieldset></div>';
+   echo '<fieldset id="draft-section-montage" class="draft-audio-extra-fields draft-subpanel" role="tabpanel" aria-label="Montage audio" hidden '.disabled(!$enabled,true,false).'>';
+   Celestin_Audio_Studio::render($d);echo '</fieldset>';
+   echo '</div>';
   }else{echo '</div>';}
   if($tab==='info')self::classification_panel($d);
   if(in_array($tab,['original','audio','book'],true)){
@@ -4256,7 +4257,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    const library=root.querySelector('.draft-audio-library-fields'),artworkFields=root.querySelector('.draft-audio-artwork-fields');if(library){const files=section==='files';library.hidden=!files;library.classList.toggle('is-files-section',files);if(identity)identity.hidden=section!=='text';}
    if(artworkFields)artworkFields.hidden=section!=='artwork';
    const audioHeader=root.querySelector('.draft-audio-header'),activityActions=audioHeader?.querySelector('.draft-activity-action-bar'),titleLine=audioHeader?.querySelector('.draft-title-with-play');
-   if(audioHeader){audioHeader.classList.toggle('is-publish-section',section==='publish');audioHeader.classList.toggle('is-artwork-section',section==='artwork');}
+   if(audioHeader){audioHeader.classList.toggle('is-publish-section',section==='publish');audioHeader.classList.toggle('is-artwork-section',section==='artwork');audioHeader.classList.toggle('is-montage-section',section==='montage');}
    if(audioHeader&&activityActions&&titleLine){
     audioHeader.classList.toggle('is-activities-section',section==='activities');
     if(activityActions.parentElement!==titleLine)titleLine.insertBefore(activityActions,titleLine.querySelector('.draft-format-icons'));

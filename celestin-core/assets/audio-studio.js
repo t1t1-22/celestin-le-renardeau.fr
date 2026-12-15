@@ -10,15 +10,17 @@ function init(){
  const names={intro:'Introduction',title:'Célestin présente… / titre',voice:'Narration',outro:'Outro',music:'Musique de fond',effect:'Bruitage'};
  const order=['intro','title','voice','outro'];const assets={...cfg.assets},buffers=new Map(),lengths=new Map();let defaults=cfg.defaults||{};
  Object.values(defaults).filter(Boolean).forEach(a=>assets[a.id]=a);
- const fresh=()=>({initialized:false,clips:[],muted:[],tracks:2,annotations:[],trackNames:{}});
+ const fresh=()=>({title:'',initialized:false,clips:[],muted:[],tracks:2,annotations:[],trackNames:{}});
  const projects={full:{...fresh(),...(cfg.projects.full||{})},summary:{...fresh(),...(cfg.projects.summary||{})}};
+ const history={full:{...(cfg.projects.history?.full||{})},summary:{...(cfg.projects.history?.summary||{})}},active={full:cfg.projects.active?.full||uid(),summary:cfg.projects.active?.summary||uid()};
+ for(const k of ['full','summary'])if(!cfg.projects.active?.[k]&&projects[k].clips.length&&!projects[k].title)projects[k].title='Montage initial';
  let kind='full',selected='',position=0,zoom=8,waveGain=1,playing=false,ctx=null,nodes=[],started=0,origin=0,frame=0,token=0,busy=false;
  const undo={full:[],summary:[]},redo={full:[],summary:[]};let message='',notePopup=null,noteMarker=null,notePinned=false,notesListOpen=false;const sourceView={full:{open:false,missing:null},summary:{open:false,missing:null}};
  const project=()=>projects[kind],voice=c=>order.includes(c.role),track=c=>c.role==='effect'?'effect'+c.track:c.role==='music'?'music':'voice';
  const duration=p=>Math.max(0,...p.clips.filter(c=>c.role!=='music').map(c=>c.start+c.length),...p.clips.filter(c=>c.role==='music').map(c=>c.start+c.length));
  const voiceEnd=p=>Math.max(0,...p.clips.filter(voice).map(c=>c.start+c.length));
  const selectedClip=()=>project().clips.find(c=>c.key===selected);
- function persist(){hidden.value=JSON.stringify(projects);hidden.dispatchEvent(new Event('change',{bubbles:true}));}
+ function persist(){hidden.value=JSON.stringify({...projects,history,active});hidden.dispatchEvent(new Event('change',{bubbles:true}));}
  function checkpoint(){undo[kind].push(clone(project()));if(undo[kind].length>40)undo[kind].shift();redo[kind]=[];}
  function status(t){message=t;const s=app.querySelector('.cs-status');if(s)s.textContent=t;}
  function mutate(fn){stop();checkpoint();fn(project());persist();render();}
@@ -259,7 +261,7 @@ function init(){
    const saved=await request('cel_studio_open_version',{story:Number(form.querySelector('[name=id]')?.value),id});
    if(!saved||!['full','summary'].includes(saved.kind)||!saved.project)throw Error('Montage introuvable.');
    for(const a of Object.values(saved.assets||{}))assets[a.id]=a;
-   stop();closeNotePopup();kind=saved.kind;checkpoint();projects[kind]=clone(saved.project);selected='';position=0;persist();
+   stop();closeNotePopup();kind=saved.kind;if(Object.keys(history[kind]).length>=100)throw Error('Limite de 101 montages atteinte. Le montage actuel est conservé.');saveCurrent();active[kind]=uid();undo[kind]=[];redo[kind]=[];projects[kind]={...fresh(),...clone(saved.project),title:saved.project.title||'Montage restauré'};selected='';position=0;persist();
    status('Montage de la version ouvert. Un nouvel export créera un nouveau MP3.');
   });
  }
@@ -279,8 +281,28 @@ function init(){
  }
  document.addEventListener('cel:studio-open-version',e=>restoreVersion(Number(e.detail?.id)));
  document.addEventListener('cel:studio-versions-changed',()=>renderVersions());
+ function saveCurrent(){
+  history[kind][active[kind]]=clone(project());
+ }
+ function switchMontage(id){
+  if(busy||id===active[kind]||!Object.hasOwn(history[kind],id))return;
+  stop();saveCurrent();projects[kind]={...fresh(),...clone(history[kind][id])};delete history[kind][id];active[kind]=id;undo[kind]=[];redo[kind]=[];selected='';position=0;persist();render();
+ }
+ function newMontage(){
+  if(busy)return;if(Object.keys(history[kind]).length>=100){status('Limite de 101 montages atteinte. Aucun montage supprimé.');return;}
+  stop();saveCurrent();active[kind]=uid();projects[kind]={...fresh(),initialized:true};undo[kind]=[];redo[kind]=[];selected='';position=0;persist();render();setup.querySelector('.cs-project-title')?.focus();
+ }
+ function projectBar(){
+  const bar=elem('div','cs-project-bar'),nameLabel=elem('label','','Titre du montage'),input=document.createElement('input');input.type='text';input.className='cs-project-title';input.maxLength=150;input.placeholder='Nom du montage';input.value=project().title||'';input.disabled=busy;
+  input.addEventListener('input',()=>{project().title=input.value;persist();const option=bar.querySelector('select option:checked');if(option)option.textContent=input.value.trim()||'Sans titre';});input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();input.blur();}});nameLabel.append(input);
+  const listLabel=elem('label','','Historique des montages'),select=document.createElement('select');select.disabled=busy;
+  const current=elem('option','',project().title?.trim()||'Sans titre');current.value=active[kind];select.append(current);
+  for(const [id,p] of Object.entries(history[kind]).reverse()){const o=elem('option','',p.title?.trim()||'Sans titre');o.value=id;select.append(o);}
+  select.value=active[kind];select.onchange=()=>switchMontage(select.value);listLabel.append(select);
+  bar.append(nameLabel,listLabel,button('+ Nouveau montage',newMontage));return bar;
+ }
  function render(){const p=project(),oldScroll=app.querySelector('.cs-scroll')?.scrollLeft||0,oldSetup=setup.querySelector('.cs-sources');if(oldSetup&&sourceView[kind].missing!==null&&oldSetup.dataset.kind===kind)sourceView[kind].open=oldSetup.open;closeNotePopup();app.replaceChildren();setup.replaceChildren();
-  const top=elem('div','cs-row');top.append(elem('h3','','Montage audio'),...['full','summary'].map(k=>{const b=button(k==='full'?'Histoire complète':'Résumé',()=>{stop();closeNotePopup();kind=k;selected='';position=0;task(()=>initialize(k));});if(k===kind)b.classList.add('cs-active');return b;}),button('⛶ Plein écran',()=>{if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen?.().catch(e=>status(e.message));}));setup.append(top);
+  const top=elem('div','cs-row');top.append(elem('h3','','Montage audio'),...['full','summary'].map(k=>{const b=button(k==='full'?'Histoire complète':'Résumé',()=>{stop();closeNotePopup();kind=k;selected='';position=0;task(()=>initialize(k));});if(k===kind)b.classList.add('cs-active');return b;}),button('⛶ Plein écran',()=>{if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen?.().catch(e=>status(e.message));}));setup.append(top,projectBar());
   const missing=missingSources(p,kind),view=sourceView[kind];
   if(view.missing===null||Boolean(view.missing)!==Boolean(missing.length))view.open=missing.length>0;
   view.missing=missing.length;

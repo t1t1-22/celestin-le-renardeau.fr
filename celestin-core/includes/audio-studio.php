@@ -129,6 +129,16 @@ final class Celestin_Audio_Studio {
   $v=(array)get_option(self::OPTION,[]);$v[$role]=$id;update_option(self::OPTION,$v,false);
   wp_send_json_success(self::defaults());
  }
+ static function export_info($id){
+  $id=absint($id);$post=$id?get_post($id):null;if(!$post)return ['internal'=>false,'title'=>'','version'=>'','date'=>'','timestamp'=>0];
+  $saved=json_decode((string)get_post_meta($id,self::SNAPSHOT,true),true);
+  $internal=is_array($saved)&&is_array($saved['project']??null);
+  $timestamp=(int)get_post_time('U',true,$post);
+  $title=$internal&&$post->post_parent?get_the_title($post->post_parent):get_the_title($post);
+  $project=$internal?$saved['project']:[];
+  $version=$internal?(absint($project['version']??0)?'Version '.absint($project['version']):($project['title']??'')):'';
+  return ['internal'=>$internal,'title'=>$title,'version'=>$version,'date'=>$timestamp?wp_date('d/m/Y à H:i',$timestamp):'','timestamp'=>$timestamp];
+ }
  static function has_snapshot($id){
   return $id&&metadata_exists('post',(int)$id,self::SNAPSHOT);
  }
@@ -181,7 +191,7 @@ final class Celestin_Audio_Studio {
   if(is_wp_error($mid)){@unlink($tmp);wp_send_json_error(['message'=>$mid->get_error_message()],400);}
   $record=wp_json_encode(['kind'=>$kind,'project'=>$snapshot,'created'=>current_time('mysql')]);
   if(!$record||!add_post_meta($mid,self::SNAPSHOT,wp_slash($record),true)){wp_delete_attachment($mid,true);wp_send_json_error(['message'=>'Impossible d’enregistrer le montage associé. L’export n’a pas été conservé.'],500);}
-  wp_send_json_success(array_merge(self::asset($mid),['hasMontage'=>true]));
+  wp_send_json_success(array_merge(self::asset($mid),['hasMontage'=>true,'exportInfo'=>self::export_info($mid)]));
  }
  static function render($d){
   $projects=$d['audio_studio']??[];$assets=[];

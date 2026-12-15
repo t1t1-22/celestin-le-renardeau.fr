@@ -17,7 +17,10 @@ services:
       wordpress_internal: {}
 
   wordpress:
-    image: wordpress:php8.3-apache
+    build:
+      context: .
+      dockerfile: Dockerfile.wordpress
+    image: celestin-wordpress:php8.3-apache
     restart: unless-stopped
     depends_on:
       db:

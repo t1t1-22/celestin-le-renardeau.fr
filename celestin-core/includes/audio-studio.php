@@ -88,8 +88,15 @@ final class Celestin_Audio_Studio {
   $cfg=['projects'=>$projects,'assets'=>$assets,'defaults'=>self::defaults(),'nonce'=>wp_create_nonce('cel_studio'),'maxUpload'=>wp_max_upload_size()];
   echo '<div id="cel-audio-studio" data-config="'.esc_attr(wp_json_encode($cfg)).'"><input type="hidden" name="audio_studio_json" value="'.esc_attr(wp_json_encode($projects)).'"><div class="cs-app"></div></div>';
   echo '<style>
-  .cel-drafts .draft-audio-header:has(#draft-section-montage:not([hidden])) .draft-heading{grid-template-columns:minmax(0,1fr)!important;gap:0;align-items:start}
-  .cel-drafts .draft-audio-header:has(#draft-section-montage:not([hidden])) #cel-audio-progress-fields{display:none!important}
+  .cel-drafts .draft-audio-header.is-montage-section .draft-heading{display:block!important;grid-template-columns:minmax(0,1fr)!important;margin:0 0 12px}
+  .cel-drafts .draft-audio-header.is-montage-section .draft-title-field{display:none!important}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields{display:block!important;width:100%;max-width:none;min-width:0;box-sizing:border-box}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-grid{grid-template-columns:minmax(0,1fr)}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-group[data-audio-workflow-section="production"][open]{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:5px}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-group[data-audio-workflow-section="production"]>summary{grid-column:1/-1}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-group[data-audio-workflow-section="production"]>div:not(.draft-workflow-row){grid-column:1/-1}
+  .cel-drafts .draft-audio-header.is-montage-section > #draft-section-montage:not([hidden]){display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-studio .cs-scroll{width:100%;box-sizing:border-box}
   .cel-drafts #draft-section-montage{width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:0;padding:0}
   #cel-audio-studio,#cel-audio-studio .cs-app{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
   #cel-audio-studio{--cs-accent:#E89550;--cs-ink:#513727;--cs-border:#e6d9cd;color:var(--cs-ink)}

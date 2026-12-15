@@ -307,7 +307,7 @@ final class Celestin_Drafts {
   if($group==='audio'&&in_array($step,['edit','summary','cover'],true))return self::audio_workflow_state($d,$step);
   if($group==='audio'&&in_array($step,['summary_record','summary_listen','summary_listener'],true)){
    if(self::audio_workflow_state($d,'summary')==='validated')return 'validated';
-   foreach(array_reverse((array)($d['audio_files']??[])) as $file)if(!empty($file['id'])&&self::audio_role($file)==='summary'){
+   foreach(array_reverse((array)($d['audio_files']??[])) as $file)if(empty($file['archived'])&&!empty($file['id'])&&self::audio_role($file)==='summary'){
     if($step==='summary_record')return 'validated';
     $state=$file['checks'][substr($step,8)]??'todo';return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction','paused'],true)?$state:'todo');
    }
@@ -316,7 +316,7 @@ final class Celestin_Drafts {
   if($group==='audio'&&in_array($step,['record','listen','listener'],true)){
    if(self::audio_workflow_state($d,'edit')==='validated')return 'validated';
    $files=array_reverse((array)($d['audio_files']??[]));
-   foreach($files as $file)if(!empty($file['id'])&&self::audio_role($file)==='full'){
+   foreach($files as $file)if(empty($file['archived'])&&!empty($file['id'])&&self::audio_role($file)==='full'){
     if($step==='record')return 'validated';
     if(isset($file['checks'][$step])){$state=$file['checks'][$step];return in_array($state,['done','validated'],true)?'validated':(in_array($state,['todo','working','review','correction','paused'],true)?$state:'todo');}
     return 'todo';
@@ -1128,9 +1128,9 @@ final class Celestin_Drafts {
    $d[$tab]=$after;
    $d[$tab.'_notes']=sanitize_textarea_field($v['notes']??'');
    if($tab==='audio'){
-    $files=[];foreach((array)($v['audio_files']??[]) as $i=>$a){$a=(array)$a;$mid=self::media($a['id']??0,'audio');if($mid){$annotations=[];foreach((array)($a['annotations']??[]) as $annotation){if(!is_array($annotation))continue;$comment=sanitize_textarea_field($annotation['comment']??'');if($comment==='')continue;$annotations[]=['time'=>max(0,min(86400,(float)($annotation['time']??0))),'comment'=>$comment,'done'=>!empty($annotation['done'])];}usort($annotations,static fn($x,$y)=>$x['time']<=>$y['time']);$fileStatus=sanitize_key($a['status']??'todo');$role=sanitize_key($a['role']??'other');$files[]=['id'=>$mid,'note'=>sanitize_textarea_field($a['note']??''),'annotations'=>$annotations,'status'=>isset(self::editorial_statuses()[$fileStatus])?$fileStatus:'todo','approval_previous_status'=>in_array($fileStatus,['done','validated'],true)&&in_array($a['approval_previous_status']??'', ['todo','working','review','correction','paused'],true)?$a['approval_previous_status']:'','role'=>in_array($role,['full','summary','other'],true)?$role:'other','checks'=>array_intersect_key(array_map('sanitize_key',(array)($a['checks']??[])),array_flip(['listen','listener']))];}}
+    $files=[];foreach((array)($v['audio_files']??[]) as $i=>$a){$a=(array)$a;$mid=self::media($a['id']??0,'audio');if($mid){$annotations=[];foreach((array)($a['annotations']??[]) as $annotation){if(!is_array($annotation))continue;$comment=sanitize_textarea_field($annotation['comment']??'');if($comment==='')continue;$annotations[]=['time'=>max(0,min(86400,(float)($annotation['time']??0))),'comment'=>$comment,'done'=>!empty($annotation['done'])];}usort($annotations,static fn($x,$y)=>$x['time']<=>$y['time']);$fileStatus=sanitize_key($a['status']??'todo');$role=sanitize_key($a['role']??'other');$files[]=['id'=>$mid,'archived'=>!empty($a['archived']),'note'=>sanitize_textarea_field($a['note']??''),'annotations'=>$annotations,'status'=>isset(self::editorial_statuses()[$fileStatus])?$fileStatus:'todo','approval_previous_status'=>in_array($fileStatus,['done','validated'],true)&&in_array($a['approval_previous_status']??'', ['todo','working','review','correction','paused'],true)?$a['approval_previous_status']:'','role'=>in_array($role,['full','summary','other'],true)?$role:'other','checks'=>array_intersect_key(array_map('sanitize_key',(array)($a['checks']??[])),array_flip(['listen','listener']))];}}
     // Keep at most one approved version per final role; legacy other files remain intact.
-     $approved=[];for($j=count($files)-1;$j>=0;$j--){$role=$files[$j]['role'];if(!in_array($role,['full','summary'],true)||!in_array($files[$j]['status'],['done','validated'],true))continue;if(isset($approved[$role])){$files[$j]['status']=$files[$j]['approval_previous_status']?:'todo';$files[$j]['approval_previous_status']='';}else $approved[$role]=true;}
+     $approved=[];for($j=count($files)-1;$j>=0;$j--){$role=$files[$j]['role'];if(!in_array($role,['full','summary'],true)||!in_array($files[$j]['status'],['done','validated'],true))continue;if(isset($approved[$role])){$files[$j]['status']=$files[$j]['approval_previous_status']?:'todo';$files[$j]['approval_previous_status']='';$files[$j]['archived']=true;}else{$approved[$role]=true;$files[$j]['archived']=false;}}
      $d['audio_files']=$files;
      if(isset($v['audio_studio_json'])){$studio=Celestin_Audio_Studio::clean($v['audio_studio_json']);if($studio!==null)$d['audio_studio']=$studio;}
    }else{
@@ -2850,7 +2850,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
 <?php }
  }
  static function quick_audio($d){
-  $url='';$fallback='';$files=array_reverse((array)($d['audio_files']??[]));usort($files,static fn($a,$b)=>(int)in_array($b['status']??'',['done','validated'],true)<=>(int)in_array($a['status']??'',['done','validated'],true));foreach($files as $file){
+  $url='';$fallback='';$files=array_reverse(array_filter((array)($d['audio_files']??[]),static fn($file)=>empty($file['archived'])));usort($files,static fn($a,$b)=>(int)in_array($b['status']??'',['done','validated'],true)<=>(int)in_array($a['status']??'',['done','validated'],true));foreach($files as $file){
    $mid=self::media($file['id']??0,'audio');if(!$mid)continue;$src=wp_get_attachment_url($mid);if(!$src)continue;
    $note=remove_accents(mb_strtolower((string)($file['note']??'')));
    if(self::audio_role($file)==='summary'||strpos($note,'resume')!==false||strpos($note,'extrait')!==false)continue;
@@ -3791,7 +3791,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    $group=array_filter($files,static function($file)use($role){return self::audio_role($file)===$role;});
    echo '<section class="draft-audio-role-group" data-audio-role="'.esc_attr($role).'"'.($role==='other'&&!$group?' hidden':'').'><div class="draft-audio-role-head"><strong>'.esc_html($label).'</strong><button type="button" class="button draft-audio-add-role" data-role="'.esc_attr($role).'">+ Ajouter</button></div><div class="draft-audio-role-rows">';
    foreach($group as $i=>$a)self::audio_row($i,$a);
-   echo '</div><p class="draft-audio-role-empty"'.($group?' hidden':'').'>Aucun fichier audio pour le moment.</p></section>';
+   echo '</div><details class="draft-audio-archive" hidden><summary>Archives</summary><div class="draft-audio-archive-rows"></div></details><p class="draft-audio-role-empty"'.($group?' hidden':'').'>Aucun fichier audio pour le moment.</p></section>';
   }
   echo '</div><button type="button" class="button" id="cel-add-audio">+ Ajouter un autre fichier audio</button><template id="cel-audio-template">';self::audio_row('audio-placeholder',['id'=>0,'note'=>'']);echo '</template></div>';
  }
@@ -3808,7 +3808,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  static function audio_row($i,$a){
   $n='audio_files['.$i.']';$url=!empty($a['id'])?wp_get_attachment_url($a['id']):'';
   $validated=in_array($a['status']??'todo',['done','validated'],true);
-  echo '<div class="page-row draft-audio-compact" data-version-expanded="true"><input type="hidden" class="draft-audio-approval-previous" name="'.esc_attr($n.'[approval_previous_status]').'" value="'.esc_attr($a['approval_previous_status']??'').'"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><div class="draft-audio-title-line"><button type="button" class="draft-audio-version-toggle" aria-expanded="true" title="Replier ou déplier la version"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong></button><label class="draft-audio-version-approved"><input type="checkbox" class="draft-audio-version-check" '.checked($validated,true,false).($url?'':' disabled').'> <span>Version validée</span></label></div><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
+  echo '<div class="page-row draft-audio-compact" data-version-expanded="true"><input type="hidden" class="draft-audio-archived" name="'.esc_attr($n.'[archived]').'" value="'.(!empty($a['archived'])?'1':'0').'"><input type="hidden" class="draft-audio-approval-previous" name="'.esc_attr($n.'[approval_previous_status]').'" value="'.esc_attr($a['approval_previous_status']??'').'"><input type="hidden" class="media-id" name="'.esc_attr($n.'[id]').'" value="'.esc_attr($a['id']??0).'"><div class="draft-audio-summary"><span class="dashicons dashicons-format-audio draft-audio-symbol" aria-hidden="true"></span><div class="draft-audio-title"><div class="draft-audio-title-line"><button type="button" class="draft-audio-version-toggle" aria-expanded="true" title="Replier ou déplier la version"><span class="dashicons dashicons-arrow-down-alt2" aria-hidden="true"></span><strong class="draft-audio-label">'.esc_html($a['note']?:'Fichier audio').'</strong></button><label class="draft-audio-version-approved"><input type="checkbox" class="draft-audio-version-check" '.checked($validated,true,false).($url?'':' disabled').'> <span>Version validée</span></label><span class="draft-audio-archive-label"'.(!empty($a['archived'])?'':' hidden').'>Archivée</span></div><span class="media-name">'.esc_html(!empty($a['id'])?get_the_title($a['id']):'Aucun fichier sélectionné').'</span></div><audio class="draft-file-player" controls preload="metadata"'.($url?' src="'.esc_url($url).'"':' hidden').'></audio><a class="button draft-audio-download" href="'.esc_url($url?:'#').'" download title="Télécharger l’audio" aria-label="Télécharger l’audio"'.($url?'':' hidden').'><span class="dashicons dashicons-download" aria-hidden="true"></span></a><button type="button" class="button draft-audio-open-montage"'.(Celestin_Audio_Studio::has_snapshot($a['id']??0)?'':' hidden').'>Ouvrir le montage</button><button type="button" class="button draft-audio-gear" title="Modifier le fichier audio" aria-label="Modifier le fichier audio" aria-expanded="false"><span class="dashicons dashicons-admin-generic" aria-hidden="true"></span></button></div>';
   echo '<dialog class="draft-audio-edit draft-file-dialog" aria-label="Paramètres du fichier audio"><div class="draft-file-dialog-head"><h3>Paramètres du fichier</h3><button type="button" class="button draft-audio-close" aria-label="Fermer">×</button></div><div class="draft-audio-meta"><label>Type <select name="'.esc_attr($n.'[role]').'">';
   foreach(['full'=>'Audio monté complet','summary'=>'Résumé audio','other'=>'Autre version'] as $role=>$label)echo '<option value="'.esc_attr($role).'" '.selected(self::audio_role($a),$role,false).'>'.esc_html($label).'</option>';
   echo '</select></label>';self::editorial_select($n.'[status]',$a['status']??'todo','Statut du fichier');echo '</div>';
@@ -4334,7 +4334,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const ready=row=>!!(Number(row.querySelector('input[name$="[image]"]')?.value)&&Number(row.querySelector('input[name$="[coloring_image]"]')?.value));
   const approved=rows.find(row=>row.dataset.coverKey===coverApproval.value);
   if(approved&&!ready(approved))coverApproval.value='';
-  rows.forEach(row=>{const check=row.querySelector('.draft-cover-version-check');check.checked=row.dataset.coverKey===coverApproval.value;check.disabled=!ready(row);row.dataset.versionApproved=String(check.checked);});
+  rows.forEach(row=>{const check=row.querySelector('.draft-cover-version-check');check.checked=row.dataset.coverKey===coverApproval.value;check.disabled=!ready(row);row.dataset.versionApproved=String(check.checked);const archived=row.querySelector('.draft-audio-archived');if(check.checked&&archived)archived.value='0';row.dataset.archived=String(archived?.value==='1');const badge=row.querySelector('.draft-audio-archive-label');if(badge)badge.hidden=row.dataset.archived!=='true';});
  }
  if(coverVersionList){
   root.addEventListener('click',e=>{
@@ -5297,19 +5297,36 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  function refreshAudioRoleGroups(){
   if(!audio)return;
   audio.querySelectorAll('.draft-audio-role-group').forEach(group=>{
-   const rows=[...group.querySelectorAll('.draft-audio-compact')],empty=!rows.length,latest=rows[rows.length-1];
+   const rows=[...group.querySelectorAll('.draft-audio-compact')],empty=!rows.length,active=group.querySelector('.draft-audio-role-rows'),archive=group.querySelector('.draft-audio-archive'),archivedRows=archive?.querySelector('.draft-audio-archive-rows');
    group.hidden=group.dataset.audioRole==='other'&&empty;
    group.querySelector('.draft-audio-role-empty').hidden=!empty;
+   rows.forEach(row=>{refreshAudioVersionApproval(row);const dest=row.dataset.archived==='true'&&archivedRows?archivedRows:active;if(row.parentNode!==dest)dest.append(row);});
+   const count=archivedRows?.children.length||0;
+   if(archive){archive.hidden=!count;const title='Archives ('+count+')';if(archive.querySelector('summary').textContent!==title)archive.querySelector('summary').textContent=title;}
+   const current=[...active.querySelectorAll('.draft-audio-compact')],latest=current.find(row=>row.dataset.versionApproved==='true')||current[current.length-1];
    if(latestVersions.get(group)!==latest||rows.some(row=>!row.dataset.versionInitialized)){
     rows.forEach(row=>{setAudioVersionExpanded(row,row===latest);row.dataset.versionInitialized='1';});
     latestVersions.set(group,latest);
    }
-   rows.forEach(refreshAudioVersionApproval);
   });
+  document.dispatchEvent(new Event('cel:studio-versions-changed'));
  }
+ function archiveOtherAudioVersions(row){
+  const role=row.querySelector('select[name$="[role]"]').value;if(!['full','summary'].includes(role))return;
+  row.querySelector('.draft-audio-archived').value='0';
+  for(const other of audio.querySelectorAll('.draft-audio-compact')){
+   if(other===row||other.querySelector('select[name$="[role]"]').value!==role||!Number(other.querySelector('.media-id')?.value))continue;
+   other.querySelector('.draft-audio-archived').value='1';
+   const os=other.querySelector('select[name$="[status]"]'),op=other.querySelector('.draft-audio-approval-previous');
+   if(['done','validated'].includes(os.value)){const oc=[...other.querySelectorAll('.draft-audio-checks select')],or=versionApprovalTransition(false,os.value,op.value,oc.map(f=>f.value));os.value=or.status;os.dataset.status=os.value;op.value=or.previous;oc.forEach((f,i)=>{f.value=or.checks[i];f.dataset.status=f.value;decorateStatus(f);});decorateStatus(os);}
+   refreshAudioVersionApproval(other);
+  }
+ }
+
  if(audio){
-  document.addEventListener('cel:studio-export',e=>{const a=e.detail;if(!a?.id||!['full','summary'].includes(a.role))return;const count=audio.querySelectorAll('[data-audio-role="'+a.role+'"] .draft-audio-compact').length;const row=appendAudioVersion(a.role,(a.role==='full'?'Histoire montée':'Résumé monté')+' — V'+(count+1));const field=row.querySelector('.media-id'),player=row.querySelector('.draft-file-player'),link=row.querySelector('.draft-audio-download');field.value=a.id;row.querySelector('.media-name').textContent=a.name;player.src=a.url;player.hidden=false;link.href=a.url;link.hidden=false;const pick=row.querySelector('.cel-media');if(pick){pick.classList.remove('cel-media');pick.classList.add('draft-audio-new-version');pick.textContent='+ Ajouter une nouvelle version audio';}field.dispatchEvent(new Event('change',{bubbles:true}));refreshAudioRoleGroups();root.dispatchEvent(new Event('cel-publication-refresh'));});
+  document.addEventListener('cel:studio-export',e=>{const a=e.detail;if(!a?.id||!['full','summary'].includes(a.role))return;const count=audio.querySelectorAll('[data-audio-role="'+a.role+'"] .draft-audio-compact').length;const row=appendAudioVersion(a.role,(a.role==='full'?'Histoire montée':'Résumé monté')+' — V'+(count+1));const field=row.querySelector('.media-id'),player=row.querySelector('.draft-file-player'),link=row.querySelector('.draft-audio-download');field.value=a.id;row.querySelector('.draft-audio-open-montage').hidden=!a.hasMontage;row.querySelector('.media-name').textContent=a.name;player.src=a.url;player.hidden=false;link.href=a.url;link.hidden=false;const pick=row.querySelector('.cel-media');if(pick){pick.classList.remove('cel-media');pick.classList.add('draft-audio-new-version');pick.textContent='+ Ajouter une nouvelle version audio';}field.dispatchEvent(new Event('change',{bubbles:true}));refreshAudioRoleGroups();root.dispatchEvent(new Event('cel-publication-refresh'));});
    audio.addEventListener('click',e=>{
+   const open=e.target.closest('.draft-audio-open-montage');if(open){const id=Number(open.closest('.draft-audio-compact').querySelector('.media-id')?.value);document.dispatchEvent(new CustomEvent('cel:studio-open-version',{detail:{id}}));return;}
    const toggle=e.target.closest('.draft-audio-version-toggle');if(!toggle)return;
    const row=toggle.closest('.draft-audio-compact');setAudioVersionExpanded(row,row.dataset.versionExpanded!=='true');
   });
@@ -5318,12 +5335,13 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    if(e.target.matches('.draft-audio-version-check')){
     const status=row.querySelector('select[name$="[status]"]'),previous=row.querySelector('.draft-audio-approval-previous'),checks=[...row.querySelectorAll('.draft-audio-checks select')];
     const result=versionApprovalTransition(e.target.checked,status.value,previous.value,checks.map(field=>field.value));
-    if(e.target.checked){const role=row.querySelector('select[name$="[role]"]').value;if(['full','summary'].includes(role)){for(const other of audio.querySelectorAll('.draft-audio-compact')){if(other===row||other.querySelector('select[name$="[role]"]').value!==role)continue;const os=other.querySelector('select[name$="[status]"]'),op=other.querySelector('.draft-audio-approval-previous');if(!['done','validated'].includes(os.value))continue;const oc=[...other.querySelectorAll('.draft-audio-checks select')],or=versionApprovalTransition(false,os.value,op.value,oc.map(f=>f.value));os.value=or.status;os.dataset.status=os.value;op.value=or.previous;oc.forEach((f,i)=>{f.value=or.checks[i];f.dataset.status=f.value;decorateStatus(f);});decorateStatus(os);refreshAudioVersionApproval(other);}}}
+    if(e.target.checked)archiveOtherAudioVersions(row);
      previous.value=result.previous;
     checks.forEach((field,i)=>{field.value=result.checks[i];field.dataset.status=field.value;decorateStatus(field);});
     status.value=result.status;status.dataset.status=status.value;decorateStatus(status);status.dispatchEvent(new Event('change',{bubbles:true}));
    }
-   if(e.target.matches('.draft-audio-version-check,select[name$="[status]"],.media-id'))refreshAudioVersionApproval(row);
+   if(e.target.matches('select[name$="[status]"]')&&['done','validated'].includes(e.target.value))archiveOtherAudioVersions(row);
+   if(e.target.matches('.draft-audio-version-check,select[name$="[status]"],.media-id'))refreshAudioRoleGroups();
   });
   audio.querySelectorAll('.draft-audio-add-role').forEach(button=>button.addEventListener('click',()=>{
    const row=appendAudioVersion(button.dataset.role);row.querySelector('.cel-media')?.click();

@@ -4334,7 +4334,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const ready=row=>!!(Number(row.querySelector('input[name$="[image]"]')?.value)&&Number(row.querySelector('input[name$="[coloring_image]"]')?.value));
   const approved=rows.find(row=>row.dataset.coverKey===coverApproval.value);
   if(approved&&!ready(approved))coverApproval.value='';
-  rows.forEach(row=>{const check=row.querySelector('.draft-cover-version-check');check.checked=row.dataset.coverKey===coverApproval.value;check.disabled=!ready(row);row.dataset.versionApproved=String(check.checked);const archived=row.querySelector('.draft-audio-archived');if(check.checked&&archived)archived.value='0';row.dataset.archived=String(archived?.value==='1');const badge=row.querySelector('.draft-audio-archive-label');if(badge)badge.hidden=row.dataset.archived!=='true';});
+  rows.forEach(row=>{const check=row.querySelector('.draft-cover-version-check');check.checked=row.dataset.coverKey===coverApproval.value;check.disabled=!ready(row);row.dataset.versionApproved=String(check.checked);});
  }
  if(coverVersionList){
   root.addEventListener('click',e=>{
@@ -5292,7 +5292,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const check=row.querySelector('.draft-audio-version-check'),status=row.querySelector('select[name$="[status]"]');if(!check||!status)return;
   check.checked=['done','validated'].includes(status.value);
   check.disabled=!Number(row.querySelector('.media-id')?.value);
-  row.dataset.versionApproved=String(check.checked);
+  row.dataset.versionApproved=String(check.checked);const archived=row.querySelector('.draft-audio-archived');if(check.checked&&archived)archived.value='0';row.dataset.archived=String(archived?.value==='1');const badge=row.querySelector('.draft-audio-archive-label');if(badge)badge.hidden=row.dataset.archived!=='true';
  }
  function refreshAudioRoleGroups(){
   if(!audio)return;

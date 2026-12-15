@@ -94,36 +94,41 @@ final class Celestin_Audio_Studio {
   $cfg=['projects'=>$projects,'assets'=>$assets,'defaults'=>self::defaults(),'nonce'=>wp_create_nonce('cel_studio'),'maxUpload'=>wp_max_upload_size()];
   echo '<div id="cel-audio-studio" data-config="'.esc_attr(wp_json_encode($cfg)).'"><input type="hidden" name="audio_studio_json" value="'.esc_attr(wp_json_encode($projects)).'"><div class="cs-app"></div></div>';
   echo '<style>
-  .cel-drafts .draft-audio-header.is-montage-section .draft-heading{display:block!important;grid-template-columns:minmax(0,1fr)!important;margin:0 0 12px}
-  .cel-drafts .draft-audio-header.is-montage-section .draft-title-field{display:none!important}
+  .cel-drafts #cel-audio-setup{display:none}
+  .cel-drafts .draft-audio-header.is-montage-section .draft-heading{display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,2fr)!important;gap:18px;align-items:start;margin:0 0 12px}
+  .cel-drafts .draft-audio-header.is-montage-section .draft-title-field{display:block!important;min-width:0}
+  .cel-drafts .draft-audio-header.is-montage-section .draft-title-field > :not(#cel-audio-setup){display:none!important}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-setup{display:block;width:100%;min-width:0;box-sizing:border-box;--cs-ink:#513727;--cs-border:#e6d9cd}
   .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields{display:block!important;width:100%;max-width:none;min-width:0;box-sizing:border-box}
   .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-grid{grid-template-columns:minmax(0,1fr)}
-  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-group[data-audio-workflow-section="production"][open]{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:5px}
-  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-group[data-audio-workflow-section="production"]>summary{grid-column:1/-1}
-  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-progress-fields .draft-workflow-group[data-audio-workflow-section="production"]>div:not(.draft-workflow-row){grid-column:1/-1}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-setup .cs-source strong{flex:0 0 140px}
+  .cel-drafts .draft-audio-header.is-montage-section #cel-audio-setup .cs-source .button{min-height:29px;padding:4px 8px!important;line-height:1.2}
+  .cel-drafts #cel-audio-studio:fullscreen > #cel-audio-setup{display:block!important}
+  @media(max-width:1100px){.cel-drafts .draft-audio-header.is-montage-section .draft-heading{grid-template-columns:minmax(0,1fr)!important}}
   .cel-drafts .draft-audio-header.is-montage-section > #draft-section-montage:not([hidden]){display:block!important;width:100%!important;max-width:none!important;margin:0!important;padding:0!important;border:0!important;box-shadow:none!important}
   .cel-drafts .draft-audio-header.is-montage-section #cel-audio-studio .cs-scroll{width:100%;box-sizing:border-box}
   .cel-drafts #draft-section-montage{width:100%;max-width:100%;min-width:0;box-sizing:border-box;margin:0;padding:0}
   #cel-audio-studio,#cel-audio-studio .cs-app{width:100%;max-width:100%;min-width:0;box-sizing:border-box}
   #cel-audio-studio{--cs-accent:#E89550;--cs-ink:#513727;--cs-border:#e6d9cd;color:var(--cs-ink)}
-  #cel-audio-studio .cs-card{background:#fff;border:1px solid var(--cs-border);border-radius:12px;padding:10px;margin:8px 0;min-width:0}
-  #cel-audio-studio .cs-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}#cel-audio-studio .cs-row>.button{min-height:32px;height:auto;line-height:1.2;padding:6px 10px!important}
-  #cel-audio-studio .cs-row>.cs-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:32px;width:auto;height:32px;min-height:32px;padding:0 6px!important;flex:0 0 auto;line-height:1;border-radius:6px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-card{background:#fff;border:1px solid var(--cs-border);border-radius:12px;padding:10px;margin:8px 0;min-width:0}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}:is(#cel-audio-studio,#cel-audio-setup) .cs-row>.button{min-height:32px;height:auto;line-height:1.2;padding:6px 10px!important}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-row>.cs-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:32px;width:auto;height:32px;min-height:32px;padding:0 6px!important;flex:0 0 auto;line-height:1;border-radius:6px}
   #cel-audio-studio .cs-icon-button svg{display:block;flex:0 0 18px;pointer-events:none}
-  #cel-audio-studio .cs-toolbar{gap:5px}
+  #cel-audio-studio .cs-toolbar{gap:5px;justify-content:center!important;width:100%;box-sizing:border-box}
+  #cel-audio-studio .cs-precision{justify-content:center!important;width:100%;box-sizing:border-box}
   #cel-audio-studio .cs-toolbar .cs-time{margin:0 6px}
   #cel-audio-studio .cs-time{font-variant-numeric:tabular-nums;display:inline-block;min-width:13ch;white-space:nowrap;flex-shrink:0}
-  #cel-audio-studio .cs-row h3{margin:0 auto 0 0}
-  #cel-audio-studio .cs-sources-summary{cursor:pointer;min-height:26px;line-height:26px;font-size:13px;font-weight:600}
-  #cel-audio-studio .cs-sources-summary strong{margin-left:4px}
-  #cel-audio-studio .cs-sources-warning{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:20px;font-size:11px;line-height:18px;color:#a02f2f;background:#fbe9e7;border:1px solid #edc7c3}
-  #cel-audio-studio .cs-sources[open] .cs-sources-summary{margin-bottom:8px}
-  #cel-audio-studio .cs-source[data-missing=true]{background:#fff5f2;border-radius:6px}
-  #cel-audio-studio .cs-source[data-missing=true] span{color:#a02f2f;font-weight:600}
-  #cel-audio-studio .cs-sources-blocked{background:#fffaf4;border:1px dashed #e2c7af;color:var(--cs-ink)}
-  #cel-audio-studio .cs-sources-blocked p{margin:6px 0}
-  #cel-audio-studio .cs-source{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px;border-bottom:1px solid #f1e7de}
-  #cel-audio-studio .cs-source strong{min-width:140px}#cel-audio-studio .cs-source span{flex:1;min-width:100px;overflow-wrap:anywhere}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-row h3{margin:0 auto 0 0}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-summary{cursor:pointer;min-height:26px;line-height:26px;font-size:13px;font-weight:600}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-summary strong{margin-left:4px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-warning{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:20px;font-size:11px;line-height:18px;color:#a02f2f;background:#fbe9e7;border:1px solid #edc7c3}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources[open] .cs-sources-summary{margin-bottom:8px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=true]{background:#fff5f2;border-radius:6px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=true] span{color:#a02f2f;font-weight:600}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-blocked{background:#fffaf4;border:1px dashed #e2c7af;color:var(--cs-ink)}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-blocked p{margin:6px 0}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px;border-bottom:1px solid #f1e7de}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source strong{min-width:140px}:is(#cel-audio-studio,#cel-audio-setup) .cs-source span{flex:1;min-width:100px;overflow-wrap:anywhere}
   #cel-audio-studio .cs-scroll{overflow:auto;max-width:100%;border:1px solid var(--cs-border);border-radius:8px;background:#fffaf4}
   #cel-audio-studio .cs-timeline{position:relative;min-width:100%;user-select:none;touch-action:pan-x pan-y}
   #cel-audio-studio .cs-track{height:48px;position:relative;border-bottom:1px solid #e8ded3;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--tick) - 1px),#eddfd3 calc(var(--tick) - 1px),#eddfd3 var(--tick));background-position:112px 0}
@@ -177,9 +182,9 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-inspector{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#cel-audio-studio .cs-inspector label{display:flex;align-items:center;gap:5px;font-size:12px}
   #cel-audio-studio input[type=number]{width:75px}#cel-audio-studio .cs-status{min-height:20px}
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
-  #cel-audio-studio .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=13" defer></script>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=14" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

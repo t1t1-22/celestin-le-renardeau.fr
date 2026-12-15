@@ -231,7 +231,9 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-note-editor textarea{display:block;width:100%;margin:8px 0;min-height:75px}
   #cel-audio-studio .cs-track-name{flex:1;min-width:0;font-size:11px;line-height:1.15;overflow-wrap:anywhere}#cel-audio-studio .cs-label .cs-track-action{flex:0 0 22px;width:22px;min-width:0;min-height:24px;height:24px;padding:0!important;line-height:22px;font-size:13px;border-radius:4px}#cel-audio-studio .cs-track-remove:hover{color:#a12727;border-color:#a12727}
   #cel-audio-studio .cs-track-label{flex-direction:column;justify-content:center;align-items:flex-start;gap:2px}
-  #cel-audio-studio .cs-track-label .cs-track-name{flex:0 0 auto;max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:13px}
+  #cel-audio-studio .cs-track-heading{display:flex;align-items:center;gap:4px;width:100%;min-width:0}
+  #cel-audio-studio .cs-track-label .cs-track-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:13px}
+  #cel-audio-studio .cs-track-count{flex:0 0 auto;min-width:17px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#e9d8c6;color:#75421f;font-size:10px;font-weight:600;line-height:14px;text-align:center;font-variant-numeric:tabular-nums}
   #cel-audio-studio .cs-track-actions{display:flex;align-items:center;gap:3px}
   #cel-audio-studio .cs-track-actions .cs-track-action{height:20px;min-height:20px;line-height:18px;display:inline-flex;align-items:center;justify-content:center;padding:0!important}
   #cel-audio-studio .cs-track-actions .cs-track-action svg{width:13px;height:13px;flex:0 0 13px}
@@ -260,7 +262,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=23" defer></script>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=24" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

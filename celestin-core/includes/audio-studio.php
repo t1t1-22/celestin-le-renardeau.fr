@@ -114,7 +114,11 @@ final class Celestin_Audio_Studio {
   :is(#cel-audio-studio,#cel-audio-setup) .cs-row{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:6px 0}:is(#cel-audio-studio,#cel-audio-setup) .cs-row>.button{min-height:32px;height:auto;line-height:1.2;padding:6px 10px!important}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-row>.cs-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:32px;width:auto;height:32px;min-height:32px;padding:0 6px!important;flex:0 0 auto;line-height:1;border-radius:6px}
   #cel-audio-studio .cs-icon-button svg{display:block;flex:0 0 18px;pointer-events:none}
-  #cel-audio-studio .cs-toolbar{gap:5px;justify-content:center!important;width:100%;box-sizing:border-box}
+  #cel-audio-studio .cs-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content) minmax(0,1fr);align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:6px 0}
+  #cel-audio-studio .cs-toolbar-controls{grid-column:2;display:flex;justify-content:center;gap:5px;margin:0;min-width:0}
+  #cel-audio-studio .cs-toolbar .cs-export{grid-column:3;justify-self:end;white-space:nowrap;min-height:32px;padding:6px 12px!important;background:#E89550;border-color:#E89550;color:#322015}
+  @media(max-width:1250px){#cel-audio-studio .cs-toolbar{grid-template-columns:minmax(0,1fr) auto}#cel-audio-studio .cs-toolbar-controls{grid-column:1}#cel-audio-studio .cs-toolbar .cs-export{grid-column:2}}
+  @media(max-width:700px){#cel-audio-studio .cs-toolbar{grid-template-columns:minmax(0,1fr)}#cel-audio-studio .cs-toolbar .cs-export{grid-column:1}}
   #cel-audio-studio .cs-precision{justify-content:center!important;width:100%;box-sizing:border-box}
   #cel-audio-studio .cs-toolbar .cs-time{margin:0 6px}
   #cel-audio-studio .cs-time{font-variant-numeric:tabular-nums;display:inline-flex;align-items:center;justify-content:center;min-width:19ch;white-space:nowrap;flex-shrink:0;font-weight:600;gap:3px}
@@ -189,7 +193,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=15" defer></script>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=16" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

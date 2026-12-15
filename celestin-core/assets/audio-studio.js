@@ -2,6 +2,10 @@
 function init(){
  const root=document.getElementById('cel-audio-studio');if(!root||root.dataset.ready)return;root.dataset.ready='1';
  const cfg=JSON.parse(root.dataset.config),app=root.querySelector('.cs-app'),hidden=root.querySelector('[name=audio_studio_json]'),form=root.closest('form');
+ const setup=document.createElement('div');setup.id='cel-audio-setup';
+ const setupColumn=root.closest('.draft-audio-header')?.querySelector('.draft-heading > .draft-title-field');
+ function placeSetup(){if(document.fullscreenElement===root||!setupColumn)root.insertBefore(setup,app);else setupColumn.append(setup);}
+ placeSetup();document.addEventListener('fullscreenchange',()=>{placeSetup();refreshWaves();});
  const clone=x=>JSON.parse(JSON.stringify(x)),clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),round=n=>Math.round(n*1000)/1000,uid=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+Math.random().toString(36).slice(2);
  const names={intro:'Introduction',title:'Célestin présente… / titre',voice:'Narration',outro:'Outro',music:'Musique de fond',effect:'Bruitage'};
  const order=['intro','title','voice','outro'];const assets={...cfg.assets},buffers=new Map(),lengths=new Map();let defaults=cfg.defaults||{};
@@ -226,13 +230,12 @@ function init(){
  function requiredSources(k){return k==='full'?['intro','title','voice','outro','music']:['voice','music'];}
  function sourceReady(c){return c.length>0&&!!assets[c.id]?.url;}
  function missingSources(p,k){return requiredSources(k).filter(role=>!p.clips.some(c=>c.role===role&&sourceReady(c)));}
- function render(){const p=project(),oldScroll=app.querySelector('.cs-scroll')?.scrollLeft||0,identityOpen=app.querySelector('details')?.open||false;closeNotePopup();app.replaceChildren();
-  const identity=elem('details','cs-card');identity.open=identityOpen;identity.append(elem('summary','','Identité sonore commune à toutes les histoires'));identity.append(elem('p','','Définir les fichiers habituels ici. Les remplacements dans le montage sont propres à cette histoire.'));for(const r of ['intro','outro','music']){const row=elem('div','cs-source');row.append(elem('strong','',names[r]),elem('span','',defaults[r]?.name||'Non défini'),button('↻ Modifier pour toutes les histoires',()=>task(async()=>{const a=await mediaPick();if(!a)return;if(!confirm('Utiliser ce fichier comme référence commune ? Les montages déjà enregistrés restent inchangés.'))return;defaults=await request('cel_studio_identity',{role:r,id:a.id});if((kind==='full'||r==='music')&&!project().clips.some(c=>c.role===r))await setSource(r,a,true);status('Identité sonore enregistrée. Les montages existants sont conservés.');})));identity.append(row);}app.append(identity);
-  const top=elem('div','cs-row');top.append(elem('h3','','Montage audio'),...['full','summary'].map(k=>{const b=button(k==='full'?'Histoire complète':'Résumé',()=>{stop();closeNotePopup();kind=k;selected='';position=0;task(()=>initialize(k));});if(k===kind)b.classList.add('cs-active');return b;}),button('⛶ Plein écran',()=>{if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen?.().catch(e=>status(e.message));}));app.append(top);
+ function render(){const p=project(),oldScroll=app.querySelector('.cs-scroll')?.scrollLeft||0,oldSetup=setup.querySelector('.cs-sources');if(oldSetup&&sourceView[kind].missing!==null&&oldSetup.dataset.kind===kind)sourceView[kind].open=oldSetup.open;closeNotePopup();app.replaceChildren();setup.replaceChildren();
+  const top=elem('div','cs-row');top.append(elem('h3','','Montage audio'),...['full','summary'].map(k=>{const b=button(k==='full'?'Histoire complète':'Résumé',()=>{stop();closeNotePopup();kind=k;selected='';position=0;task(()=>initialize(k));});if(k===kind)b.classList.add('cs-active');return b;}),button('⛶ Plein écran',()=>{if(document.fullscreenElement)document.exitFullscreen();else root.requestFullscreen?.().catch(e=>status(e.message));}));setup.append(top);
   const missing=missingSources(p,kind),view=sourceView[kind];
   if(view.missing===null||Boolean(view.missing)!==Boolean(missing.length))view.open=missing.length>0;
   view.missing=missing.length;
-  const sources=elem('details','cs-card cs-sources');sources.open=view.open;
+  const sources=elem('details','cs-card cs-sources');sources.open=view.open;sources.dataset.kind=kind;
   sources.addEventListener('toggle',()=>{if(sources.isConnected)view.open=sources.open;});
   const summary=elem('summary','cs-sources-summary');summary.append(elem('strong','','Sources audio'));
   if(missing.length){const badge=elem('span','cs-sources-warning',missing.length+' audio'+(missing.length>1?'s manquants':' manquant'));summary.append(badge);}
@@ -243,10 +246,10 @@ function init(){
    if(['intro','outro','music'].includes(role)&&defaults[role])row.append(button('Revenir au commun',()=>task(()=>setSource(role,defaults[role],true))));
    sources.append(row);
   }
-  app.append(sources);
+  setup.append(sources);
   if(missing.length){
    const blocked=elem('div','cs-card cs-sources-blocked');blocked.append(elem('strong','','Montage indisponible'),elem('p','','Ajoute les sources manquantes pour accéder au montage : '+missing.map(role=>role==='voice'&&kind==='summary'?'Narration du résumé':names[role]).join(', ')+'.'));
-   const actions=elem('div','cs-row');actions.append(button('Afficher les sources',()=>{sources.open=true;}),iconButton('undo','Annuler la dernière modification',()=>historyStep(true),!undo[kind].length),iconButton('redo','Rétablir',()=>historyStep(false),!redo[kind].length));blocked.append(actions,elem('p','cs-status',message));app.append(blocked);return;
+   const actions=elem('div','cs-row');actions.append(button('Afficher les sources',()=>{sources.open=true;sources.scrollIntoView({block:'nearest'});}),iconButton('undo','Annuler la dernière modification',()=>historyStep(true),!undo[kind].length),iconButton('redo','Rétablir',()=>historyStep(false),!redo[kind].length));blocked.append(actions,elem('p','cs-status',message));app.append(blocked);return;
   }
   const card=elem('div','cs-card'),toolbar=elem('div','cs-row cs-toolbar'),c=selectedClip(),playButton=iconButton(playing?'pause':'play',playing?'Pause':'Lecture',play,!p.clips.length);playButton.classList.add('cs-play');toolbar.append(playButton,iconButton('start','Retour au début',()=>seek(0)),elem('strong','cs-time',clock(position)+' / '+clock(duration(p))),iconButton('scissors','Scinder au repère',split,!c),iconButton('annotation','Ajouter une annotation',()=>openNote(),!p.clips.length||p.annotations.length>=300),iconButton('copy','Dupliquer l’extrait',()=>mutate(p=>{const copy={...c,key:uid(),start:round(clamp(c.start+c.length,0,1200-c.length)),common:false};p.clips.push(copy);selected=copy.key;}),!c),iconButton('trash','Supprimer l’extrait',remove,!c),iconButton('undo','Annuler',()=>historyStep(true),!undo[kind].length),iconButton('redo','Rétablir',()=>historyStep(false),!redo[kind].length),iconButton('zoomout','Zoom arrière',()=>changeZoom(zoom/1.5),zoom<=.5),iconButton('zoomin','Zoom avant',()=>changeZoom(zoom*1.5),zoom>=2000),iconButton('fit','Vue globale',fitTimeline));card.append(toolbar);
   const tools=elem('div','cs-row cs-precision'),label=elem('label','','Repère précis (s)'),exact=document.createElement('input');exact.className='cs-exact-time';exact.type='number';exact.step='any';exact.inputMode='decimal';exact.value=round(position);exact.onchange=()=>{const n=exact.valueAsNumber;if(Number.isFinite(n)){seek(n);revealCursor();}exact.value=round(position);};exact.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();exact.blur();root.focus({preventScroll:true});}};label.append(exact);

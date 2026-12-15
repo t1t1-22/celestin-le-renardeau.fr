@@ -28,7 +28,7 @@ compose config --quiet
 
 # Recrée uniquement le conteneur WordPress afin de supprimer le bind-mount
 # du MU-plugin obsolète. Ne supprime PAS les volumes persistants.
-compose up -d --no-deps --force-recreate wordpress
+compose up -d --build --no-deps --force-recreate wordpress
 # Recover the plugin before checking WordPress health: broken PHP otherwise prevents recovery.
 compose exec -T wordpress mkdir -p /var/www/html/wp-content/plugins/celestin-core
 tar -C celestin-core -cf - . | compose exec -T wordpress tar -C /var/www/html/wp-content/plugins/celestin-core -xf -

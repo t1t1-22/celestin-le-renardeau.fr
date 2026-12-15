@@ -362,11 +362,11 @@ function init(){
   const sources=elem('details','cs-card cs-sources');sources.open=view.open;sources.dataset.kind=kind;
   sources.addEventListener('toggle',()=>{if(sources.isConnected)view.open=sources.open;});
   const summary=elem('summary','cs-sources-summary');summary.append(elem('strong','','Sources audio'));
-  if(missing.length){const badge=elem('span','cs-sources-warning',missing.length+' audio'+(missing.length>1?'s manquants':' manquant'));summary.append(badge);}
+  const badge=elem('span',missing.length?'cs-sources-warning':'cs-sources-valid',missing.length?missing.length+' audio'+(missing.length>1?'s manquants':' manquant'):'✓ Sources complètes');summary.append(badge);
   sources.append(summary);
   for(const role of requiredSources(kind)){
    const cs=p.clips.filter(c=>c.role===role&&sourceReady(c)),row=elem('div','cs-source'),label=role==='voice'&&kind==='summary'?'Narration du résumé':names[role];row.dataset.missing=String(!cs.length);
-   row.append(elem('strong','',label),elem('span','',cs.length?(assets[cs[0].id]?.name||'Source')+(cs.length>1?' · '+cs.length+' extraits':'')+(cs.every(c=>c.common)?' · Commun':''):'À importer'),button(cs.length?'↻ Remplacer':'Choisir',()=>task(async()=>{const a=await mediaPick();if(a)await setSource(role,a);})));
+   row.append(elem('strong','',label),elem('span','cs-source-state',cs.length?'✓':'!'),elem('span','cs-source-filename',cs.length?(assets[cs[0].id]?.name||'Source')+(cs.length>1?' · '+cs.length+' extraits':'')+(cs.every(c=>c.common)?' · Commun':''):'À importer'),button(cs.length?'↻ Remplacer':'Choisir',()=>task(async()=>{const a=await mediaPick();if(a)await setSource(role,a);})));
    if(['intro','outro','music'].includes(role)&&defaults[role])row.append(button('Revenir au commun',()=>task(()=>setSource(role,defaults[role],true))));
    sources.append(row);
   }

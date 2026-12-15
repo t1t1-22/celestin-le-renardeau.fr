@@ -17,7 +17,7 @@ final class Celestin_Audio_Studio {
   foreach(['intro','outro','music'] as $role)$out[$role]=self::asset($v[$role]??0);
   return $out;
  }
- static function clean($json){
+ static function clean($json,$includeHistory=true){
   $v=json_decode((string)$json,true);if(!is_array($v))return null;
   $out=[];
   foreach(['full','summary'] as $kind){
@@ -45,7 +45,19 @@ final class Celestin_Audio_Studio {
     if(!is_string($name)||(!in_array($key,['voice','music'],true)&&(!preg_match('/^effect[1-8]$/',(string)$key)||$kind!=='full'||(int)substr($key,6)>$trackCount)))continue;
     $name=mb_substr(sanitize_text_field($name),0,80);if($name!=='')$trackNames[$key]=$name;
    }
-   $out[$kind]=['trackNames'=>(object)$trackNames,'annotations'=>$annotations,'initialized'=>!empty($p['initialized']),'clips'=>$clips,'muted'=>array_values(array_intersect((array)($p['muted']??[]),['voice','music','effect1','effect2','effect3','effect4','effect5','effect6','effect7','effect8'])),'tracks'=>max(0,min(8,absint($p['tracks']??2)))];
+   $out[$kind]=['title'=>mb_substr(sanitize_text_field(is_string($p['title']??null)?$p['title']:''),0,150),'trackNames'=>(object)$trackNames,'annotations'=>$annotations,'initialized'=>!empty($p['initialized']),'clips'=>$clips,'muted'=>array_values(array_intersect((array)($p['muted']??[]),['voice','music','effect1','effect2','effect3','effect4','effect5','effect6','effect7','effect8'])),'tracks'=>max(0,min(8,absint($p['tracks']??2)))];
+  }
+  if($includeHistory){
+   $out['history']=[];$out['active']=[];
+   foreach(['full','summary'] as $kind){
+    $out['history'][$kind]=[];$active=sanitize_key($v['active'][$kind]??'');
+    $out['active'][$kind]=$active;
+    foreach(array_slice((array)($v['history'][$kind]??[]),0,100,true) as $key=>$project){
+     $key=sanitize_key($key);if(!$key||$key===$active||!is_array($project))continue;
+     $entry=self::clean(wp_json_encode([$kind=>$project]),false);if($entry!==null)$out['history'][$kind][$key]=$entry[$kind];
+    }
+    $out['history'][$kind]=(object)$out['history'][$kind];
+   }
   }
   return $out;
  }
@@ -79,7 +91,7 @@ final class Celestin_Audio_Studio {
   $raw=isset($_POST['montage'])&&is_string($_POST['montage'])?wp_unslash($_POST['montage']):'';
   if(strlen($raw)>4000000)wp_send_json_error(['message'=>'Montage trop volumineux.'],400);
   $submitted=json_decode($raw,true);
-  $clean=is_array($submitted)?self::clean(wp_json_encode([$kind=>$submitted])):null;
+  $clean=is_array($submitted)?self::clean(wp_json_encode([$kind=>$submitted]),false):null;
   $snapshot=$clean[$kind]??null;
   if(!$snapshot||empty($snapshot['clips'])||count($snapshot['clips'])!==count((array)($submitted['clips']??[]))||count($snapshot['annotations'])!==count((array)($submitted['annotations']??[])))wp_send_json_error(['message'=>'Le montage contient une source ou une annotation invalide. Aucun export créé.'],400);
   $required=$kind==='full'?['intro','title','voice','outro','music']:['voice','music'];
@@ -114,7 +126,7 @@ final class Celestin_Audio_Studio {
  }
  static function render($d){
   $projects=$d['audio_studio']??[];$assets=[];
-  foreach($projects as $p)foreach((array)($p['clips']??[]) as $c){$asset=self::asset($c['id']??0);if($asset)$assets[$asset['id']]=$asset;}
+  foreach(['full','summary'] as $kind){$entries=array_merge([$projects[$kind]??[]],array_values((array)($projects['history'][$kind]??[])));foreach($entries as $p)foreach((array)($p['clips']??[]) as $c){$asset=self::asset($c['id']??0);if($asset)$assets[$asset['id']]=$asset;}}
   $cfg=['projects'=>$projects,'assets'=>$assets,'defaults'=>self::defaults(),'nonce'=>wp_create_nonce('cel_studio'),'maxUpload'=>wp_max_upload_size()];
   echo '<div id="cel-audio-studio" data-config="'.esc_attr(wp_json_encode($cfg)).'"><input type="hidden" name="audio_studio_json" value="'.esc_attr(wp_json_encode($projects)).'"><div class="cs-app"></div></div>';
   echo '<style>
@@ -139,6 +151,14 @@ final class Celestin_Audio_Studio {
   :is(#cel-audio-studio,#cel-audio-setup) .cs-row>.cs-icon-button{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:32px;width:auto;height:32px;min-height:32px;padding:0 6px!important;flex:0 0 auto;line-height:1;border-radius:6px}
   #cel-audio-studio .cs-icon-button svg{display:block;flex:0 0 18px;pointer-events:none}
   #cel-audio-studio .cs-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content) minmax(0,1fr);align-items:center;gap:8px;width:100%;box-sizing:border-box;margin:6px 0}
+  #cel-audio-setup .cs-project-bar,#cel-audio-studio .cs-project-bar{display:flex;align-items:end;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .cs-project-bar label{flex:1;min-width:145px;font-size:12px;font-weight:600}
+  .cs-project-bar input,.cs-project-bar select{display:block;width:100%;margin-top:4px;box-sizing:border-box}
+  .cs-export-version{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px;border-bottom:1px solid #e6d9cd}
+  .cs-export-version>span{flex:1}
+  .draft-audio-archive{margin:8px 0;padding:8px;border:1px solid #e6d9cd;border-radius:8px}
+  .draft-audio-archive>summary{cursor:pointer;font-weight:600}
+  .draft-audio-archive-label:not([hidden]){font-size:11px;color:#786352;background:#f1ece6;padding:2px 6px;border-radius:10px}
   #cel-audio-studio .cs-toolbar-controls{grid-column:2;display:flex;justify-content:center;gap:5px;margin:0;min-width:0}
   #cel-audio-studio .cs-toolbar .cs-export{grid-column:3;justify-self:end;white-space:nowrap;min-height:32px;padding:6px 12px!important;background:#E89550;border-color:#E89550;color:#322015}
   @media(max-width:1250px){#cel-audio-studio .cs-toolbar{grid-template-columns:minmax(0,1fr) auto}#cel-audio-studio .cs-toolbar-controls{grid-column:1}#cel-audio-studio .cs-toolbar .cs-export{grid-column:2}}
@@ -217,7 +237,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=17" defer></script>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=18" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

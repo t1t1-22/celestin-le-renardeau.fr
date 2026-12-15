@@ -3,10 +3,55 @@ if (!defined('ABSPATH')) exit;
 final class Celestin_Audio_Studio {
  const OPTION='celestin_audio_identity';
  const SNAPSHOT='_celestin_audio_montage_snapshot';
+ const LIBRARY='cel_audio_preset';
+ const PRESET='_celestin_audio_preset';
  static function init(){
   add_action('wp_ajax_cel_studio_identity',[self::class,'identity']);
   add_action('wp_ajax_cel_studio_export',[self::class,'upload']);
   add_action('wp_ajax_cel_studio_open_version',[self::class,'open_version']);
+  add_action('init',[self::class,'register_library']);
+  add_action('wp_ajax_cel_studio_library',[self::class,'library']);
+  add_action('wp_ajax_cel_studio_library_save',[self::class,'library_save']);
+  add_action('wp_ajax_cel_studio_library_remove',[self::class,'library_remove']);
+ }
+ static function register_library(){
+  register_post_type(self::LIBRARY,['label'=>'Bibliothèque audio','public'=>false,'show_ui'=>false,'show_in_rest'=>false,'supports'=>['title'],'rewrite'=>false,'query_var'=>false]);
+ }
+ static function preset_record($post){
+  $clip=json_decode((string)get_post_meta($post->ID,self::PRESET,true),true);
+  if(!is_array($clip))return null;
+  $asset=self::asset($clip['id']??0);
+  return ['key'=>(int)$post->ID,'name'=>$post->post_title,'category'=>get_post_meta($post->ID,'_celestin_audio_category',true),'clip'=>$clip,'asset'=>$asset];
+ }
+ static function library(){
+  self::authorize();
+  $rows=get_posts(['post_type'=>self::LIBRARY,'post_status'=>'private','numberposts'=>-1,'orderby'=>'title','order'=>'ASC','suppress_filters'=>true]);
+  wp_send_json_success(array_values(array_filter(array_map([self::class,'preset_record'],$rows))));
+ }
+ static function library_save(){
+  self::authorize();
+  $name=mb_substr(sanitize_text_field(wp_unslash(is_string($_POST['name']??null)?$_POST['name']:'')),0,150);
+  $category=mb_substr(sanitize_text_field(wp_unslash(is_string($_POST['category']??null)?$_POST['category']:'')),0,80);
+  $raw=wp_unslash(is_string($_POST['clip']??null)?$_POST['clip']:'');
+  if($name===''||strlen($raw)>12000)wp_send_json_error(['message'=>'Renseigne un nom pour cet audio.'],400);
+  $clip=json_decode($raw,true);
+  if(!is_array($clip))wp_send_json_error(['message'=>'Extrait invalide.'],400);
+  $clip['key']='preset';$clip['start']=0;$clip['mute']=false;$clip['common']=false;$clip['label']=$name;
+  $clean=self::clean(wp_json_encode(['full'=>['clips'=>[$clip],'tracks'=>8]]),false);
+  $clip=$clean['full']['clips'][0]??null;
+  if(!$clip||$clip['length']<=0||!self::asset($clip['id']))wp_send_json_error(['message'=>'Source audio introuvable ou extrait vide.'],400);
+  $clip['fadeIn']=min($clip['fadeIn'],$clip['length']);$clip['fadeOut']=min($clip['fadeOut'],$clip['length']);
+  $mid=wp_insert_post(['post_type'=>self::LIBRARY,'post_status'=>'private','post_title'=>$name,'post_author'=>get_current_user_id()],true);
+  if(is_wp_error($mid)||!$mid)wp_send_json_error(['message'=>'Impossible d’enregistrer cet audio.'],500);
+  if(!add_post_meta($mid,self::PRESET,wp_slash(wp_json_encode($clip)),true)){wp_delete_post($mid,true);wp_send_json_error(['message'=>'Impossible d’enregistrer les réglages de cet extrait.'],500);}
+  update_post_meta($mid,'_celestin_audio_category',$category);
+  wp_send_json_success(self::preset_record(get_post($mid)));
+ }
+ static function library_remove(){
+  self::authorize();$id=absint($_POST['id']??0);$post=get_post($id);
+  if(!$post||$post->post_type!==self::LIBRARY||$post->post_status!=='private')wp_send_json_error(['message'=>'Audio introuvable.'],404);
+  if(!wp_trash_post($id))wp_send_json_error(['message'=>'Impossible de retirer cet audio.'],500);
+  wp_send_json_success(['id'=>$id]);
  }
  static function asset($id){
   $id=Celestin_Drafts::media($id,'audio');
@@ -35,7 +80,7 @@ final class Celestin_Audio_Studio {
     $lane=sanitize_key($c['lane']??'');$trackLimit=max(0,min(8,absint($p['tracks']??2)));
     if(!in_array($lane,['voice','music'],true)&&!($kind==='full'&&preg_match('/^effect[1-8]$/D',$lane)&&(int)substr($lane,6)<=$trackLimit))$lane=$role==='music'?'music':($role==='effect'&&$trackLimit?'effect'.min($track,$trackLimit):'voice');
     $n=static fn($k,$max,$fallback=0)=>max(0,min($max,(float)($c[$k]??$fallback)));
-    $clips[]=['key'=>$key,'id'=>$id,'role'=>$role,'track'=>$track,'lane'=>$lane,'start'=>$n('start',1200),'offset'=>$n('offset',1200),'length'=>$n('length',1200),'gain'=>$n('gain',1.5,1),'fadeIn'=>$n('fadeIn',1200),'fadeOut'=>$n('fadeOut',1200),'mute'=>!empty($c['mute']),'loop'=>!empty($c['loop'])&&$role==='music','common'=>!empty($c['common'])&&in_array($role,['intro','outro','music'],true)];
+    $clips[]=['key'=>$key,'id'=>$id,'role'=>$role,'track'=>$track,'lane'=>$lane,'label'=>mb_substr(sanitize_text_field(is_string($c['label']??null)?$c['label']:''),0,150),'start'=>$n('start',1200),'offset'=>$n('offset',1200),'length'=>$n('length',1200),'gain'=>$n('gain',1.5,1),'fadeIn'=>$n('fadeIn',1200),'fadeOut'=>$n('fadeOut',1200),'mute'=>!empty($c['mute']),'loop'=>!empty($c['loop'])&&in_array($role,['music','effect'],true),'common'=>!empty($c['common'])&&in_array($role,['intro','outro','music'],true)];
    }
    $annotations=[];$annotationKeys=[];
    foreach(array_slice((array)($p['annotations']??[]),0,300) as $note){
@@ -231,6 +276,15 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-note-editor textarea{display:block;width:100%;margin:8px 0;min-height:75px}
   #cel-audio-studio .cs-track-name{flex:1;min-width:0;font-size:11px;line-height:1.15;overflow-wrap:anywhere}#cel-audio-studio .cs-label .cs-track-action{flex:0 0 22px;width:22px;min-width:0;min-height:24px;height:24px;padding:0!important;line-height:22px;font-size:13px;border-radius:4px}#cel-audio-studio .cs-track-remove:hover{color:#a12727;border-color:#a12727}
   #cel-audio-studio .cs-track-label{flex-direction:column;justify-content:center;align-items:flex-start;gap:2px}
+  #cel-audio-studio .cs-context-menu{position:fixed;z-index:100200;background:#fffaf4;border:1px solid #e6d9cd;border-radius:8px;box-shadow:0 6px 20px #39251630;padding:5px;max-width:calc(100vw - 16px)}
+  #cel-audio-studio .cs-context-menu button{display:block;width:100%;text-align:left;padding:7px 10px!important}
+  #cel-audio-studio .cs-library-dialog{width:min(720px,92vw);max-height:85vh;overflow:auto}
+  #cel-audio-studio .cs-library-dialog input,#cel-audio-studio .cs-library-dialog select{width:100%;margin:4px 0 8px;box-sizing:border-box}
+  #cel-audio-studio .cs-library-list{display:flex;flex-direction:column;gap:6px;max-height:50vh;overflow:auto;margin:8px 0}
+  #cel-audio-studio .cs-library-item{display:flex;align-items:center;gap:7px;flex-wrap:wrap;border:1px solid #e6d9cd;border-radius:7px;padding:8px;background:#fff}
+  #cel-audio-studio .cs-library-info{flex:1;min-width:140px;overflow-wrap:anywhere}
+  #cel-audio-studio .cs-library-info small{display:block;color:#786352}
+  #cel-audio-studio .cs-library-message{font-size:12px;color:#94623e;min-height:18px}
   #cel-audio-studio .cs-track-heading{display:flex;align-items:center;gap:4px;width:100%;min-width:0}
   #cel-audio-studio .cs-track-label .cs-track-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:13px}
   #cel-audio-studio .cs-track-count{flex:0 0 auto;min-width:17px;padding:0 4px;box-sizing:border-box;border-radius:8px;background:#e9d8c6;color:#75421f;font-size:10px;font-weight:600;line-height:14px;text-align:center;font-variant-numeric:tabular-nums}
@@ -262,7 +316,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=24" defer></script>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=25" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

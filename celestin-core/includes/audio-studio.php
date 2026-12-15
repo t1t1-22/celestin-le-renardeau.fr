@@ -242,6 +242,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-toolbar .cs-export-box{grid-column:3;justify-self:stretch;display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;flex-wrap:wrap}
   #cel-audio-studio .cs-toolbar button.cs-export.button-primary{white-space:nowrap;min-height:32px;padding:6px 12px!important;background:#E89550!important;border:1px solid #E89550!important;color:#fff!important;font-weight:600;box-shadow:none!important}
   #cel-audio-studio .cs-toolbar button.cs-export.button-primary:hover:not(:disabled){background:#d9813d!important;border-color:#d9813d!important}
+  :is(#cel-audio-studio,#cel-audio-setup) button.cs-new-montage.button-primary{background:#E89550!important;border-color:#E89550!important;color:#fff!important;font-weight:600}
   #cel-audio-studio .cs-toolbar-left{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex-wrap:wrap;min-width:0}
   #cel-audio-studio .cs-export-stack{display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 auto}
   #cel-audio-studio .cs-export-freshness{font-size:10px;font-weight:600;line-height:1.2;white-space:nowrap;color:#a02f2f}

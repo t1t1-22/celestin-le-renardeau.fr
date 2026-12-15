@@ -32,8 +32,10 @@ final class Celestin_Audio_Studio {
     $key=sanitize_key($c['key']??'');$role=sanitize_key($c['role']??'');
     if(!$id||!$key||isset($seen[$key])||!in_array($role,$kind==='full'?['intro','title','voice','outro','music','effect']:['voice','music'],true))continue;
     $seen[$key]=true;$track=$role==='effect'?max(1,min(8,absint($c['track']??1))):0;
+    $lane=sanitize_key($c['lane']??'');$trackLimit=max(0,min(8,absint($p['tracks']??2)));
+    if(!in_array($lane,['voice','music'],true)&&!($kind==='full'&&preg_match('/^effect[1-8]$/D',$lane)&&(int)substr($lane,6)<=$trackLimit))$lane=$role==='music'?'music':($role==='effect'&&$trackLimit?'effect'.min($track,$trackLimit):'voice');
     $n=static fn($k,$max,$fallback=0)=>max(0,min($max,(float)($c[$k]??$fallback)));
-    $clips[]=['key'=>$key,'id'=>$id,'role'=>$role,'track'=>$track,'start'=>$n('start',1200),'offset'=>$n('offset',1200),'length'=>$n('length',1200),'gain'=>$n('gain',1.5,1),'fadeIn'=>$n('fadeIn',1200),'fadeOut'=>$n('fadeOut',1200),'mute'=>!empty($c['mute']),'loop'=>!empty($c['loop'])&&$role==='music','common'=>!empty($c['common'])&&in_array($role,['intro','outro','music'],true)];
+    $clips[]=['key'=>$key,'id'=>$id,'role'=>$role,'track'=>$track,'lane'=>$lane,'start'=>$n('start',1200),'offset'=>$n('offset',1200),'length'=>$n('length',1200),'gain'=>$n('gain',1.5,1),'fadeIn'=>$n('fadeIn',1200),'fadeOut'=>$n('fadeOut',1200),'mute'=>!empty($c['mute']),'loop'=>!empty($c['loop'])&&$role==='music','common'=>!empty($c['common'])&&in_array($role,['intro','outro','music'],true)];
    }
    $annotations=[];$annotationKeys=[];
    foreach(array_slice((array)($p['annotations']??[]),0,300) as $note){
@@ -234,6 +236,9 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio button.cs-clip{display:block!important;min-height:0!important;height:40px!important;padding:0!important;line-height:normal!important} #cel-audio-studio button.cs-clip .cs-clip-name{position:absolute!important;display:block!important;top:0!important;left:0;right:0;height:14px;box-sizing:border-box;padding:0 9px;font-size:10px;font-weight:600;line-height:14px!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;background:rgba(255,255,255,.22);z-index:1}
   #cel-audio-studio .cs-edge{z-index:2}
   #cel-audio-studio .cs-clip[data-role=effect]{background:#F5C06A}#cel-audio-studio .cs-clip[data-role=music]{background:#bca18a}
+  #cel-audio-studio .cs-track.cs-drop-target{background-color:#E8955026;box-shadow:inset 0 0 0 1px #E89550}
+  #cel-audio-studio .cs-track.cs-drop-target .cs-label{background:#f8dfc7}
+  #cel-audio-studio button.cs-clip.cs-dragging{z-index:10!important;cursor:grabbing!important;opacity:.85;box-shadow:0 3px 10px #39251630;outline:1px solid #8c542e}
   #cel-audio-studio .cs-clip[aria-selected=true]{outline:2px solid #744323;z-index:2}#cel-audio-studio .cs-clip[data-muted=true]{opacity:.45}
   #cel-audio-studio .cs-edge{position:absolute;top:0;bottom:0;width:8px;cursor:ew-resize;background:#ffffff55}#cel-audio-studio .cs-edge:first-child{left:0}#cel-audio-studio .cs-edge:last-child{right:0}
   #cel-audio-studio button.cs-clip .cs-wave{position:absolute!important;display:block;left:0;top:auto!important;bottom:0!important;height:24px!important;max-height:24px;pointer-events:none}#cel-audio-studio .cs-wave[hidden]{display:none}
@@ -244,7 +249,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=19" defer></script>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=20" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

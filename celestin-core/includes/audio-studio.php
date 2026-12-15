@@ -114,6 +114,14 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-toolbar .cs-time{margin:0 6px}
   #cel-audio-studio .cs-time{font-variant-numeric:tabular-nums;display:inline-block;min-width:13ch;white-space:nowrap;flex-shrink:0}
   #cel-audio-studio .cs-row h3{margin:0 auto 0 0}
+  #cel-audio-studio .cs-sources-summary{cursor:pointer;min-height:26px;line-height:26px;font-size:13px;font-weight:600}
+  #cel-audio-studio .cs-sources-summary strong{margin-left:4px}
+  #cel-audio-studio .cs-sources-warning{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:20px;font-size:11px;line-height:18px;color:#a02f2f;background:#fbe9e7;border:1px solid #edc7c3}
+  #cel-audio-studio .cs-sources[open] .cs-sources-summary{margin-bottom:8px}
+  #cel-audio-studio .cs-source[data-missing=true]{background:#fff5f2;border-radius:6px}
+  #cel-audio-studio .cs-source[data-missing=true] span{color:#a02f2f;font-weight:600}
+  #cel-audio-studio .cs-sources-blocked{background:#fffaf4;border:1px dashed #e2c7af;color:var(--cs-ink)}
+  #cel-audio-studio .cs-sources-blocked p{margin:6px 0}
   #cel-audio-studio .cs-source{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px;border-bottom:1px solid #f1e7de}
   #cel-audio-studio .cs-source strong{min-width:140px}#cel-audio-studio .cs-source span{flex:1;min-width:100px;overflow-wrap:anywhere}
   #cel-audio-studio .cs-scroll{overflow:auto;max-width:100%;border:1px solid var(--cs-border);border-radius:8px;background:#fffaf4}
@@ -171,7 +179,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
   #cel-audio-studio .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=12" defer></script>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=13" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

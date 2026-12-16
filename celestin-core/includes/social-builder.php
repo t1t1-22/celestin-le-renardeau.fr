@@ -1,6 +1,9 @@
 <?php
 if (!defined('ABSPATH')) exit;
 final class Celestin_Social_Builder {
+    private static function plain_text(string $value): string {
+        return trim(wp_strip_all_tags(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8')));
+    }
     static function sources(): array {
         $out=[];
         $types=['personnage'=>'cel_personnage','livre'=>'cel_livre','audio'=>'cel_histoire','activite'=>'cel_coloriage'];
@@ -15,7 +18,7 @@ final class Celestin_Social_Builder {
                 $info=[];
                 foreach($fields[$kind] as $k=>$label){
                     $value=isset(Celestin_Library::TAX[$k])?Celestin_Library::display($id,$k):Celestin_Fields::value($id,$k);
-                    if($value!=='')$info[]=['label'=>$label,'value'=>wp_strip_all_tags($value)];
+                    if($value!=='')$info[]=['label'=>$label,'value'=>self::plain_text($value)];
                 }
                 if($kind==='audio'){
                     $audio=Celestin_Fields::value($id,'audio');
@@ -25,7 +28,7 @@ final class Celestin_Social_Builder {
                 }
                 $desc=Celestin_Fields::value($id,$kind==='personnage'?'description':'resume');
                 if(!$desc)$desc=$p->post_excerpt;
-                $out[$kind][]=['id'=>$id,'title'=>wp_strip_all_tags(get_the_title($p)),'image'=>$img?:'','info'=>$info,'description'=>trim(wp_strip_all_tags(strip_shortcodes($desc))),'status'=>$p->post_status,'url'=>$p->post_status==='publish'?get_permalink($p):''];
+                $out[$kind][]=['id'=>$id,'title'=>self::plain_text(get_the_title($p)),'image'=>$img?:'','info'=>$info,'description'=>self::plain_text(strip_shortcodes($desc)),'status'=>$p->post_status,'url'=>$p->post_status==='publish'?get_permalink($p):''];
             }
         }
         return $out;

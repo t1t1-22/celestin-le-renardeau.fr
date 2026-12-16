@@ -18,7 +18,7 @@ final class Celestin_Social_Studio {
         if($slug==='cel-social-publications'){Celestin_Social_Builder::page();return;}
         ?>
         <div class="wrap cel-social-wrap">
-        <div class="cs-notice">Prototype de test · données fictives, aucune publication ni dépense réelle. Les modifications de démonstration sont conservées dans ce navigateur.</div>
+        <div class="cs-notice">Planning local · les publications sont conservées dans ce navigateur. Aucune diffusion automatique sur les réseaux sociaux.</div>
         <div id="cel-social-app" data-page="<?php echo esc_attr($slug); ?>" data-user="<?php echo esc_attr(get_current_user_id()); ?>"></div></div>
         <style>
         .cel-social-wrap{--cs-accent:#E89550;--cs-ink:#352117;--cs-line:#e9dfd4;--cs-soft:#fdf0e3;color:var(--cs-ink);max-width:1600px;margin:20px auto!important;padding:0 12px 30px}

@@ -5,7 +5,8 @@ final class Celestin_Social_Studio {
     const PAGES = [
         'cel-social'=>'Planning éditorial',
         'cel-social-publications'=>'Publications',
-        'cel-social-hashtags'=>'Hashtags et idées'
+        'cel-social-hashtags'=>'Hashtags et idées',
+        'cel-social-canva'=>'Connexion Canva'
     ];
     static function menu(): void {
         add_menu_page('Réseaux sociaux','Réseaux sociaux','manage_options','cel-social',[__CLASS__,'page'],'dashicons-share',6);
@@ -16,6 +17,7 @@ final class Celestin_Social_Studio {
         $slug=sanitize_key($_GET['page']??'cel-social');
         if(!isset(self::PAGES[$slug])) return;
         if($slug==='cel-social-publications'){Celestin_Social_Builder::page();return;}
+        if($slug==='cel-social-canva'){Celestin_Canva_Connect::page();return;}
         ?>
         <div class="wrap cel-social-wrap">
         <div class="cs-notice">Planning local · les publications sont conservées dans ce navigateur. Aucune diffusion automatique sur les réseaux sociaux.</div>
@@ -72,3 +74,231 @@ final class Celestin_Social_Studio {
         <?php
     }
 }
+
+
+/** Canva REST API: delegated OAuth only. Secrets never enter the editor JS. */
+final class Celestin_Canva_Connect {
+    const META = '_cel_canva_credentials_v1';
+    const TOKENS = '_cel_canva_tokens_v1';
+    const SCOPES = 'profile:read design:meta:read design:content:read design:content:write asset:read asset:write brandtemplate:meta:read brandtemplate:content:read folder:read';
+    const API = 'https://api.canva.com/rest/v1/';
+    static function init(): void {
+        add_action('admin_post_cel_canva_save',[__CLASS__,'save']);
+        add_action('admin_post_cel_canva_connect',[__CLASS__,'connect']);
+        add_action('admin_post_cel_canva_disconnect',[__CLASS__,'disconnect']);
+        add_action('template_redirect',[__CLASS__,'route'],0);
+    }
+    static function admin_url(): string {return admin_url('admin.php?page=cel-social-canva');}
+    static function callback_url(): string {return home_url('/canva-callback/','https');}
+    static function return_url(): string {return home_url('/canva-return/','https');}
+    private static function guard(): void {
+        if(!is_user_logged_in()||!current_user_can('manage_options'))wp_die('Accès réservé à l’administration.',403);
+        if(!is_ssl())wp_die('Une connexion HTTPS est nécessaire.',403);
+    }
+    private static function input(array $source,string $key): string {
+        $v=$source[$key]??'';
+        return is_string($v)?trim(wp_unslash($v)):'';
+    }
+    private static function random(): string {return rtrim(strtr(base64_encode(random_bytes(48)),'+/','-_'),'=');}
+    private static function key(): string {return hash('sha256',wp_salt('auth').'|'.wp_salt('secure_auth').'|celestin-canva-v1',true);}
+    private static function encrypt(array $value): string {
+        if(!function_exists('openssl_encrypt'))throw new RuntimeException('Le serveur doit activer OpenSSL.');
+        $iv=random_bytes(12);$tag='';
+        $ct=openssl_encrypt(wp_json_encode($value),'aes-256-gcm',self::key(),OPENSSL_RAW_DATA,$iv,$tag,'celestin-canva-v1',16);
+        if($ct===false||strlen($tag)!==16)throw new RuntimeException('Chiffrement indisponible.');
+        return base64_encode($iv.$tag.$ct);
+    }
+    private static function read(string $key): array {
+        $v=get_user_meta(get_current_user_id(),$key,true);
+        if(!is_string($v)||$v==='')return [];
+        $raw=base64_decode($v,true);
+        if($raw===false||strlen($raw)<29||!function_exists('openssl_decrypt'))return [];
+        $json=openssl_decrypt(substr($raw,28),'aes-256-gcm',self::key(),OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16),'celestin-canva-v1');
+        $out=is_string($json)?json_decode($json,true):null;
+        return is_array($out)?$out:[];
+    }
+    private static function write(string $key,array $value): void {
+        $encrypted=self::encrypt($value);
+        if(update_user_meta(get_current_user_id(),$key,$encrypted)===false)throw new RuntimeException('Enregistrement impossible.');
+    }
+    private static function notice(string $message,string $type='success'): void {
+        set_transient('cel_canva_notice_'.get_current_user_id(),['message'=>$message,'type'=>$type],120);
+    }
+    private static function back(string $message='',string $type='success'): void {
+        if($message!=='')self::notice($message,$type);
+        wp_safe_redirect(self::admin_url(),303);exit;
+    }
+    private static function post_guard(string $action): void {
+        self::guard();
+        if(($_SERVER['REQUEST_METHOD']??'')!=='POST')wp_die('Méthode refusée.',405);
+        check_admin_referer($action);
+    }
+    private static function oauth(array $credentials,string $action,array $fields): array {
+        $response=wp_remote_post(self::API.'oauth/'.$action,[
+            'timeout'=>20,'redirection'=>0,'sslverify'=>true,
+            'headers'=>['Authorization'=>'Basic '.base64_encode($credentials['id'].':'.$credentials['secret']),'Content-Type'=>'application/x-www-form-urlencoded','Accept'=>'application/json'],
+            'body'=>http_build_query($fields,'','&',PHP_QUERY_RFC3986),
+        ]);
+        if(is_wp_error($response))throw new RuntimeException('Canva est momentanément inaccessible.');
+        $status=wp_remote_retrieve_response_code($response);
+        $body=json_decode(wp_remote_retrieve_body($response),true);
+        if($status<200||$status>=300){
+            $error=is_array($body)&&is_string($body['error']??null)?sanitize_key($body['error']):'';
+            if(!in_array($error,['invalid_grant','invalid_client','invalid_request','invalid_scope','unauthorized_client','access_denied','temporarily_unavailable'],true))$error='';
+            throw new RuntimeException('Canva a refusé la demande (HTTP '.$status.($error?' · '.$error:'').'). Vérifie les identifiants, les autorisations ou reconnecte ton compte.');
+        }
+        return is_array($body)?$body:[];
+    }
+    private static function revoke(array $credentials,array $tokens): void {
+        if(!empty($credentials['secret'])&&!empty($tokens['refresh_token']))self::oauth($credentials,'revoke',['token'=>$tokens['refresh_token']]);
+    }
+    static function save(): void {
+        self::post_guard('cel_canva_save');
+        $old=self::read(self::META);$id=self::input($_POST,'client_id');$secret=self::input($_POST,'client_secret');
+        if(!preg_match('/^[A-Za-z0-9_-]{3,160}$/D',$id))self::back('Client ID invalide.','error');
+        if($secret===''&&($old['id']??'')===$id)$secret=$old['secret']??'';
+        if(strlen($secret)<10||strlen($secret)>4096||preg_match('/[\x00-\x20\x7f]/',$secret))self::back('Renseigne le Client Secret Canva.','error');
+        try {
+            if(($old['id']??'')===$id&&($old['secret']??'')===$secret)self::back('Identifiants déjà enregistrés.');
+            $tokens=self::read(self::TOKENS);
+            if($tokens)self::revoke($old,$tokens);
+            delete_user_meta(get_current_user_id(),self::TOKENS);
+            delete_transient('cel_canva_state_'.get_current_user_id());
+            self::write(self::META,['id'=>$id,'secret'=>$secret]);
+            self::back('Identifiants enregistrés et chiffrés. Tu peux connecter ton compte.');
+        }catch(Throwable $e){self::back($e->getMessage(),'error');}
+    }
+    static function connect(): void {
+        self::post_guard('cel_canva_connect');
+        $c=self::read(self::META);
+        if(empty($c['id'])||empty($c['secret']))self::back('Enregistre tes identifiants d’abord.','error');
+        if(self::read(self::TOKENS))self::back('Déconnecte le compte actuel avant de le remplacer.','error');
+        try {
+            $state=self::random();$verifier=self::random();
+            $challenge=rtrim(strtr(base64_encode(hash('sha256',$verifier,true)),'+/','-_'),'=');
+            $pending=['state'=>$state,'verifier'=>$verifier,'session'=>hash('sha256',wp_get_session_token()),'client'=>$c['id']];
+            set_transient('cel_canva_state_'.get_current_user_id(),self::encrypt($pending),600);
+            $url='https://www.canva.com/api/oauth/authorize?'.http_build_query([
+                'response_type'=>'code','client_id'=>$c['id'],'redirect_uri'=>self::callback_url(),'scope'=>self::SCOPES,'state'=>$state,'code_challenge'=>$challenge,'code_challenge_method'=>'S256',
+            ],'','&',PHP_QUERY_RFC3986);
+            nocache_headers();wp_redirect($url,303);exit;
+        }catch(Throwable $e){self::back('Impossible de démarrer la connexion. Vérifie OpenSSL.','error');}
+    }
+    private static function decrypt_pending(string $value): array {
+        $raw=base64_decode($value,true);
+        if($raw===false||strlen($raw)<29)return [];
+        $json=openssl_decrypt(substr($raw,28),'aes-256-gcm',self::key(),OPENSSL_RAW_DATA,substr($raw,0,12),substr($raw,12,16),'celestin-canva-v1');
+        $decoded=is_string($json)?json_decode($json,true):null;return is_array($decoded)?$decoded:[];
+    }
+    private static function store_tokens(array $body): array {
+        if(!is_string($body['access_token']??null)||$body['access_token']===''||!is_string($body['refresh_token']??null)||$body['refresh_token']===''||absint($body['expires_in']??0)<1)throw new RuntimeException('Réponse de connexion Canva incomplète.');
+        $tokens=['access_token'=>$body['access_token'],'refresh_token'=>$body['refresh_token'],'expires_at'=>time()+absint($body['expires_in'])];
+        self::write(self::TOKENS,$tokens);return $tokens;
+    }
+    static function route(): void {
+        $path=rtrim((string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH),'/');
+        $callback=rtrim((string)wp_parse_url(self::callback_url(),PHP_URL_PATH),'/');
+        $return=rtrim((string)wp_parse_url(self::return_url(),PHP_URL_PATH),'/');
+        if($path!==$callback&&$path!==$return)return;
+        nocache_headers();header('Referrer-Policy: no-referrer');self::guard();
+        if($path===$return){
+            // Deliberately do not trust or consume a correlation JWT until verified return workflow is implemented.
+            wp_safe_redirect(admin_url('admin.php?page=cel-social-publications'),303);exit;
+        }
+        $key='cel_canva_state_'.get_current_user_id();
+        $raw=get_transient($key);$c=self::read(self::META);
+        try {
+            $pending=is_string($raw)?self::decrypt_pending($raw):[];
+            $state=self::input($_GET,'state');
+            if(!$pending||$state===''||!hash_equals($pending['state']??'',$state)||!hash_equals($pending['session']??'',hash('sha256',wp_get_session_token()))||($pending['client']??'')!==($c['id']??''))self::back('Connexion expirée ou non valide. Relance le bouton de connexion.','error');
+            delete_transient($key);
+            if(self::input($_GET,'error')!=='')self::back('Connexion annulée ou refusée par Canva.','error');
+            $code=self::input($_GET,'code');
+            if($code===''||strlen($code)>10000)self::back('Code de connexion manquant.','error');
+            self::store_tokens(self::oauth($c,'token',['grant_type'=>'authorization_code','code'=>$code,'code_verifier'=>$pending['verifier'],'redirect_uri'=>self::callback_url()]));
+            self::back('Autorisation Canva reçue. Le test du compte est disponible ci-dessous.');
+        }catch(Throwable $e){self::back($e->getMessage(),'error');}
+    }
+    public static function access_token(): string {
+        $tokens=self::read(self::TOKENS);
+        if(empty($tokens['refresh_token']))throw new RuntimeException('Connecte ton compte Canva.');
+        if(($tokens['expires_at']??0)>time()+90&&!empty($tokens['access_token']))return $tokens['access_token'];
+        $lock='cel_canva_refresh_'.get_current_user_id();
+        // Atomic option lock: Canva refresh tokens are single-use.
+        $now=time();$held=(int)get_option($lock,0);
+        if($held&&$held<$now-90)delete_option($lock);
+        if(!add_option($lock,$now,'',false))throw new RuntimeException('Renouvellement en cours. Recharge la page.');
+        try {
+            $tokens=self::read(self::TOKENS);
+            if(($tokens['expires_at']??0)>time()+90&&!empty($tokens['access_token']))return $tokens['access_token'];
+            $c=self::read(self::META);
+            if(empty($c['secret'])||empty($tokens['refresh_token']))throw new RuntimeException('Reconnecte ton compte Canva.');
+            $new=self::store_tokens(self::oauth($c,'token',['grant_type'=>'refresh_token','refresh_token'=>$tokens['refresh_token']]));
+            return $new['access_token'];
+        }finally{delete_option($lock);}
+    }
+    private static function get(string $path): array {
+        $token=self::access_token();
+        $response=wp_remote_get(self::API.$path,['timeout'=>15,'redirection'=>0,'sslverify'=>true,'headers'=>['Authorization'=>'Bearer '.$token,'Accept'=>'application/json']]);
+        if(is_wp_error($response))throw new RuntimeException('Canva est momentanément inaccessible.');
+        $status=wp_remote_retrieve_response_code($response);
+        $body=json_decode(wp_remote_retrieve_body($response),true);
+        if($status!==200||!is_array($body))throw new RuntimeException('Test Canva non réussi (HTTP '.$status.'). Vérifie les autorisations ou reconnecte ton compte.');
+        return $body;
+    }
+    static function disconnect(): void {
+        self::post_guard('cel_canva_disconnect');
+        try {
+            self::revoke(self::read(self::META),self::read(self::TOKENS));
+            delete_user_meta(get_current_user_id(),self::TOKENS);
+            delete_transient('cel_canva_state_'.get_current_user_id());
+            self::back('Compte Canva déconnecté et autorisation révoquée.');
+        }catch(Throwable $e){
+            // Allow recovery even when the grant is already expired or revoked. Local removal is not a remote revocation.
+            delete_user_meta(get_current_user_id(),self::TOKENS);
+            delete_transient('cel_canva_state_'.get_current_user_id());
+            self::back('Connexion supprimée de WordPress. La révocation distante n’a pas pu être confirmée ; vérifie les applications connectées dans Canva.','warning');
+        }
+    }
+    private static function form_start(string $action): void {
+        echo '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'"><input type="hidden" name="action" value="'.esc_attr($action).'">';
+        wp_nonce_field($action);
+    }
+    static function page(): void {
+        if(!current_user_can('manage_options'))return;
+        $c=self::read(self::META);$t=self::read(self::TOKENS);
+        $key='cel_canva_notice_'.get_current_user_id();$notice=get_transient($key);delete_transient($key);
+        $profile=null;$designs=null;$error='';
+        if($t){try{$profile=self::get('users/me/profile');$designs=self::get('designs');}catch(Throwable $e){$error=$e->getMessage();}}
+        ?>
+        <div class="wrap cel-canva">
+          <style>
+          .cel-canva{max-width:1100px;margin:20px auto!important;color:#513422;padding:0 12px}.cel-canva *{box-sizing:border-box}.cel-canva .cv-card{padding:20px;background:#fff;border:1px solid #e7dacf;border-radius:12px;margin:14px 0}.cel-canva .cv-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}.cel-canva h2,.cel-canva h3{margin:0 0 10px;color:#513422}.cel-canva .cv-muted{color:#806957;font-size:13px}.cel-canva label{display:block;font-weight:600;margin:12px 0 5px}.cel-canva input[type=text],.cel-canva input[type=password]{width:100%;max-width:650px;border:1px solid #e7dacf;border-radius:7px;padding:8px}.cel-canva .cv-btn{display:inline-block;background:#E89550;border:1px solid #E89550;color:#fff;padding:9px 14px;border-radius:7px;cursor:pointer;text-decoration:none;font-weight:600}.cel-canva .cv-secondary{background:#fff;border-color:#e7dacf;color:#513422}.cel-canva .cv-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}.cel-canva .cv-design{border:1px solid #e7dacf;border-radius:8px;padding:9px;min-width:0}.cel-canva .cv-thumb{height:120px;background:#f8f2e9;border-radius:6px;display:grid;place-items:center;margin-bottom:8px}.cel-canva .cv-thumb img{max-width:100%;max-height:120px;object-fit:contain}.cel-canva .cv-design strong{overflow-wrap:anywhere}.cel-canva .cv-route{display:block;overflow-wrap:anywhere;margin:5px 0 10px}.cel-canva .cv-card form{margin:10px 0 0}.cel-canva .cv-status{font-weight:600;color:#805c3c}.cel-canva .cv-status.ok{color:#397447}
+          </style>
+          <div class="cv-row"><div><h2>Connexion Canva</h2><p class="cv-muted">Ton compte Canva · API REST OAuth · Célestin le renardeau</p></div><a class="cv-btn cv-secondary" href="<?php echo esc_url(admin_url('admin.php?page=cel-social-publications')); ?>">Studio de publications</a></div>
+          <?php if(is_array($notice)): ?><div class="notice notice-<?php echo esc_attr(in_array($notice['type'],['success','error','warning'],true)?$notice['type']:'info'); ?> inline"><p><?php echo esc_html($notice['message']); ?></p></div><?php endif; ?>
+          <section class="cv-card"><h3>1 · Identifiants de l’application</h3><p class="cv-muted">Renseigne les identifiants de Outside Canva → Configuration. La clé secrète est chiffrée côté serveur et n’est jamais réaffichée.</p>
+          <?php self::form_start('cel_canva_save'); ?>
+          <label for="cv-id">Client ID</label><input id="cv-id" type="text" name="client_id" required autocomplete="off" value="<?php echo esc_attr($c['id']??''); ?>">
+          <label for="cv-secret">Client Secret</label><input id="cv-secret" type="password" name="client_secret" autocomplete="new-password" placeholder="<?php echo esc_attr(!empty($c['secret'])?'Déjà enregistré · laisser vide pour conserver':'Coller le Client Secret ici'); ?>" <?php echo empty($c['secret'])?'required':''; ?>>
+          <p><button class="cv-btn" type="submit">Enregistrer les identifiants</button></p></form></section>
+          <section class="cv-card"><h3>2 · Connexion du compte</h3>
+          <?php if($t): ?>
+            <p class="cv-status <?php echo $profile?'ok':''; ?>"><?php echo $profile?'✓ Compte connecté et vérifié : '.esc_html($profile['profile']['display_name']??'Compte Canva'):'Autorisation enregistrée · test à vérifier'; ?></p>
+            <?php if($error): ?><p class="cv-muted"><?php echo esc_html($error); ?></p><?php endif; ?>
+            <div class="cv-row"><a class="cv-btn cv-secondary" href="<?php echo esc_url(self::admin_url()); ?>">Tester / actualiser</a><?php self::form_start('cel_canva_disconnect'); ?><button class="cv-btn cv-secondary" type="submit">Déconnecter Canva</button></form></div>
+          <?php elseif(!empty($c['secret'])): self::form_start('cel_canva_connect'); ?><button class="cv-btn" type="submit">Connecter mon compte Canva</button></form><p class="cv-muted">Tu seras redirigée vers Canva pour autoriser l’application.</p>
+          <?php else: ?><p class="cv-muted">Enregistre d’abord les deux identifiants.</p><?php endif; ?>
+          </section>
+          <?php if(is_array($designs)): ?><section class="cv-card"><h3>3 · Mes créations Canva</h3><p class="cv-muted">Première page de résultats · accès en lecture. L’import dans les publications sera intégré séparément.</p><div class="cv-grid">
+            <?php foreach(array_slice((array)($designs['items']??[]),0,30) as $design):
+                $thumb=$design['thumbnail']['url']??'';$edit=$design['urls']['edit_url']??'';$host=wp_parse_url($edit,PHP_URL_HOST);
+                $safeEdit=is_string($host)&&($host==='canva.com'||substr($host,-10)==='.canva.com')&&wp_parse_url($edit,PHP_URL_SCHEME)==='https';
+            ?><article class="cv-design"><div class="cv-thumb"><?php if($thumb): ?><img src="<?php echo esc_url($thumb); ?>" alt="" loading="lazy" referrerpolicy="no-referrer"><?php else: ?>Design Canva<?php endif; ?></div><strong><?php echo esc_html($design['title']??'Création sans titre'); ?></strong><?php if($safeEdit): ?><p><a class="cv-btn cv-secondary" href="<?php echo esc_url($edit); ?>" target="_blank" rel="noopener noreferrer">Ouvrir dans Canva</a></p><?php endif; ?></article><?php endforeach; ?>
+            <?php if(empty($designs['items']))echo '<p>Aucune création trouvée.</p>'; ?>
+          </div></section><?php endif; ?>
+          <section class="cv-card"><h3>Configuration Canva</h3><p class="cv-muted">Redirect URL (OAuth)</p><code class="cv-route"><?php echo esc_html(self::callback_url()); ?></code><p class="cv-muted">Return URL</p><code class="cv-route"><?php echo esc_html(self::return_url()); ?></code><p class="cv-muted">Le retour ramène au studio. Le transfert automatique des designs et le remplissage des modèles ne sont pas encore activés. Aucun achat de crédits API n’est déclenché.</p></section>
+        </div><?php
+    }
+}
+Celestin_Canva_Connect::init();

@@ -359,8 +359,32 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio input[type=number]{width:75px}#cel-audio-studio .cs-status{min-height:20px}
   #cel-audio-studio:fullscreen{background:#fffaf4;overflow:auto;padding:20px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-active{background:#E89550!important;color:#322015!important;border-color:#E89550!important}
+  :is(#cel-audio-studio,#cel-audio-setup){accent-color:#E89550}
+  :is(#cel-audio-studio,#cel-audio-setup) :is(button,input,select,textarea):focus-visible{outline:2px solid #E89550!important;outline-offset:1px;box-shadow:none!important;border-color:#E89550!important}
+  :is(#cel-audio-studio,#cel-audio-setup) :is(input,textarea,select):focus{border-color:#E89550!important;box-shadow:0 0 0 1px #E89550!important}
+  :is(#cel-audio-studio,#cel-audio-setup) a{color:#633419}
+  :is(#cel-audio-studio,#cel-audio-setup) ::selection{background:#F5C06A;color:#633419}
+  #cel-audio-studio .cs-toolbar{display:flex;flex-wrap:wrap;gap:5px;margin:3px 0;align-items:center}
+  #cel-audio-studio .cs-toolbar-left{flex:0 0 auto;gap:3px}
+  #cel-audio-studio .cs-toolbar-controls{flex:1 1 540px;gap:3px;justify-content:center}
+  #cel-audio-studio .cs-toolbar .cs-export-box{flex:0 1 auto;margin-left:auto}
+  #cel-audio-studio .cs-toolbar :is(.cs-icon-button,.cs-time-current){min-height:28px;height:28px;padding:0 4px!important}
+  #cel-audio-studio .cs-toolbar .cs-icon-button{min-width:28px}
+  #cel-audio-studio .cs-toolbar-left .cs-icon-button{flex:0 1 auto}
+  #cel-audio-studio .cs-toolbar-controls .cs-icon-button svg{width:16px;height:16px}
+  #cel-audio-studio .cs-selection-count{font-size:11px;color:#633419;white-space:nowrap;background:#FBE7CE;padding:3px 6px;border-radius:4px}
+  #cel-audio-studio .cs-clip[aria-selected=true]{outline:2px solid #633419!important;outline-offset:0;box-shadow:inset 0 0 0 1px #633419!important}
+  #cel-audio-studio .cs-inspector{gap:6px;margin-top:5px}
+  #cel-audio-studio .cs-inspector label{gap:3px;font-size:11px}
+  #cel-audio-studio .cs-inspector input[type=number]{width:65px;min-height:26px;padding:0 4px}
+  #cel-audio-studio .cs-inspector .button{min-height:26px;padding:2px 6px!important}
+  #cel-audio-studio .cs-status:empty{display:none;min-height:0}
+  #cel-audio-setup .cs-project-bar{gap:6px;margin:4px 0}
+  #cel-audio-setup .cs-project-description{flex:1 1 230px;min-width:150px}
+  #cel-audio-setup .cs-project-description textarea{min-height:32px;height:36px;margin-top:2px}
+  #cel-audio-setup .cs-project-dates{font-size:11px}
   </style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=30" defer></script>';
+  echo '<script src="'.esc_url(add_query_arg('v',(string)filemtime(dirname(__DIR__).'/assets/audio-studio.js'),plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php'))).'" defer></script>';
  }
 }
 Celestin_Audio_Studio::init();

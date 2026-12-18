@@ -473,7 +473,8 @@ final class Celestin_Social_Builder {
         function replacePage(d){pages[pageIndex]=d;switchPage(pageIndex);}
         function validPage(d){return !!d.external?.image||d.layers.some(l=>!l.hidden)||!!(d.bg?.imageMode&&d.bg.imageMode!=='none'&&(d.bg.image||Number(d.bg.source)));}
         function validDoc(){return pages.every(validPage);}
-        function resizePages(f){if(!F[f])return;for(const p of pages){const w=F[p.format][1],h=F[p.format][2],nw=F[f][1],nh=F[f][2],k=Math.min(nw/w,nh/h),dx=(nw-w*k)/2,dy=(nh-h*k)/2;if(p.format===f)continue;p.format=f;p.layers.forEach(l=>{l.x=l.x*k+dx;l.y=l.y*k+dy;l.w*=k;l.h*=k;for(const prop of ['size','radius','borderWidth','blur','strokeWidth'])if(typeof l[prop]==='number')l[prop]*=k;});}D=pages[pageIndex];}
+        // Format changes affect only the artboard; layer geometry stays in absolute pixels.
+        function resizePages(f){if(!F[f])return;for(const p of pages){p.format=f;}D=pages[pageIndex];}
         function publicationSource(){return pubSource??(pages.flatMap(p=>p.layers).find(l=>by(l.source))?.source||0);}
         let multi=[],bgActive=true,sideTab='props',sideOpen=true,libraryOpen=false,libraryCat='all',libraryQuery='',libraryChoice='',saveElementOpen=false,cropId='',penMode='',penPoints=[],pointIndex=-1,colorTarget=null,recentColors=[],lastPress={id:'',at:0},shapeOpen=false,stageLayersOpen=true,stageMockupsOpen=true,stageMockupItems=[],studioFullscreen=false,normalZoom=50,fullPagesOpen=true,lastLayerClick={id:'',at:0};
         const W=()=>F[D.format]?.[1]||1080,H=()=>F[D.format]?.[2]||1080,sel=()=>D.layers.find(l=>l.id===selected),source=(l,d=D)=>by(l.source==='main'?d.source:l.source),checkpoint=()=>{history.push(snapshot());if(history.length>50)history.shift();future=[];};

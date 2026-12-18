@@ -430,8 +430,16 @@ final class Celestin_Core {
         #adminmenu #cel-wp-section-toggle button:focus-visible{outline:2px solid #e98932}
         #adminmenu #cel-wp-section-toggle .dashicons{transition:transform .18s}
         #adminmenu #cel-wp-section-toggle button[aria-expanded="true"] .dashicons{transform:rotate(180deg)}
-        body:not(.folded) #adminmenu.cel-wp-collapsed>li.cel-wp-technical{display:none!important}
-        body.folded #adminmenu #cel-wp-section-toggle{display:none}
+        #adminmenu.cel-wp-collapsed>li.cel-wp-technical{display:none!important}
+        html body.wp-admin.folded #adminmenu>li.cel-wp-technical{display:none!important}
+        html body.wp-admin.folded #adminmenu #cel-wp-section-toggle{display:block!important;margin:8px 0!important;padding:0!important}
+        html body.wp-admin.folded #adminmenu #cel-wp-section-toggle button{justify-content:center;padding:8px 0!important}
+        html body.wp-admin.folded #adminmenu .cel-admin-settings-label{display:none!important}
+        html body.wp-admin.folded #adminmenu .cel-nav-group .wp-submenu .cel-nav-subicon{display:inline-block!important;width:16px;height:16px;font-size:16px;flex:0 0 16px}
+        html body.wp-admin.folded #adminmenu .cel-nav-group .wp-submenu a{display:flex;align-items:center;gap:7px}
+        html body.wp-admin.folded #adminmenu .cel-nav-group .wp-menu-image{width:36px}
+        @media(min-width:783px) and (max-width:960px){html body.wp-admin.auto-fold #adminmenu>li.cel-wp-technical{display:none!important}html body.wp-admin.auto-fold #adminmenu .cel-admin-settings-label{display:none!important}html body.wp-admin.auto-fold #adminmenu #cel-wp-section-toggle button{justify-content:center}}
+
         #adminmenu #cel-wp-section-toggle:after{content:none!important}
         @media(min-width:783px){
         body:not(.folded) #adminmenu .cel-nav-group{margin:4px 5px 8px;border-bottom:1px solid #e7ddcf;padding-bottom:5px}
@@ -486,7 +494,7 @@ final class Celestin_Core {
 
         const button=section.querySelector("button");
         function render(){menu.classList.toggle("cel-wp-collapsed",!expanded);button.setAttribute("aria-expanded",String(expanded));}
-        button.addEventListener("click",()=>{expanded=!expanded;render();try{localStorage.setItem("cel-wp-expanded",expanded?"1":"0")}catch(e){}});
+        button.title="Réglages admin";button.setAttribute("aria-label","Réglages admin");button.addEventListener("click",()=>{if(document.body.classList.contains("folded")){document.getElementById("collapse-button")?.click();expanded=true;}else if(document.body.classList.contains("auto-fold")&&window.innerWidth>782&&window.innerWidth<=960){document.getElementById("collapse-button")?.click();expanded=true;}else expanded=!expanded;render();try{localStorage.setItem("cel-wp-expanded",expanded?"1":"0")}catch(e){}});
         render();})();
         </script>
         <?php

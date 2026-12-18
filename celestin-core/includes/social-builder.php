@@ -403,7 +403,12 @@ final class Celestin_Social_Builder {
         #cs3 .format-option>span:nth-child(2){flex:1;min-width:0}
         #cs3 .format-option b,#cs3 .format-option small{display:block;font-size:12px}
         #cs3 .format-option small{font-size:11px;color:#987b63}
-        #cs3 .format-option:hover,#cs3 .format-option.active{background:#fff1df}
+        #cs3 .format-picker .format-menu button.format-option:hover,#cs3 .format-picker .format-menu button.format-option:focus-visible{background:#fff4e8!important;background-image:none!important;color:#633419!important;box-shadow:none!important;text-decoration:none!important}
+        #cs3 .format-picker .format-menu button.format-option.active,#cs3 .format-picker .format-menu button.format-option.active:hover{background:#fbe5ce!important;background-image:none!important;color:#633419!important;box-shadow:inset 0 0 0 1px #e8ba91!important}
+        #cs3 .format-picker .format-menu button.format-option>span:nth-child(2),#cs3 .format-picker .format-menu button.format-option b,#cs3 .format-picker .format-menu button.format-option small{background:transparent!important;box-shadow:none!important;text-decoration:none!important}
+        #cs3 .format-picker .format-menu button.format-option b{color:#633419!important}
+        #cs3 .format-picker .format-menu button.format-option small{color:#987b63!important}
+        #cs3 .format-picker .format-menu button.format-option .dashicons{color:#633419!important;background:transparent!important}
         #cs3 .layer-empty{padding:8px;font-size:12px}
         #cs3 .layer input.layer-rename{min-width:0;width:0;flex:1;padding:3px!important;font-size:12px}
         #cs3 #cs3-art.pen-cursor{cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath d='M4 28 8 15 24 3 29 8 17 24Z' fill='%23fff' stroke='%23513422' stroke-width='1.5'/%3E%3Cpath d='M4 28 15 17M8 15 17 24M22 5 27 10' stroke='%23513422' stroke-width='1.5' fill='none'/%3E%3Ccircle cx='15' cy='17' r='2' fill='%23513422'/%3E%3C/svg%3E") 4 28,crosshair!important}

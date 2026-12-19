@@ -834,7 +834,7 @@ final class Celestin_Drafts {
  }
 
  static function is_test_book_title($title): bool {
-  return in_array(strtolower(remove_accents(trim((string)$title))),['tradition de mai','traditions de mai'],true);
+  return (bool)preg_match('/\btraditions?\s+(?:de|du)\s+mai\b/iu',remove_accents((string)$title));
  }
  static function publish_test_book($id,$d,$title){
   $draft=self::get($id);$type=get_post_type_object('cel_livre');
@@ -2620,7 +2620,7 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
  function content(){let e=ed();return e&&e.initialized&&!e.isHidden()?e.getContent():area()?.value||'';}
  function setContent(html){let e=ed();if(e&&e.initialized&&!e.isHidden()){e.setContent(html);e.save();}else if(area())area().value=html;}
  function bookPublicationChecks(rows=parse()){const t=totals(orderedPages(rows),false,true),front=item('front'),title=document.getElementById('cel-draft-title')?.value?.trim(),summary=document.getElementById('draft-common-summary')?.value?.trim(),groups=bookSpreads(rows),placed=new Set(groups.flatMap(g=>spreadScenes(g,rows).map(x=>x.k))),missingText=rows.filter(x=>!groups.flatMap(g=>g.flatMap(p=>freeBlocks(p,rows))).some(z=>z.id===x.k&&z.slot==='text'));return [[t.done===t.count&&t.count>0,'Fabrication : '+t.done+' / '+t.count+' étapes validées'],[rows.length>0&&rows.every(x=>placed.has(x.k))&&!missingText.length,'Toutes les scènes et tous les textes sont placés'],[Object.keys(writing).every(k=>b.steps[k]==='validated'),'Adaptation du texte validée'],[Object.keys(finishing).every(k=>b.steps[k]==='validated'),'Toutes les étapes de finalisation validées'],[!!title,'Titre public renseigné'],[!!summary,'Résumé renseigné'],[!!front.image,'Illustration finale de couverture'],[!!front.line,'Coloriage obligatoire de couverture'],[!!b.pdf&&b.steps.pdf==='validated','PDF de la visionneuse validé'],[printPageValid(),'Nombre de pages du PDF conforme (multiple de 4)'],[!!b.audio&&b.steps.audio==='validated','Résumé audio validé'],[b.points.some(p=>String(p).trim()),'« Dans ce livre… » renseigné'],[b.steps.information==='validated','Informations vérifiées'],[b.steps.viewer==='validated','Visionneuse vérifiée']];}
- function bookTestMode(){return ['tradition de mai','traditions de mai'].includes((document.getElementById('cel-draft-title')?.value||'').trim().toLowerCase());}
+ function bookTestMode(){return /\btraditions?\s+(?:de|du)\s+mai\b/i.test(document.getElementById('cel-draft-title')?.value||form.elements.namedItem('title')?.value||'');}
  function bookPublicationReady(){return bookTestMode()||bookPublicationChecks().every(x=>x[0]);}
  function bookPublicationChecklist(rows){const checks=bookPublicationChecks(rows),missing=checks.filter(x=>!x[0]);return '<div class="bk-publish-checks"><strong>'+(checks.length-missing.length)+' / '+checks.length+' contrôles validés</strong>'+checks.map(([ok,label],i)=>'<div class="bk-print-multiple '+(ok?'is-ok':'is-warn')+'">'+(i+1)+'. '+(ok?'✓ ':'✕ ')+esc(label)+'</div>').join('')+(missing.length?'<p class="bk-print-multiple is-warn"><strong>'+missing.length+' point'+(missing.length>1?'s':'')+(bookTestMode()?' restant(s) · exception livre test':' à traiter avant la publication')+'</strong></p>':'<p class="bk-print-multiple is-ok">✓ Tous les contrôles sont validés</p>')+'</div>';}
  function printPageValid(){const n=Number(b.pages||b.detected||0),physical=b.physical_pages?.length||0;return !!b.pdf&&Number.isInteger(Number(b.detected))&&Number(b.detected)>0&&Number(b.detected)%4===0;}

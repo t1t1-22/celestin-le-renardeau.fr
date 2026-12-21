@@ -112,6 +112,35 @@ function init(){
  function fitMusic(p){const end=voiceEnd(p);p.clips.filter(c=>c.role==='music'&&c.loop).forEach(c=>{c.length=round(Math.max(.01,end-c.start));});}
  function arrange(p){let cursor=0;for(const r of order){const cs=p.clips.filter(c=>c.role===r).sort((a,b)=>a.start-b.start);for(const c of cs){c.start=round(cursor);cursor+=c.length;}}fitMusic(p);}
  async function setSource(role,a,common=false){const p=project();if(p.clips.filter(c=>c.role===role).length>1&&!confirm('Remplacer tous les extraits de cette source ? Le fichier original reste intact.'))return;if(!a){mutate(p=>{p.clips=p.clips.filter(c=>c.role!==role);if(voice({role}))arrange(p);});return;}assets[a.id]=a;const b=await buffer(a.id);mutate(p=>{const old=p.clips.filter(c=>c.role===role);const c=make(a,role,b.duration,common);p.clips=p.clips.filter(c=>c.role!==role);p.clips.push(c);p.initialized=true;if(voice(c))arrange(p);else{c.start=old[0]?.start||0;fitMusic(p);}selectOnly(c.key);});}
+ async function addSource(role){
+  const p=project();
+  if(p.clips.length>=200)throw Error('Limite de 200 extraits atteinte.');
+  const a=await mediaPick();if(!a)return;
+  const b=await buffer(a.id),clip=make(a,role,b.duration);
+  clip.label=a.name;
+  if(clip.length<=0)throw Error('Fichier audio vide.');
+  if(role==='music'){
+   clip.start=round(clamp(position,0,1200-clip.length));
+   clip.loop=false;
+   mutate(p=>{p.clips.push(clip);selectOnly(clip.key);});
+   return;
+  }
+  const end=voiceEnd(p);
+  clip.start=round(Math.max(0,...p.clips.filter(item=>item.role===role).map(item=>item.start+item.length)));
+  const following=p.clips.filter(item=>voice(item)&&item.start>=clip.start-.001);
+  const gap=Math.min(...following.map(item=>item.start))-clip.start;
+  const shift=round(Math.max(0,clip.length-gap));
+  const shifted=shift?linkedClips(following,p):[];
+  if(round(clip.start+clip.length)>1200||shifted.some(item=>round(item.start+item.length+shift)>1200))throw Error('Montage limité à 20 minutes.');
+  const musicBeds=p.clips.filter(item=>item.role==='music'&&item.loop&&Math.abs(item.start+item.length-end)<.002);
+  mutate(p=>{
+   for(const item of shifted)item.start=round(item.start+shift);
+   p.clips.push(clip);
+   const newEnd=voiceEnd(p);
+   for(const item of musicBeds)item.length=round(Math.max(.01,newEnd-item.start));
+   selectOnly(clip.key);
+  });
+ }
  async function initialize(k){const p=projects[k];if(p.initialized)return;const roles=k==='full'?['intro','outro','music']:['music'];const clips=[];for(const r of roles){const a=defaults[r];if(!a)continue;try{const b=await buffer(a.id);clips.push(make(a,r,b.duration,true));}catch(e){status(e.message);}}if(p.initialized)return;p.clips.push(...clips);p.initialized=true;if(!p.created)p.created=new Date().toISOString();arrange(p);persist();}
  function stop(){token++;if(playing&&ctx)position=clamp(origin+ctx.currentTime-started,0,duration(project()));playing=false;cancelAnimationFrame(frame);for(const n of nodes){try{n.stop();}catch(e){}try{n.disconnect();}catch(e){}}nodes=[];paintHead();}
  function gainAt(c,t){let g=c.gain;if(c.fadeIn>0)g*=clamp(t/c.fadeIn,0,1);if(c.fadeOut>0)g*=clamp((c.length-t)/c.fadeOut,0,1);return g;}
@@ -468,7 +497,15 @@ function init(){
   sources.append(summary);
   for(const role of requiredSources(kind)){
    const cs=p.clips.filter(c=>c.role===role&&sourceReady(c)),row=elem('div','cs-source'),label=role==='voice'&&kind==='summary'?'Narration du résumé':names[role];row.dataset.missing=String(!cs.length);
-   row.append(elem('strong','',label),elem('span','cs-source-state',cs.length?'✓':'!'),elem('span','cs-source-filename',cs.length?(assets[cs[0].id]?.name||'Source')+(cs.length>1?' · '+cs.length+' extraits':'')+(cs.every(c=>c.common)?' · Commun':''):'À importer'),button(cs.length?'↻ Remplacer':'Choisir',()=>task(async()=>{const a=await mediaPick();if(a)await setSource(role,a);})));
+   const filenames=cs.map(c=>assets[c.id]?.name||'Source');
+   const filename=elem('span','cs-source-filename',cs.length?filenames[0]+(cs.length>1?' · '+cs.length+' extraits':'')+(cs.every(c=>c.common)?' · Commun':''):'À importer');
+   if(cs.length>1)filename.title=[...new Set(filenames)].join(' · ');
+   row.append(elem('strong','',label),elem('span','cs-source-state',cs.length?'✓':'!'),filename,button(cs.length?'↻ Remplacer':'Choisir',()=>task(async()=>{const a=await mediaPick();if(a)await setSource(role,a);})));
+   if(cs.length){
+    const add=button('+ Ajouter',()=>task(()=>addSource(role)),p.clips.length>=200);
+    add.setAttribute('aria-label','Ajouter un fichier audio · '+label);
+    row.append(add);
+   }
    if(['intro','outro','music'].includes(role)&&defaults[role])row.append(button('Revenir au commun',()=>task(()=>setSource(role,defaults[role],true))));
    sources.append(row);
   }

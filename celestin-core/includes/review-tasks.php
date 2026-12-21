@@ -3,12 +3,14 @@ if (!defined('ABSPATH')) exit;
 final class Celestin_Review_Tasks {
  const TYPE='cel_review_task';
  const META='_cel_review_task';
- const LABELS=['original'=>'Texte original','adapt_audio'=>'Texte adapté audio','adapt_book'=>'Texte adapté livre','full'=>'Histoire audio','summary'=>'Résumé écrit','summary_audio'=>'Résumé audio','book'=>'Livre illustré','book_summary'=>'Résumé du livre','book_audio'=>'Résumé audio du livre','categories'=>'Catégories et classement'];
+ const LABELS=['original'=>'Texte original','adapt_audio'=>'Texte adapté audio','adapt_book'=>'Texte adapté livre','full'=>'Histoire audio','summary'=>'Résumé écrit','summary_audio'=>'Résumé audio','book'=>'Livre illustré','book_summary'=>'Résumé du livre','book_audio'=>'Résumé audio du livre','categories'=>'Catégories et classement','cover'=>'Pochette audio','social'=>'Publication réseaux sociaux'];
  const STATES=['todo'=>'À faire','working'=>'En cours','done'=>'Terminée','cancelled'=>'Annulée'];
  const GRADES=['À reprendre entièrement','Très insuffisant','Insuffisant','Nombreuses corrections','À retravailler','Moyen','Assez bien','Bien','Très bien','Presque parfait','Excellent — rien à revoir'];
  static function init(): void {
   add_action('init',[self::class,'register'],-1);
   add_action('wp_ajax_cel_review_send',[self::class,'send']);
+  add_action('wp_ajax_cel_review_rows',[self::class,'rows_api']);
+  add_action('wp_ajax_cel_review_feedback',[self::class,'feedback']);
   add_action('admin_footer',[self::class,'admin_editor']);
   add_action('cel_review_reminders',[self::class,'remind']);
   add_action('init',static function(){if(!wp_next_scheduled('cel_review_reminders'))wp_schedule_event(time()+60,'hourly','cel_review_reminders');},20);
@@ -48,12 +50,16 @@ final class Celestin_Review_Tasks {
   if($kind==='book_audio'){
    foreach((array)($d['book_workspace']['audios']??[]) as $id){$id=absint($id);if($id&&str_starts_with((string)get_post_mime_type($id),'audio/'))$out[$id]=get_the_title($id);}
   }else{
-   foreach(array_reverse((array)($d['audio_files']??[])) as $a){$id=absint($a['id']??0);if($id&&Celestin_Drafts::audio_role($a)===($kind==='full'?'full':'summary')){$info=Celestin_Audio_Studio::export_info($id);$out[$id]=implode(' · ',array_filter([get_the_title($id),$info['version']??'',$info['date']??'']));}}
+   foreach(array_reverse((array)($d['audio_files']??[])) as $a){$id=absint($a['id']??0);if($id&&empty($a['archived'])&&in_array($a['status']??'',['done','validated'],true)&&Celestin_Drafts::audio_role($a)===($kind==='full'?'full':'summary')){$info=Celestin_Audio_Studio::export_info($id);$out[$id]=implode(' · ',array_filter([get_the_title($id),$info['version']??'',$info['date']??'']));}}
   }
   return $out;
  }
  static function deadline($raw): int {
   if(!is_string($raw)||$raw==='')return 0;
+  if(preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/D',$raw)){
+   $dt=DateTimeImmutable::createFromFormat('!Y-m-d\TH:i',$raw,new DateTimeZone('Europe/Paris'));
+   return $dt&&$dt->format('Y-m-d\TH:i')===$raw?$dt->getTimestamp():-1;
+  }
   $dt=DateTimeImmutable::createFromFormat('!Y-m-d',$raw,new DateTimeZone('Europe/Paris'));
   if(!$dt||$dt->format('Y-m-d')!==$raw)return -1;
   return $dt->setTime(23,59,59)->getTimestamp();
@@ -65,11 +71,40 @@ final class Celestin_Review_Tasks {
   $h=(int)ceil($diff/3600);
   if($h>=48)return 'J-'.(int)ceil($diff/86400);
   if($h>=24)return 'Encore 1 j '.($h-24).' h';
+  if($diff<3600)return 'Encore '.max(1,(int)ceil($diff/60)).' min';
   return 'Encore '.$h.' h';
+ }
+ static function cover_choices($d): array {
+  $key=Celestin_Drafts::audio_cover_approved($d);$versions=Celestin_Drafts::audio_cover_versions($d);
+  $id=absint($versions[$key]['image']??0);
+  return $id&&wp_attachment_is_image($id)?[$id=>get_the_title($id).' · Validée']:[];
+ }
+ static function social_choices($story,$d): array {
+  $ids=array_filter(array_map('absint',[$story->ID,$d['source_story_id']??0,$d['audio_preview_id']??0,$d['source_book_id']??0,$d['book_post_id']??0]));
+  $out=[];
+  foreach(get_user_meta(get_current_user_id()) as $key=>$values){
+   if(!preg_match('/^_cel_social_workspace_v1_([a-f0-9]{64})$/D',$key,$m))continue;
+   $r=maybe_unserialize($values[0]??null);$st=$r['state']??[];
+   if(!is_array($st)||!empty($r['trashed'])||(int)($st['step']??0)!==2)continue;
+   $source=absint($st['pubSource']??0);
+   if(!$source){foreach((array)($st['pages']??[]) as $page){foreach((array)($page['layers']??[]) as $layer){if($source=absint($layer['source']??0))break 2;}}}
+   if(!in_array($source,$ids,true))continue;
+   $preview=$r['preview']??'';
+   if(!is_string($preview)||strlen($preview)>150000||!preg_match('~^data:image/jpeg;base64,[A-Za-z0-9+/=]+$~D',$preview))continue;
+   $out[$m[1]]=['label'=>sanitize_text_field($st['postTitle']??'Publication'),'text'=>sanitize_textarea_field($st['caption']??''),'preview'=>$preview];
+  }
+  return $out;
  }
  static function snapshot($story,$d,$kind,$selected): array {
   $b=(array)($d['book_workspace']??[]);$text='';$media=[];$pages=0;$categories=[];
   switch($kind){
+   case 'cover':
+    if(!isset(self::cover_choices($d)[$selected]))return [];
+    $mime=(string)get_post_mime_type((int)$selected);if(!in_array($mime,['image/png','image/jpeg','image/webp','image/gif'],true))return [];
+    $media=self::media((int)$selected,$mime);if(!$media)return [];break;
+   case 'social':
+    $r=self::social_choices($story,$d)[$selected]??null;if(!$r)return [];
+    return ['text'=>$r['text'],'media'=>[],'pages'=>0,'preview'=>$r['preview'],'publication_title'=>$r['label']];
    case 'original':$text=self::plain($story->post_content);break;
    case 'adapt_audio':$text=self::plain($d['audio']??'');break;
    case 'adapt_book':$text=self::plain($d['book']??'');break;
@@ -100,7 +135,8 @@ final class Celestin_Review_Tasks {
   $deadline=self::deadline(wp_unslash($_POST['deadline']??''));
   if($deadline<0||($deadline&&$deadline<time()))wp_send_json_error(['message'=>'Choisis une échéance à venir.'],400);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
-  $snapshot=self::snapshot($story,$d,$kind,absint($_POST['media']??0));
+  $selected=$kind==='social'?sanitize_key($_POST['media']??''):absint($_POST['media']??0);
+  $snapshot=self::snapshot($story,$d,$kind,$selected);
   if(!$snapshot)wp_send_json_error(['message'=>'Enregistre le texte ou choisis un fichier exporté disponible avant l’envoi.'],400);
   $version=hash('sha256',wp_json_encode($snapshot));
   foreach(self::list($person) as $existing){
@@ -143,7 +179,11 @@ final class Celestin_Review_Tasks {
   $id=absint($_POST['id']??0);$t=self::get($id,$person);
   if(!$t)wp_send_json_error(['message'=>'Relecture introuvable.'],404);
   $action=sanitize_key($_POST['op']??'');$new=$t;
-  if($action==='start'&&$t['state']==='todo')$new['state']='working';
+  if($action==='reply'){
+   $comment=sanitize_textarea_field(wp_unslash($_POST['comment']??''));$cid=sanitize_text_field(wp_unslash($_POST['comment_id']??''));
+   $found=false;foreach($new['comments'] as &$c){if($c['id']!==$cid)continue;$found=true;if(trim($comment)===''||mb_strlen($comment)>4000||count($c['thread']??[])>=50)wp_send_json_error(['message'=>'Réponse vide ou trop longue.'],400);$c['thread'][]=['by'=>'reviewer','text'=>$comment,'date'=>time()];break;}unset($c);
+   if(!$found)wp_send_json_error(['message'=>'Commentaire introuvable.'],404);
+  }elseif($action==='start'&&$t['state']==='todo')$new['state']='working';
   elseif($t['state']==='done')wp_send_json_error(['message'=>'Cette relecture est terminée.'],409);
   elseif($action==='comment'){
    $comment=sanitize_textarea_field(wp_unslash($_POST['comment']??''));$kind=sanitize_key($_POST['anchor']??'general');
@@ -172,6 +212,7 @@ final class Celestin_Review_Tasks {
    $new['grade']=$grade;$new['verdict']=$verdict;$new['general']=mb_substr(sanitize_textarea_field(wp_unslash($_POST['general']??'')),0,4000);$new['state']='done';$new['finished']=time();
   }elseif($action!=='start')wp_send_json_error(['message'=>'Action invalide.'],400);
   if($new!==$t&&!self::store($id,$t,$new))wp_send_json_error(['message'=>'La relecture a changé. Recharge la page.'],409);
+  if(in_array($action,['finish','reply'],true))Celestin_Review_Push::send('elyse',$action==='finish'?'Une relecture est terminée.':'Un relecteur a répondu à ton commentaire.',0);
   wp_send_json_success(['task'=>self::client_task($new)]);
  }
  static function media_route($person): void {
@@ -194,33 +235,69 @@ final class Celestin_Review_Tasks {
   while($left>0&&!feof($fp)&&!connection_aborted()){$buf=fread($fp,min(65536,$left));if($buf===false||$buf==='')break;echo $buf;$left-=strlen($buf);}
   fclose($fp);exit;
  }
+ static function row_data($t): array {
+  return ['id'=>$t['id'],'kind'=>$t['kind'],'label'=>self::LABELS[$t['kind']]??$t['kind'],'person'=>Celestin_Review_App::PEOPLE[$t['person']],'state'=>$t['state'],'status'=>self::STATES[$t['state']],'grade'=>$t['grade'],'verdict'=>$t['verdict'],'general'=>$t['general'],'comments'=>$t['comments'],'decision'=>$t['admin_decision']??'','deadline'=>$t['deadline']?wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')):'','remaining'=>self::remaining($t['deadline']),'sent'=>wp_date('d/m/Y H:i',$t['created']),'file'=>$t['snapshot']['media']['name']??$t['snapshot']['publication_title']??''];
+ }
+ static function rows_api(): void {
+  check_ajax_referer('cel_review_send','nonce');
+  $id=absint($_POST['story']??0);
+  if(!current_user_can('manage_options')||!current_user_can('edit_post',$id)||!Celestin_Drafts::get($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  wp_send_json_success(array_values(array_map([self::class,'row_data'],array_filter(self::list(),static fn($t)=>(int)$t['story']===$id&&$t['state']!=='cancelled'))));
+ }
+ static function feedback(): void {
+  check_ajax_referer('cel_review_send','nonce');
+  $id=absint($_POST['id']??0);$t=self::get($id);
+  if(!current_user_can('manage_options')||!$t||!current_user_can('edit_post',$t['story']))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  $new=$t;$op=sanitize_key($_POST['op']??'');$cid=sanitize_text_field(wp_unslash($_POST['comment_id']??''));
+  if($op==='decision'){
+   $value=sanitize_key($_POST['value']??'');if(!in_array($value,['approved','correction','pending'],true))wp_send_json_error(['message'=>'Décision invalide.'],400);
+   $new['admin_decision']=$value;
+  }else{
+   $found=false;foreach($new['comments'] as &$c){if($c['id']!==$cid)continue;$found=true;
+    if($op==='check')$c['admin_validated']=empty($c['admin_validated']);
+    elseif($op==='reply'){$message=sanitize_textarea_field(wp_unslash($_POST['message']??''));if(trim($message)===''||mb_strlen($message)>4000||count($c['thread']??[])>=50)wp_send_json_error(['message'=>'Réponse vide ou trop longue.'],400);$c['thread'][]=['by'=>'admin','text'=>$message,'date'=>time()];}
+    else wp_send_json_error(['message'=>'Action invalide.'],400);break;
+   }unset($c);if(!$found)wp_send_json_error(['message'=>'Commentaire introuvable.'],404);
+  }
+  if($new!==$t&&!self::store($id,$t,$new))wp_send_json_error(['message'=>'Le retour a changé. Actualise la page.'],409);
+  if($op==='reply')Celestin_Review_Push::send($t['person'],'Une réponse de l’administratrice t’attend.',(int)$id);
+  wp_send_json_success(self::row_data($new));
+ }
  static function admin_editor(): void {
   if(!current_user_can('manage_options')||($_GET['page']??'')!==Celestin_Drafts::SLUG)return;
   $id=absint($_GET['id']??0);$story=Celestin_Drafts::get($id);if(!$story)return;
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
   $choices=[];foreach(['full','summary_audio','book_audio'] as $k)$choices[$k]=self::audio_choices($d,$k);
   $choices['book']=[];foreach((array)($d['book_workspace']['pdfs']??[]) as $mid)if(get_post_mime_type($mid)==='application/pdf')$choices['book'][$mid]=get_the_title($mid);
+  $choices['cover']=self::cover_choices($d);$choices['social']=array_map(static fn($r)=>$r['label'].' · aperçu + légende',self::social_choices($story,$d));
   $people=[];foreach(Celestin_Review_App::PEOPLE as $key=>$name)if(!Celestin_Review_App::disabled($key))$people[]=['id'=>$key,'name'=>$name,'avatar'=>wp_get_attachment_image_url(absint(Celestin_Review_App::profiles()[$key]??0),'thumbnail')?:''];
   $tasks=array_values(array_filter(self::list(),static fn($t)=>(int)$t['story']===$id&&$t['state']!=='cancelled'));
   $recent=[];foreach($tasks as $t)if(!isset($recent[$t['kind']]))$recent[$t['kind']]=['name'=>Celestin_Review_App::PEOPLE[$t['person']],'status'=>self::STATES[$t['state']],'grade'=>$t['grade'],'deadline'=>self::remaining($t['deadline'])];
-  $cfg=['id'=>$id,'people'=>$people,'choices'=>$choices,'labels'=>self::LABELS,'recent'=>$recent,'nonce'=>wp_create_nonce('cel_review_send'),'url'=>admin_url('admin-ajax.php','relative'),'history'=>admin_url('admin.php?page=cel-review-tasks&story='.$id)];
+  $cfg=['id'=>$id,'people'=>$people,'choices'=>$choices,'labels'=>self::LABELS,'recent'=>$recent,'rows'=>array_map([self::class,'row_data'],$tasks),'nonce'=>wp_create_nonce('cel_review_send'),'url'=>admin_url('admin-ajax.php','relative'),'history'=>admin_url('admin.php?page=cel-review-tasks&story='.$id)];
   ?>
-<style>.cel-review-send{grid-column:1/-1;display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:9px 10px;margin:4px 0 8px;border:1px solid #e8dfd3;border-radius:8px;background:#fffdfa;color:#75421f;font-size:12px}.cel-review-send strong{flex-basis:100%}.cel-review-send select,.cel-review-send input{max-width:100%;font-size:12px!important}.cel-review-send img{height:28px;width:28px;object-fit:cover;border-radius:50%}.cel-review-send small{flex-basis:100%;color:#786354}.cel-review-send .button{white-space:nowrap}.cel-review-send label{display:flex;gap:4px;align-items:center}.cel-review-send[hidden]{display:none!important}</style>
+<style>
+.cr-trigger.button{margin-left:8px;white-space:nowrap;display:inline-flex;align-items:center;gap:4px;font-size:12px}.cr-modal{border:1px solid #e8dfd3;border-radius:13px;width:min(650px,92vw);max-height:88vh;overflow:auto;padding:20px;box-sizing:border-box;color:#75421f;background:#fffdfa}.cr-modal::backdrop{background:#30282088}.cr-modal h2{margin:0}.cr-modal h3{margin:16px 0 7px;font-size:14px}.cr-head{display:flex;justify-content:space-between;align-items:center}.cr-persons{display:flex;gap:8px;flex-wrap:wrap}.cr-persons label,.cr-content label{display:flex;gap:8px;align-items:center;padding:8px;border:1px solid #e8dfd3;border-radius:8px;cursor:pointer}.cr-persons img{width:34px;height:34px;object-fit:cover;border-radius:50%}.cr-content{display:grid;gap:5px}.cr-content label:has(input:disabled){opacity:.55}.cr-content small{margin-left:auto;color:#786354}.cr-modal footer{display:flex;gap:8px;justify-content:flex-end;margin-top:18px}.cr-return{grid-column:1/-1;width:100%;box-sizing:border-box;margin:12px 0;color:#75421f;background:#fff;border:1px solid #e8dfd3;border-radius:9px;padding:12px}.cr-return h3{margin:0 0 8px;font-size:14px}.cr-return details{border-top:1px solid #eee;padding:8px 0}.cr-return summary{display:flex;align-items:center;gap:10px;cursor:pointer;flex-wrap:wrap}.cr-return summary b{flex:1}.cr-return textarea{width:100%;min-height:55px}.cr-return .cr-comment{padding:9px 0;border-top:1px solid #eee}.cr-modal [hidden]{display:none!important}.cr-return .cr-muted{color:#786354}.cr-thread{padding-left:12px;border-left:2px solid #e8dfd3}
+</style>
 <script>
 (()=>{const cfg=<?php echo wp_json_encode($cfg,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>,form=document.getElementById('cel-story-edit-form');if(!form)return;const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function mount(row,kinds){if(!row||row.nextElementSibling?.classList.contains('cel-review-send'))return;const box=document.createElement('div');box.className='cel-review-send';box.dataset.reviewFor=kinds.join(',');
-box.innerHTML='<strong>Envoyer pour vérification à</strong><select class="cr-person" aria-label="Relecteur">'+cfg.people.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('')+'</select><img class="cr-avatar" alt="" hidden><select class="cr-kind" aria-label="Contenu">'+kinds.map(k=>'<option value="'+k+'">'+esc(cfg.labels[k])+'</option>').join('')+'</select><select class="cr-media" aria-label="Version du fichier" hidden></select><label>Avant le <input class="cr-date" type="date" aria-label="Échéance facultative"></label><button class="button button-primary cr-send" type="button">Envoyer</button><small class="cr-result" role="status"></small><a target="_blank" rel="noopener" href="'+esc(cfg.history)+'">Voir les retours</a>';
-row.after(box);const who=box.querySelector('.cr-person'),kind=box.querySelector('.cr-kind'),media=box.querySelector('.cr-media'),avatar=box.querySelector('.cr-avatar'),status=box.querySelector('.cr-result'),send=box.querySelector('.cr-send');
-function refresh(){const p=cfg.people.find(p=>p.id===who.value);avatar.hidden=!p?.avatar;if(p?.avatar)avatar.src=p.avatar;const files=cfg.choices[kind.value];media.hidden=!files;media.innerHTML=files?'<option value="">Choisir une version enregistrée</option>'+Object.entries(files).map(([id,title])=>'<option value="'+id+'">'+esc(title)+'</option>').join(''):'';const r=cfg.recent[kind.value];status.textContent=r?r.name+' · '+r.status+(r.grade!==null?' · '+r.grade+'/10':'')+(r.deadline?' · '+r.deadline:''):'';}
-who.addEventListener('change',refresh);kind.addEventListener('change',refresh);refresh();
-send.addEventListener('click',async()=>{if(!who.value)return;send.disabled=true;status.textContent='Enregistrement de la version…';try{if(typeof form.celReviewFlush!=='function'||!await form.celReviewFlush())throw Error('Enregistre l’histoire avant l’envoi.');if(!media.hidden&&!media.value)throw Error('Choisis le fichier à vérifier. Si tu viens de créer un export, recharge cette page.');const data=new URLSearchParams({action:'cel_review_send',nonce:cfg.nonce,story:String(cfg.id),kind:kind.value,person:who.value,media:media.value||'0',deadline:box.querySelector('.cr-date').value});const r=await fetch(cfg.url,{method:'POST',credentials:'same-origin',body:data});const j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||'Envoi impossible.');status.textContent=j.data.message;}catch(e){status.textContent=e.message;}finally{send.disabled=false;}});
-}
-function scan(){const tab=form.querySelector('[name=tab]')?.value;
-if(tab==='original'){mount(form.querySelector('[data-key="writing/reader"]'),['original','summary','categories']);}
-if(tab==='audio'){mount(form.querySelector('[data-key="audio/listener"]'),['full','adapt_audio','categories']);mount(form.querySelector('[data-key="audio/summary_listener"]'),['summary_audio','summary']);}
-if(tab==='book'){const row=form.querySelector('[data-bk-step="global:review"]')?.closest('.bk-step')||form.querySelector('[data-key="book_finish/review"]');mount(row,['book','adapt_book','book_summary','book_audio','categories']);const proof=form.querySelector('[data-bk-step="global:proof"]')?.closest('.bk-step');mount(proof,['adapt_book','book_summary','categories']);}
-}
-let scheduled=false;const queue=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;scan();});};new MutationObserver(queue).observe(form,{childList:true,subtree:true});scan();
+const tab=form.querySelector('[name=tab]')?.value;if(!['original','audio','book'].includes(tab))return;let rows=cfg.rows||[],busy=false;
+const modal=document.createElement('dialog');modal.className='cr-modal';modal.innerHTML='<div class="cr-head"><h2>Envoyer pour relecture</h2><button class="button cr-close" type="button" aria-label="Fermer">×</button></div><h3>Choisir les relecteurs</h3><div class="cr-persons"></div><h3>Contenus à vérifier</h3><div class="cr-content"></div><h3>Échéance</h3><label><input type="checkbox" class="cr-deadline-on"> Ajouter un délai</label><div class="cr-deadline" hidden><label>Date et heure (Paris) <input type="datetime-local" class="cr-date"></label></div><p class="cr-status" role="status"></p><footer><button class="button cr-close" type="button">Annuler</button><button class="button button-primary cr-send" type="button">Envoyer</button></footer>';document.body.append(modal);
+const people=modal.querySelector('.cr-persons'),contents=modal.querySelector('.cr-content'),status=modal.querySelector('.cr-status');
+const kinds={original:['original','summary','categories','social'],audio:['full','summary_audio','cover','adapt_audio','original','summary','categories','social'],book:['book','book_summary','book_audio','adapt_book','original','summary','categories','social']};
+function open(){status.textContent='';people.innerHTML=cfg.people.map(p=>'<label><input type="checkbox" value="'+esc(p.id)+'">'+(p.avatar?'<img alt="" src="'+esc(p.avatar)+'">':'')+esc(p.name)+'</label>').join('');contents.innerHTML=kinds[tab].map(k=>{const files=cfg.choices[k];if(files){const entries=Object.entries(files);return entries.length?entries.map(([id,n])=>'<label><input type="checkbox" data-kind="'+k+'" value="'+esc(id)+'"><span>'+esc(cfg.labels[k])+' · '+esc(n)+'</span><small>'+(['full','summary_audio','cover'].includes(k)?'Validé':k==='social'?'Aperçu prêt':'Enregistré')+'</small></label>').join(''):'<label><input type="checkbox" disabled><span>'+esc(cfg.labels[k])+'</span><small>Aucune version disponible</small></label>';}return '<label><input type="checkbox" data-kind="'+k+'" value="0"><span>'+esc(cfg.labels[k])+'</span><small>Version enregistrée</small></label>';}).join('');modal.querySelector('.cr-deadline-on').checked=false;modal.querySelector('.cr-date').value='';modal.querySelector('.cr-deadline').hidden=true;modal.showModal();}
+modal.querySelector('.cr-deadline-on').onchange=e=>modal.querySelector('.cr-deadline').hidden=!e.target.checked;
+modal.querySelectorAll('.cr-close').forEach(b=>b.onclick=()=>{if(!busy)modal.close();});modal.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
+async function req(data){const r=await fetch(cfg.url,{method:'POST',credentials:'same-origin',body:new URLSearchParams({nonce:cfg.nonce,...data})});const j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||'Action impossible.');return j.data;}
+modal.querySelector('.cr-send').onclick=async()=>{if(busy)return;const selected=[...people.querySelectorAll(':checked')].map(e=>e.value),items=[...contents.querySelectorAll('input:checked')];const deadline=modal.querySelector('.cr-deadline-on').checked?modal.querySelector('.cr-date').value:'';if(!selected.length||!items.length){status.textContent='Choisis au moins un relecteur et un contenu.';return;}if(modal.querySelector('.cr-deadline-on').checked&&!deadline){status.textContent='Renseigne la date et l’heure.';return;}busy=true;const button=modal.querySelector('.cr-send');button.disabled=true;status.textContent='Enregistrement de la version…';let ok=0,errors=[];try{if(typeof form.celReviewFlush!=='function'||!await form.celReviewFlush())throw Error('Enregistre l’histoire avant l’envoi.');for(const item of items)for(const person of selected){status.textContent='Envoi '+(ok+errors.length+1)+' / '+(items.length*selected.length)+'…';try{await req({action:'cel_review_send',story:String(cfg.id),kind:item.dataset.kind,person,media:item.value,deadline});ok++;}catch(e){errors.push(cfg.labels[item.dataset.kind]+' / '+person+' : '+e.message);}}rows=await req({action:'cel_review_rows',story:String(cfg.id)});renderRows();status.textContent=ok+' demande(s) envoyée(s). '+errors.join(' · ');if(!errors.length)modal.close();}catch(e){status.textContent=e.message;}finally{busy=false;button.disabled=false;}};
+const trigger=document.createElement('button');trigger.type='button';trigger.className='button cr-trigger';trigger.innerHTML='<span class="dashicons dashicons-email-alt" aria-hidden="true"></span> Envoyer pour relecture';trigger.onclick=e=>{e.preventDefault();e.stopPropagation();open();};
+const block=document.createElement('section');block.className='cr-return';block.innerHTML='<h3>Retours des relecteurs</h3><div class="cr-return-list"></div>';let lastSection='';
+function section(){return form.querySelector('.draft-subtab[aria-selected="true"]')?.dataset.section||'text';}
+function allowed(){if(tab==='original')return ['original','summary','categories','social'];const k=section();if(tab==='audio')return ({text:['adapt_audio','original','summary','categories'],files:['full','summary_audio'],montage:[],artwork:['cover'],publish:['social']})[k]||[];return ({text:['adapt_book','original','summary','categories'],files:[],recap:[],final:['book','book_summary','book_audio'],publish:['social']})[k]||[];}
+function anchor(c){return c.kind==='text'?'« '+c.quote+' »':c.kind==='time'?Math.floor(c.time/60)+':'+String(Math.floor(c.time%60)).padStart(2,'0'):c.kind==='page'?'Page '+c.page:'Commentaire général';}
+function renderRows(){const list=block.querySelector('.cr-return-list'),filtered=rows.filter(r=>allowed().includes(r.kind));const expanded=new Set([...list.querySelectorAll('details[open]')].map(x=>x.dataset.id));list.innerHTML=filtered.length?filtered.map(r=>'<details data-id="'+r.id+'" '+(expanded.has(String(r.id))?'open':'')+'><summary><b>'+esc(r.label)+(r.file?' · '+esc(r.file):'')+'</b><span>'+esc(r.person)+'</span><span>'+esc(r.status)+'</span><span>'+(r.grade===null?'—':r.grade+'/10')+'</span><span>'+esc(r.decision==='approved'?'✓ Validé par moi':r.decision==='correction'?'À corriger':r.remaining||'')+'</span></summary><p class="cr-muted">Envoyé le '+esc(r.sent)+(r.deadline?' · Avant le '+esc(r.deadline):'')+'</p><p>'+esc(r.verdict==='approved'?'Validé par le relecteur':r.verdict==='correction'?'Corrections demandées':'')+' '+esc(r.general||'')+'</p>'+r.comments.map(c=>'<div class="cr-comment" data-cid="'+esc(c.id)+'"><b>'+esc(anchor(c))+'</b><p>'+esc(c.comment)+'</p><button class="button cr-action" data-op="check" type="button">'+(c.admin_validated?'✓ Validé':'Valider ce retour')+'</button><div class="cr-thread">'+(c.thread||[]).map(x=>'<p><strong>'+esc(x.by==='admin'?'Moi':r.person)+' : </strong>'+esc(x.text)+'</p>').join('')+'</div><textarea class="cr-reply-text" placeholder="Répondre au relecteur…"></textarea><button type="button" class="button cr-action" data-op="reply">Envoyer la réponse</button></div>').join('')+(r.state==='done'?'<p><button class="button cr-action" data-op="decision" data-value="approved" type="button">Valider la relecture</button> <button class="button cr-action" data-op="decision" data-value="correction" type="button">À corriger</button></p>':'')+'<p class="cr-row-status" role="status"></p></details>').join(''):'<p class="cr-muted">Aucun retour dans cet onglet pour le moment.</p>';}
+block.addEventListener('click',async e=>{const b=e.target.closest('.cr-action');if(!b)return;const row=b.closest('details'),c=b.closest('.cr-comment'),out=row.querySelector('.cr-row-status');b.disabled=true;try{const result=await req({action:'cel_review_feedback',id:row.dataset.id,op:b.dataset.op,value:b.dataset.value||'',comment_id:c?.dataset.cid||'',message:c?.querySelector('textarea')?.value||''});rows=rows.map(r=>r.id===result.id?result:r);renderRows();}catch(e){out.textContent=e.message;}finally{b.disabled=false;}});
+function mount(){const key=section();const title=tab==='original'?form.querySelector('#draft-writing-inline .draft-workflow-heading'):tab==='audio'?form.querySelector('#cel-audio-progress-fields .draft-workflow-heading'):form.querySelector('.draft-adaptation-nav');if(title&&trigger.parentNode!==title)title.append(trigger);const target=tab==='original'?form.querySelector('#draft-writing-inline'):tab==='audio'?form.querySelector('#cel-audio-progress-fields'):form.querySelector('.draft-adaptation-nav');if(target&&target.nextElementSibling!==block)target.after(block);if(lastSection!==key||!block.querySelector('.cr-return-list').hasChildNodes()){lastSection=key;renderRows();}block.hidden=!allowed().length;}
+let scheduled=false;const queue=()=>{if(scheduled)return;scheduled=true;requestAnimationFrame(()=>{scheduled=false;mount();});};new MutationObserver(queue).observe(form,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-selected']});mount();
 })();
 </script>
 <?php
@@ -274,7 +351,7 @@ usort($filtered,static fn($a,$b)=>($a['deadline']?:PHP_INT_MAX)<=>($b['deadline'
 ?>
 <div class="rv-section-title"><h2 style="margin-top:24px"><?php echo $view==='history'?'Historique':($view==='home'?'Mes tâches à effectuer':'Mes relectures'); ?></h2><?php if($view==='home'): ?><a href="<?php echo esc_url(add_query_arg('view','reviews',$url)); ?>">Tout voir →</a><?php endif; ?></div>
 <?php if(!$filtered): ?><section class="panel empty"><b><?php echo $view==='history'?'Aucune relecture terminée':'Aucune vérification pour le moment'; ?></b></section><?php endif; ?>
-<div class="rv-list"><?php foreach($view==='home'?array_slice($filtered,0,5):$filtered as $t): ?><a class="rv-item" href="<?php echo esc_url(add_query_arg('task',$t['id'],$url)); ?>"><span aria-hidden="true" style="font-size:24px"><?php echo in_array($t['kind'],['full','summary_audio','book_audio'],true)?'♫':'▤'; ?></span><div><small><?php echo esc_html(self::STATES[$t['state']]); ?></small><b><?php echo esc_html($t['title']); ?></b><small><?php echo esc_html(self::LABELS[$t['kind']]); ?></small><?php if($t['deadline']&&$t['state']!=='done'): ?><small class="rv-urgent"><?php echo esc_html('Avant le '.wp_date('d/m/Y',$t['deadline'],new DateTimeZone('Europe/Paris')).' · '.self::remaining($t['deadline'])); ?></small><?php endif; ?><?php if($t['grade']!==null): ?><small><?php echo esc_html($t['grade'].'/10'); ?></small><?php endif; ?></div><span class="rv-open"><?php echo $t['state']==='working'?'Reprendre':'Ouvrir'; ?></span></a><?php endforeach; ?></div>
+<div class="rv-list"><?php foreach($view==='home'?array_slice($filtered,0,5):$filtered as $t): ?><a class="rv-item" href="<?php echo esc_url(add_query_arg('task',$t['id'],$url)); ?>"><span aria-hidden="true" style="font-size:24px"><?php echo in_array($t['kind'],['full','summary_audio','book_audio'],true)?'♫':'▤'; ?></span><div><small><?php echo esc_html(self::STATES[$t['state']]); ?></small><b><?php echo esc_html($t['title']); ?></b><small><?php echo esc_html(self::LABELS[$t['kind']]); ?></small><?php if($t['deadline']&&$t['state']!=='done'): ?><small class="rv-urgent"><?php echo esc_html('Avant le '.wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')).' · '.self::remaining($t['deadline'])); ?></small><?php endif; ?><?php if($t['grade']!==null): ?><small><?php echo esc_html($t['grade'].'/10'); ?></small><?php endif; ?></div><span class="rv-open"><?php echo $t['state']==='working'?'Reprendre':'Ouvrir'; ?></span></a><?php endforeach; ?></div>
 <?php endif; ?>
 <nav class="rv-nav" aria-label="Navigation"><?php foreach(['home'=>['▦','Accueil'],'reviews'=>['☷','Relectures'],'history'=>['◷','Historique'],'profile'=>['♙','Profil']] as $k=>$v): ?><a <?php if(!$taskId&&($view===$k||($k==='profile'&&$view==='avatar')))echo 'aria-current="page"'; ?> href="<?php echo esc_url(add_query_arg('view',$k,$url)); ?>"><span><?php if($k==='profile')echo Celestin_Review_App::avatar($person,26);else echo self::nav_icon($k); ?></span><?php echo esc_html($v[1]); ?></a><?php endforeach; ?></nav>
 <script>document.getElementById('rv-theme').addEventListener('click',()=>{const t=document.body.dataset.theme==='dark'?'light':'dark';document.body.dataset.theme=t;try{localStorage.setItem('cel-review-theme',t);}catch(e){}});</script>
@@ -285,7 +362,9 @@ usort($filtered,static fn($a,$b)=>($a['deadline']?:PHP_INT_MAX)<=>($b['deadline'
   ?>
 <a href="<?php echo esc_url(add_query_arg('view','reviews',Celestin_Review_App::url())); ?>">← Mes relectures</a>
 <h2><?php echo esc_html($t['title']); ?></h2><p class="sub"><?php echo esc_html(self::LABELS[$t['kind']].' · '.self::STATES[$t['state']]); ?></p>
-<?php if($t['deadline']): ?><p class="rv-urgent"><?php echo esc_html('À faire avant le '.wp_date('d/m/Y',$t['deadline'],new DateTimeZone('Europe/Paris')).' · '.self::remaining($t['deadline'])); ?></p><?php endif; ?>
+<?php if($t['deadline']): ?><p class="rv-urgent"><?php echo esc_html('À faire avant le '.wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')).' · '.self::remaining($t['deadline'])); ?></p><?php endif; ?>
+<?php if(!empty($s['preview'])): ?><section class="panel"><h2><?php echo esc_html($s['publication_title']??'Publication'); ?></h2><img alt="Aperçu de la publication" style="width:100%;height:auto" src="<?php echo esc_attr($s['preview']); ?>"><p class="sub">Aperçu enregistré et légende.</p></section><?php endif; ?>
+<?php if($media&&str_starts_with($media['mime'],'image/')): ?><section class="panel"><h2>Pochette</h2><img alt="Pochette à vérifier" style="width:100%;height:auto" src="<?php echo esc_url($url); ?>"></section><?php endif; ?>
 <?php if($media&&str_starts_with($media['mime'],'audio/')): ?><section class="panel"><h2>Écoute</h2><audio id="rv-audio" class="rv-audio" controls preload="metadata" src="<?php echo esc_url($url); ?>"></audio><?php if(!$done): ?><button type="button" id="rv-time">Annoter à cet instant</button><?php endif; ?></section><?php endif; ?>
 <?php if($media&&$media['mime']==='application/pdf'): ?><section class="panel"><h2>Le livre</h2><iframe title="Visionneuse PDF du livre" class="rv-pdf" id="rv-pdf" src="<?php echo esc_url($url); ?>"></iframe><p><a target="_blank" rel="noopener" href="<?php echo esc_url($url); ?>">Ouvrir le PDF en plein écran</a></p><?php if(!$done): ?><label for="rv-page">Page à commenter</label><input id="rv-page" type="number" min="1" max="<?php echo (int)$s['pages']; ?>" value="1"><button type="button" id="rv-page-note">Commenter cette page</button><?php endif; ?></section><?php endif; ?>
 <?php if($s['text']!==''): ?><section class="panel" id="rv-reading"><div class="rv-tools"><button type="button" id="rv-full">Mode lecture</button><select id="rv-font" aria-label="Police"><option value="serif">Classique</option><option value="sans-serif">Sans sérif</option></select><button type="button" id="rv-minus">A−</button><button type="button" id="rv-plus">A+</button><?php foreach(['light'=>'○','sepia'=>'◉','dark'=>'●'] as $k=>$symbol): ?><button type="button" data-rv-theme="<?php echo esc_attr($k); ?>" aria-label="<?php echo esc_attr($k); ?>"><?php echo $symbol; ?></button><?php endforeach; ?></div><div class="rv-reader" id="rv-text"><?php echo esc_html($s['text']); ?></div><?php if(!$done): ?><button type="button" id="rv-selection">Commenter le passage surligné</button><?php endif; ?></section><?php endif; ?>
@@ -299,7 +378,7 @@ async function api(op,args={}){const r=await fetch(apiUrl,{method:'POST',credent
 function msg(s){status.textContent=s;}
 function clock(s){const n=Math.floor(s);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
 function render(){const root=$('rv-comments');root.replaceChildren();if(!task.comments.length){const p=document.createElement('p');p.className='sub';p.textContent='Aucun commentaire.';root.append(p);}
-for(const c of task.comments){const a=document.createElement('article'),h=document.createElement('small'),p=document.createElement('p');h.textContent=c.kind==='text'?'« '+c.quote+' »':c.kind==='time'?clock(c.time):c.kind==='page'?'Page '+c.page:'Commentaire général';p.textContent=c.comment;a.append(h,p);if(c.kind==='time'&&audio){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Réécouter';b.onclick=()=>{audio.currentTime=Math.max(0,c.time-2);audio.play().catch(()=>{});};a.append(b);}root.append(a);}
+for(const c of task.comments){const a=document.createElement('article'),h=document.createElement('small'),p=document.createElement('p');h.textContent=c.kind==='text'?'« '+c.quote+' »':c.kind==='time'?clock(c.time):c.kind==='page'?'Page '+c.page:'Commentaire général';p.textContent=c.comment;a.append(h,p);if(c.admin_validated){const v=document.createElement('small');v.textContent='✓ Validé par Elyse';a.append(v);}for(const reply of c.thread||[]){const r=document.createElement('p');r.textContent=(reply.by==='admin'?'Elyse : ':'Moi : ')+reply.text;a.append(r);}if((c.thread||[]).some(x=>x.by==='admin')){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Répondre';b.onclick=()=>{open({reply:c.id},'Répondre au commentaire');};a.append(b);}if(c.kind==='time'&&audio){const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent='Réécouter';b.onclick=()=>{audio.currentTime=Math.max(0,c.time-2);audio.play().catch(()=>{});};a.append(b);}root.append(a);}
 if(text){const raw=task.snapshot.text,notes=task.comments.filter(c=>c.kind==='text'),bounds=[...new Set([0,raw.length,...notes.flatMap(c=>[c.start,c.end])])].sort((a,b)=>a-b);text.replaceChildren();for(let i=0;i<bounds.length-1;i++){const a=bounds[i],b=bounds[i+1],piece=raw.slice(a,b);if(notes.some(c=>c.start<b&&c.end>a)){const mark=document.createElement('mark');mark.textContent=piece;text.append(mark);}else text.append(document.createTextNode(piece));}}}
 function pick(){if(!text)return;const sel=window.getSelection();if(!sel||!sel.rangeCount||sel.isCollapsed)return;const r=sel.getRangeAt(0);if(!text.contains(r.startContainer)||!text.contains(r.endContainer))return;const pre=document.createRange();pre.selectNodeContents(text);pre.setEnd(r.startContainer,r.startOffset);const start=pre.toString().length,quote=r.toString();if(quote)selection={anchor:'text',start,end:start+quote.length,quote};}
 document.addEventListener('selectionchange',pick);
@@ -310,7 +389,7 @@ $('rv-page')?.addEventListener('change',()=>{const p=Number($('rv-page').value),
 $('rv-page-note')?.addEventListener('click',()=>{const p=Number($('rv-page').value);if(!Number.isInteger(p)||p<1||p>task.snapshot.pages){msg('Choisis une page valide.');return;}open({anchor:'page',page:String(p)},'Page '+p);});
 $('rv-general')?.addEventListener('click',()=>open({anchor:'general'},'Commentaire général'));
 $('rv-cancel-note').onclick=()=>{compose.hidden=true;anchor=null;};
-$('rv-save-note').onclick=async()=>{if(busy||!anchor)return;busy=true;try{await api('comment',{...anchor,comment:$('rv-comment').value});compose.hidden=true;anchor=null;render();msg('Commentaire enregistré.');}catch(e){msg(e.message);}finally{busy=false;}};
+$('rv-save-note').onclick=async()=>{if(busy||!anchor)return;busy=true;try{await api(anchor.reply?'reply':'comment',{...anchor,comment_id:anchor.reply||'',comment:$('rv-comment').value});compose.hidden=true;anchor=null;render();msg('Commentaire enregistré.');}catch(e){msg(e.message);}finally{busy=false;}};
 let size=22;try{size=Number(localStorage.getItem('cel-review-font-size'))||22;}catch(e){}size=Math.min(36,Math.max(14,size));function font(){if(text){text.style.fontSize=size+'px';text.style.fontFamily=$('rv-font').value==='serif'?'Georgia, serif':'-apple-system, sans-serif';}try{localStorage.setItem('cel-review-font-size',String(size));}catch(e){}}
 $('rv-minus')?.addEventListener('click',()=>{size=Math.max(14,size-2);font();});$('rv-plus')?.addEventListener('click',()=>{size=Math.min(36,size+2);font();});$('rv-font')?.addEventListener('change',font);font();
 $('rv-full')?.addEventListener('click',()=>{const full=$('rv-reading').classList.toggle('rv-reader-full');$('rv-full').textContent=full?'Fermer ×':'Mode lecture';});

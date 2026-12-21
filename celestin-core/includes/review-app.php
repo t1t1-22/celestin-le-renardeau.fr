@@ -321,7 +321,7 @@ final class Celestin_Review_App {
 <?php endif; ?>
 <section id="install" class="panel install"><strong>Installer sur iPhone</strong>Ouvre cette page dans Safari, touche Partager puis « Sur l'écran d'accueil ». Ouvre ensuite l'icône Célestin. Il est préférable de saisir le code depuis cette icône.</section>
 <footer>Accès réservé · Célestin le renardeau</footer></main>
-<script>if(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.getElementById('install').hidden=true;if('serviceWorker'in navigator)navigator.serviceWorker.register(<?php echo wp_json_encode(self::url('sw.js')); ?>).catch(()=>{});</script></body></html>
+<script>(()=>{const code=document.getElementById('code');const match=location.hash.match(/^#invite=([A-F0-9]{4}(?:-[A-F0-9]{4}){3})$/i);if(code&&match){code.value=match[1].toUpperCase();const details=code.closest('details');if(details)details.open=true;code.scrollIntoView({block:'center'});history.replaceState(null,'',location.pathname+location.search);}})();</script><script>if(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.getElementById('install').hidden=true;if('serviceWorker'in navigator)navigator.serviceWorker.register(<?php echo wp_json_encode(self::url('sw.js')); ?>).catch(()=>{});</script></body></html>
 <?php
  }
  static function password_fields(): void {
@@ -358,7 +358,10 @@ final class Celestin_Review_App {
   }
   echo '<div class="wrap"><h1>Comptes et accès</h1><p>Espace relecture privé · gestion de Pierre et Elyse.</p><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace iPhone</a> <code>'.esc_html(self::url()).'</code></p>';
   if($notice)echo '<div class="notice notice-info inline"><p>'.esc_html($notice).'</p></div>';
-  if($code)echo '<div class="notice notice-success inline"><p>Invitation '.esc_html(self::PEOPLE[$target]).' · valable 24 h, une seule utilisation.</p><p><strong style="font-size:24px;letter-spacing:2px;user-select:all">'.esc_html($code).'</strong></p><p>Copie le code maintenant : il ne sera plus affiché.</p></div>';
+  if($code){
+   $qr='';if(function_exists('shell_exec')){$png=@shell_exec('qrencode -t PNG -s 7 -m 4 -o - '.escapeshellarg(self::url().'#invite='.$code).' 2>/dev/null');if(is_string($png)&&str_starts_with($png,"\x89PNG\r\n\x1a\n"))$qr='data:image/png;base64,'.base64_encode($png);}
+   echo '<div class="notice notice-success inline" style="padding:14px"><p>Invitation '.esc_html(self::PEOPLE[$target]).' · valable 24 h, une seule utilisation.</p><div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap">'.($qr?'<img width="220" height="220" style="object-fit:contain;background:white" alt="QR code d’invitation à scanner avec le téléphone" src="'.esc_attr($qr).'">':'').'<div><p><strong style="font-size:24px;letter-spacing:2px;user-select:all">'.esc_html($code).'</strong></p><p>'.($qr?'Scanne le QR code avec l’appareil photo du téléphone. Le code sera prérempli.':'QR code indisponible : saisis le code manuellement.').'</p><p>Copie le code maintenant : il ne sera plus affiché.</p></div></div></div>';
+  }
   echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;max-width:850px;margin-top:20px">';
   foreach(self::PEOPLE as $person=>$name){
    $session=get_option(self::key('session',$person),[]);$invite=get_option(self::key('invite',$person),[]);

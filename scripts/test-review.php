@@ -28,3 +28,9 @@ ensure(Celestin_Review_Tasks::deadline('2027-01-02')===(new DateTimeImmutable('2
 ensure(Celestin_Review_Tasks::remaining(time()-1)==='Échéance dépassée','Overdue message incorrect');
 ensure(count(Celestin_Review_Tasks::GRADES)===11,'Grades range incomplete');
 echo "Review notification encryption and deadlines: OK\n";
+
+ensure(Celestin_Review_Tasks::step_done(['state'=>'working','reviewed_at'=>123]),'Completed draft step missing');
+ensure(!Celestin_Review_Tasks::request_sent([['state'=>'working','reviewed_at'=>123]]),'Draft incorrectly published');
+ensure(Celestin_Review_Tasks::all_steps_done([['state'=>'working','reviewed_at'=>123],['state'=>'done']]),'Completed steps not detected');
+ensure(!Celestin_Review_Tasks::all_steps_done([['state'=>'todo']]),'Incomplete request accepted');
+ensure(Celestin_Review_Tasks::request_sent([['state'=>'done'],['state'=>'done']]),'Published request not detected');

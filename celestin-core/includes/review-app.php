@@ -7,6 +7,7 @@ final class Celestin_Review_App {
  const COOKIE='celestin_review_session';
  const PEOPLE=['pierre'=>'Pierre','elyse'=>'Elyse'];
  const SESSION_TTL=90*DAY_IN_SECONDS;
+ const RENEW_AFTER=7*DAY_IN_SECONDS;
 
  static function init(): void {
   add_action('init',[self::class,'route'],0);
@@ -26,12 +27,48 @@ final class Celestin_Review_App {
  static function cookie($value,$expiry): bool {
   return setcookie(self::COOKIE,$value,['expires'=>$expiry,'path'=>self::path(),'secure'=>true,'httponly'=>true,'samesite'=>'Lax']);
  }
+ static function account($person): array {
+  $a=get_option(self::key('account',$person),[]);
+  return is_array($a)?$a:[];
+ }
+ static function disabled($person): bool {return (bool)get_option(self::key('disabled',$person),false);}
+ static function email($raw): string {
+  if(!is_string($raw))return '';
+  $raw=strtolower(trim(wp_unslash($raw)));
+  return strlen($raw)<=254&&is_email($raw)?$raw:'';
+ }
+ static function password($name='password'): string {
+  $raw=$_POST[$name]??'';
+  return is_string($raw)?wp_unslash($raw):'';
+ }
+ static function redirect($part=''): void {wp_safe_redirect(self::url($part),303);exit;}
+ static function issue_session($person): bool {
+  if(self::disabled($person))return false;
+  $token=bin2hex(random_bytes(32));$expiry=time()+self::SESSION_TTL;
+  $a=self::account($person);
+  $record=['hash'=>self::digest($token),'expires'=>$expiry,'created'=>time(),'version'=>$a['version']??''];
+  if(!update_option(self::key('session',$person),$record,false))return false;
+  if(!self::cookie($person.'.'.$token,$expiry)){self::consume(self::key('session',$person),$record);return false;}
+  return true;
+ }
+ static function replace_record($key,$old,$new): bool {
+  global $wpdb;
+  $changed=$wpdb->query($wpdb->prepare("UPDATE {$wpdb->options} SET option_value=%s WHERE option_name=%s AND BINARY option_value=%s",maybe_serialize($new),$key,maybe_serialize($old)));
+  wp_cache_delete($key,'options');wp_cache_delete('notoptions','options');
+  return $changed===1;
+ }
  static function session(): string {
   $cookie=$_COOKIE[self::COOKIE]??'';
   if(!is_string($cookie)||!preg_match('/^(pierre|elyse)\.([a-f0-9]{64})$/D',$cookie,$m))return '';
   $record=get_option(self::key('session',$m[1]),[]);
   if(!is_array($record)||($record['expires']??0)<=time()||!hash_equals((string)($record['hash']??''),self::digest($m[2])))return '';
-  return $m[1];
+  $person=$m[1];$account=self::account($person);
+  if(self::disabled($person)||!hash_equals((string)($account['version']??''),(string)($record['version']??'')))return '';
+  if(($record['expires']??0)<time()+self::SESSION_TTL-self::RENEW_AFTER){
+   $renewed=$record;$renewed['expires']=time()+self::SESSION_TTL;
+   if(self::replace_record(self::key('session',$person),$record,$renewed))self::cookie($cookie,$renewed['expires']);
+  }
+  return $person;
  }
  static function origin_ok(): bool {
   $expected=wp_parse_url(self::url());
@@ -56,17 +93,97 @@ final class Celestin_Review_App {
    foreach(self::PEOPLE as $person=>$name){
     $key=self::key('invite',$person);$record=get_option($key,[]);
     if(!is_array($record)||($record['expires']??0)<=time()||!hash_equals((string)($record['hash']??''),self::digest($code)))continue;
-    if(!self::consume($key,$record))break;
-    $token=bin2hex(random_bytes(32));$expiry=time()+self::SESSION_TTL;
-    if(!update_option(self::key('session',$person),['hash'=>self::digest($token),'expires'=>$expiry,'created'=>time()],false)||!self::cookie($person.'.'.$token,$expiry)){
-     delete_option(self::key('session',$person));return 'Connexion impossible. Demande un nouveau code.';
-    }
+    if(self::disabled($person)||self::account($person)||!self::consume($key,$record))break;
+    if(!self::issue_session($person))return 'Connexion impossible. Demande un nouveau code.';
     delete_transient('cel_review_login_failures');
     wp_safe_redirect(self::url(),303);exit;
    }
   }
   set_transient('cel_review_login_failures',$fails+1,10*MINUTE_IN_SECONDS);
   return 'Code invalide, expiré ou déjà utilisé.';
+ }
+ static function register_account($person): string {
+  if(self::disabled($person)||self::account($person))return 'Ce profil dispose déjà d’un compte.';
+  $email=self::email($_POST['email']??'');$password=self::password();
+  if(!$email)return 'Renseigne une adresse e-mail valide.';
+  if(strlen($password)<12||strlen($password)>72||$password!==self::password('confirmation'))return 'Choisis un mot de passe de 12 à 72 octets et confirme-le à l’identique.';
+  $emailKey='cel_review_email_'.self::digest($email);
+  // Reserve the email atomically so the two profiles cannot claim the same address.
+  if(!add_option($emailKey,$person,'',false)&&get_option($emailKey)!==$person)return 'Cette adresse est déjà utilisée.';
+  $key=self::key('account',$person);
+  $account=['email'=>$email,'password'=>wp_hash_password($password),'version'=>bin2hex(random_bytes(16)),'created'=>time()];
+  if(self::disabled($person)||!add_option($key,$account,'',false)){
+   if(!self::account($person)||self::account($person)['email']!==$email)delete_option($emailKey);
+   return 'Impossible de créer le compte. Réessaie.';
+  }
+  delete_option(self::key('invite',$person));
+  if(!self::issue_session($person))return 'Compte créé. Reconnecte-toi avec ton e-mail et ton mot de passe.';
+  self::redirect();return '';
+ }
+ static function credentials(): string {
+  $fails=(int)get_transient('cel_review_password_failures');
+  if($fails>=20)return 'Trop de tentatives. Réessaie dans quelques minutes.';
+  $email=self::email($_POST['email']??'');$pw=self::password();
+  if($email&&strlen($pw)<=72&&$pw!==''){
+   foreach(self::PEOPLE as $person=>$name){
+    $a=self::account($person);
+    if(!self::disabled($person)&&$a&&hash_equals((string)$a['email'],$email)&&wp_check_password($pw,$a['password'])){
+     if(!self::issue_session($person))return 'Connexion impossible. Réessaie.';
+     delete_transient('cel_review_password_failures');self::redirect();
+    }
+   }
+  }
+  set_transient('cel_review_password_failures',$fails+1,10*MINUTE_IN_SECONDS);
+  return 'Adresse e-mail ou mot de passe incorrect, ou compte désactivé.';
+ }
+ static function reset_request(): string {
+  $message='Si un compte actif correspond à cette adresse, un lien de réinitialisation lui sera envoyé.';
+  $email=self::email($_POST['email']??'');if(!$email)return $message;
+  $rate='cel_review_mail_'.substr(self::digest($email),0,32);
+  if(get_transient($rate))return $message;
+  set_transient($rate,1,5*MINUTE_IN_SECONDS);
+  foreach(self::PEOPLE as $person=>$name){
+   $a=self::account($person);
+   if(self::disabled($person)||!$a||!hash_equals((string)$a['email'],$email))continue;
+   $token=bin2hex(random_bytes(32));
+   $record=['hash'=>self::digest($token),'version'=>$a['version'],'expires'=>time()+30*MINUTE_IN_SECONDS];
+   $key=self::key('reset',$person);
+   if(update_option($key,$record,false)){
+    $url=add_query_arg(['reset'=>$person.'.'.$token],self::url());
+    $sent=wp_mail($email,'Célestin — Réinitialiser ton mot de passe',"Bonjour ".$name.",\n\nVoici ton lien personnel, valable 30 minutes :\n".$url."\n\nSi tu n’as rien demandé, ignore ce message.");
+    if(!$sent)self::consume($key,$record);
+   }
+   break;
+  }
+  return $message;
+ }
+ static function reset_record($raw): array {
+  if(!is_string($raw)||!preg_match('/^(pierre|elyse)\.([a-f0-9]{64})$/D',$raw,$m))return [];
+  $person=$m[1];$a=self::account($person);$r=get_option(self::key('reset',$person),[]);
+  if(self::disabled($person)||!$a||!is_array($r)||($r['expires']??0)<=time()||!hash_equals((string)($r['hash']??''),self::digest($m[2]))||!hash_equals((string)$a['version'],(string)($r['version']??'')))return [];
+  return [$person,$a,$r];
+ }
+ static function reset_password($raw): string {
+  $valid=self::reset_record($raw);
+  if(!$valid)return 'Ce lien est invalide ou expiré. Demande un nouveau lien.';
+  $pw=self::password();
+  if(strlen($pw)<12||strlen($pw)>72||$pw!==self::password('confirmation'))return 'Choisis un mot de passe de 12 à 72 octets et confirme-le à l’identique.';
+  [$person,$old,$record]=$valid;
+  if(!self::consume(self::key('reset',$person),$record))return 'Ce lien a déjà été utilisé.';
+  $new=$old;$new['password']=wp_hash_password($pw);$new['version']=bin2hex(random_bytes(16));
+  if(!self::replace_record(self::key('account',$person),$old,$new))return 'Impossible de modifier le mot de passe. Demande un nouveau lien.';
+  delete_option(self::key('session',$person));self::cookie('',time()-3600);
+  wp_safe_redirect(add_query_arg('changed','1',self::url()),303);exit;
+ }
+ static function change_password($person): string {
+  $old=self::account($person);$pw=self::password();$current=self::password('current_password');
+  if(!$old||strlen($current)>72||!wp_check_password($current,$old['password']))return 'Le mot de passe actuel est incorrect.';
+  if(strlen($pw)<12||strlen($pw)>72||$pw!==self::password('confirmation'))return 'Choisis un mot de passe de 12 à 72 octets et confirme-le à l’identique.';
+  $new=$old;$new['password']=wp_hash_password($pw);$new['version']=bin2hex(random_bytes(16));
+  if(!self::replace_record(self::key('account',$person),$old,$new))return 'Impossible de modifier le mot de passe. Réessaie.';
+  delete_option(self::key('reset',$person));
+  if(!self::issue_session($person)){self::cookie('',time()-3600);self::redirect();}
+  self::redirect();return '';
  }
  static function route(): void {
   $request=(string)wp_parse_url($_SERVER['REQUEST_URI']??'',PHP_URL_PATH);
@@ -93,11 +210,22 @@ final class Celestin_Review_App {
   }
   if(preg_match('/^icon-(180|192|512)\.png$/D',$part,$m)){self::icon((int)$m[1]);exit;}
   if($part!==''){status_header(404);header('Content-Type: text/plain; charset=UTF-8');echo 'Page introuvable.';exit;}
-  $error='';$person=self::session();
+  $error='';$notice='';$person=self::session();
+  $reset=is_string($_GET['reset']??null)?wp_unslash($_GET['reset']):'';
+  if(isset($_GET['changed']))$notice='Mot de passe modifié. Tu peux te reconnecter.';
+  if($reset&&!self::reset_record($reset)){$reset='';$error='Ce lien est invalide ou expiré. Demande un nouveau lien.';}
   if(($_SERVER['REQUEST_METHOD']??'GET')==='POST'){
    if(!self::origin_ok()){status_header(403);echo 'Requête refusée.';exit;}
    $action=$_POST['review_action']??'';
    if($action==='login'&&!$person)$error=self::login();
+   elseif($action==='credentials'&&!$person)$error=self::credentials();
+   elseif($action==='register'&&$person)$error=self::register_account($person);
+   elseif($action==='reset_request')$notice=self::reset_request();
+   elseif($action==='reset_password'){
+    $reset=is_string($_POST['reset']??null)?wp_unslash($_POST['reset']):'';
+    $error=self::reset_password($reset);if(!self::reset_record($reset))$reset='';
+   }
+   elseif($action==='change_password'&&$person)$error=self::change_password($person);
    elseif($action==='logout'&&$person){
     // Revoke only the authenticated token, never a more recent replacement.
     $key=self::key('session',$person);$record=get_option($key,[]);
@@ -107,7 +235,7 @@ final class Celestin_Review_App {
    }
   }
   header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
-  header('Content-Type: text/html; charset=UTF-8');self::screen($person,$error);exit;
+  header('Content-Type: text/html; charset=UTF-8');self::screen($person,$error,$notice,$reset);exit;
  }
  static function icon($size): void {
   // Neutral fallback until an official WordPress site icon is configured.
@@ -123,29 +251,39 @@ final class Celestin_Review_App {
   $image=$id&&wp_attachment_is_image($id)?wp_get_attachment_image($id,'thumbnail',false,['alt'=>'','style'=>'width:'.$size.'px;height:'.$size.'px;object-fit:cover;border-radius:50%;']):'';
   return $image?:'<span class="review-avatar" style="display:inline-grid;place-items:center;width:'.$size.'px;height:'.$size.'px;border-radius:50%;background:#f4e3d1;color:#75421f;font-size:24px;font-weight:700">'.esc_html(substr(self::PEOPLE[$person],0,1)).'</span>';
  }
- static function screen($person,$error): void {
+ static function screen($person,$error,$notice='',$reset=''): void {
   $icon=get_site_icon_url(180,self::url('icon-180.png'));
   ?>
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow,noarchive"><meta name="theme-color" content="#fff9f1"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Célestin"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="manifest" href="<?php echo esc_url(self::url('manifest.webmanifest')); ?>"><link rel="apple-touch-icon" href="<?php echo esc_url($icon); ?>"><title>Célestin — Espace privé</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#fff9f1;color:#4e3527;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:520px;margin:auto;padding:calc(30px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom))}header{display:flex;align-items:center;gap:14px;margin-bottom:34px}header img{width:64px;height:64px;border-radius:17px}h1{font-size:23px;line-height:1.2;margin:0;color:#75421f}h2{font-size:22px;margin:0 0 12px;color:#75421f}p{margin:8px 0 16px}.sub{color:#806957;font-size:14px}.panel{background:#fff;border:1px solid #e8d9c9;border-radius:17px;padding:22px;margin:18px 0}label{display:block;font-weight:600;margin-bottom:8px}input,button{width:100%;font:inherit;border-radius:10px;padding:13px;border:1px solid #d5c1ad}input{font-size:16px;letter-spacing:1px;text-transform:uppercase;background:#fffcf8}button{background:#75421f;color:white;font-weight:600;margin-top:12px;border-color:#75421f;cursor:pointer}.secondary{background:transparent;color:#75421f}.error{color:#a1272b}.profile{display:flex;align-items:center;gap:13px;margin:10px 0}.empty{text-align:center;padding:24px 12px}.empty b{display:block;font-size:19px;color:#75421f}.install{font-size:14px;color:#705542}.install strong{display:block;margin-bottom:6px}footer{font-size:12px;color:#806957;text-align:center;margin-top:26px}
+*{box-sizing:border-box}body{margin:0;background:#fff9f1;color:#4e3527;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:520px;margin:auto;padding:calc(30px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom))}header{display:flex;align-items:center;gap:14px;margin-bottom:34px}header img{width:64px;height:64px;border-radius:17px}h1{font-size:23px;line-height:1.2;margin:0;color:#75421f}h2{font-size:22px;margin:0 0 12px;color:#75421f}p{margin:8px 0 16px}.sub{color:#806957;font-size:14px}.panel{background:#fff;border:1px solid #e8d9c9;border-radius:17px;padding:22px;margin:18px 0}label{display:block;font-weight:600;margin-bottom:8px}input,button{width:100%;font:inherit;border-radius:10px;padding:13px;border:1px solid #d5c1ad}input{font-size:16px;background:#fffcf8;margin-bottom:12px}#code{letter-spacing:1px;text-transform:uppercase}.success{color:#35623c}details summary{cursor:pointer;color:#75421f;font-weight:600}details form{margin-top:12px}button{background:#75421f;color:white;font-weight:600;margin-top:12px;border-color:#75421f;cursor:pointer}.secondary{background:transparent;color:#75421f}.error{color:#a1272b}.profile{display:flex;align-items:center;gap:13px;margin:10px 0}.empty{text-align:center;padding:24px 12px}.empty b{display:block;font-size:19px;color:#75421f}.install{font-size:14px;color:#705542}.install strong{display:block;margin-bottom:6px}footer{font-size:12px;color:#806957;text-align:center;margin-top:26px}
 </style></head><body><main>
 <header><img alt="" src="<?php echo esc_url($icon); ?>"><div><h1>Célestin le renardeau</h1><div class="sub">Espace privé de relecture</div></div></header>
-<?php if($person): ?>
+<?php if($error): ?><p role="alert" class="error"><?php echo esc_html($error); ?></p><?php endif; ?>
+<?php if($notice): ?><p role="status" class="success"><?php echo esc_html($notice); ?></p><?php endif; ?>
+<?php if($reset): ?>
+<section class="panel"><h2>Nouveau mot de passe</h2><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="reset_password"><input type="hidden" name="reset" value="<?php echo esc_attr($reset); ?>"><?php self::password_fields(); ?><button>Enregistrer le mot de passe</button></form></section>
+<?php elseif($person&&!self::account($person)): ?>
+<section class="panel"><h2>Bienvenue, <?php echo esc_html(self::PEOPLE[$person]); ?> !</h2><p>Ton invitation est validée. Crée ton compte pour te reconnecter sans demander de nouveau code.</p><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="register"><label for="register_email">Adresse e-mail</label><input id="register_email" type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><?php self::password_fields(); ?><button>Créer mon compte</button></form></section>
+<?php elseif($person): ?>
 <div class="profile"><?php echo self::avatar($person); ?><div><h2 style="margin:0">Bonjour <?php echo esc_html(self::PEOPLE[$person]); ?> !</h2><span class="sub">Téléphone autorisé</span></div></div>
 <section class="panel empty"><b>Aucune vérification pour le moment</b><p class="sub">Cet espace accueillera les histoires à lire et les audios à écouter.</p></section>
+<details class="panel"<?php if($error)echo ' open'; ?>><summary>Mon compte</summary><p class="sub"><?php echo esc_html(self::account($person)['email']); ?></p><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="change_password"><label for="current_password">Mot de passe actuel</label><input type="password" id="current_password" name="current_password" autocomplete="current-password" maxlength="72" required><?php self::password_fields(); ?><button>Modifier mon mot de passe</button></form></details>
 <form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="logout"><button class="secondary">Se déconnecter</button></form>
 <?php else: ?>
-<section class="panel"><h2>Bienvenue !</h2><p>Entre ton code d'invitation personnel pour accéder à ton espace.</p>
-<?php if($error): ?><p role="alert" class="error"><?php echo esc_html($error); ?></p><?php endif; ?>
-<form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="login"><label for="code">Code d'invitation</label><input id="code" name="code" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" required><button>Accéder à mon espace</button></form></section>
+<section class="panel"><h2>Se connecter</h2><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="credentials"><label for="login_email">Adresse e-mail</label><input id="login_email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required><label for="login_password">Mot de passe</label><input id="login_password" name="password" type="password" autocomplete="current-password" maxlength="72" required><button>Se connecter</button></form></section>
+<details class="panel"<?php if(($_POST['review_action']??'')==='login')echo ' open'; ?>><summary>J’ai un code d’invitation</summary><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="login"><label for="code">Code d'invitation</label><input id="code" name="code" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" required><button>Créer mon compte</button></form></details>
+<details class="panel"<?php if(($_POST['review_action']??'')==='reset_request')echo ' open'; ?>><summary>Mot de passe oublié ?</summary><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="reset_request"><label for="reset_email">Adresse e-mail</label><input id="reset_email" name="email" type="email" autocomplete="email" autocapitalize="none" maxlength="254" required><button>Recevoir un lien</button></form></details>
 <?php endif; ?>
 <section id="install" class="panel install"><strong>Installer sur iPhone</strong>Ouvre cette page dans Safari, touche Partager puis « Sur l'écran d'accueil ». Ouvre ensuite l'icône Célestin. Il est préférable de saisir le code depuis cette icône.</section>
 <footer>Accès réservé · Célestin le renardeau</footer></main>
 <script>if(window.navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.getElementById('install').hidden=true;if('serviceWorker'in navigator)navigator.serviceWorker.register(<?php echo wp_json_encode(self::url('sw.js')); ?>).catch(()=>{});</script></body></html>
 <?php
+ }
+ static function password_fields(): void {
+  echo '<label for="new_password">Mot de passe</label><input id="new_password" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required><label for="confirm_password">Confirmer le mot de passe</label><input id="confirm_password" type="password" name="confirmation" autocomplete="new-password" minlength="12" maxlength="72" required><p class="sub">Au moins 12 caractères. Tu peux utiliser le gestionnaire de mots de passe de ton iPhone.</p>';
  }
  static function admin(): void {
   if(!current_user_can('manage_options'))return;
@@ -154,13 +292,18 @@ final class Celestin_Review_App {
    check_admin_referer('cel_review_admin');
    $action=sanitize_key($_POST['cel_review_action']);$target=sanitize_key($_POST['person']??'');
    if(isset(self::PEOPLE[$target])){
-    if($action==='invite'){
+    if($action==='invite'&&!self::account($target)&&!self::disabled($target)){
      $raw=strtoupper(bin2hex(random_bytes(8)));
      if(update_option(self::key('invite',$target),['hash'=>self::digest($raw),'expires'=>time()+DAY_IN_SECONDS],false)){
       $code=implode('-',str_split($raw,4));$notice='Code créé pour '.self::PEOPLE[$target].'.';
      }else $notice='Impossible de créer le code.';
     }elseif($action==='revoke'){
-     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));$notice='Accès et invitations révoqués.';
+     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));$notice='Appareil et invitations révoqués. Le compte peut se reconnecter.';
+    }elseif($action==='disable'){
+     update_option(self::key('disabled',$target),true,false);
+     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));delete_option(self::key('reset',$target));$notice='Compte désactivé.';
+    }elseif($action==='enable'){
+     delete_option(self::key('disabled',$target));$notice='Compte réactivé.';
     }elseif($action==='avatar'){
      $id=absint($_POST['avatar']??0);$avatars=self::profiles();
      if(!$id||wp_attachment_is_image($id)){$avatars[$target]=$id;update_option('cel_review_avatars',$avatars,false);$notice='Vignette enregistrée.';}
@@ -173,14 +316,19 @@ final class Celestin_Review_App {
   echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;max-width:850px;margin-top:20px">';
   foreach(self::PEOPLE as $person=>$name){
    $session=get_option(self::key('session',$person),[]);$invite=get_option(self::key('invite',$person),[]);
-   $connected=is_array($session)&&($session['expires']??0)>time();$pending=is_array($invite)&&($invite['expires']??0)>time();
+   $account=self::account($person);$disabled=self::disabled($person);
+   $connected=!$disabled&&is_array($session)&&($session['expires']??0)>time()&&hash_equals((string)($account['version']??''),(string)($session['version']??''));$pending=is_array($invite)&&($invite['expires']??0)>time();
    echo '<section style="background:white;border:1px solid #e6d9cd;border-radius:12px;padding:18px"><div style="display:flex;gap:12px;align-items:center">'.self::avatar($person).'<div><h2 style="margin:0">'.esc_html($name).'</h2><p style="margin:4px 0">'.($connected?'Téléphone autorisé':'Aucun téléphone autorisé').'</p></div></div><p>'.($pending?'Invitation en cours':'Aucune invitation active').'</p>';
-   foreach(['invite'=>'Générer un code','revoke'=>'Révoquer les accès'] as $action=>$label){
+   echo '<p>'.($disabled?'Compte désactivé':($account?'Compte créé · '.esc_html($account['email']):'Compte à créer')).'</p>';
+   $actions=['revoke'=>'Révoquer le téléphone'];
+   if(!$account&&!$disabled)$actions=['invite'=>'Générer un code']+$actions;
+   $actions[$disabled?'enable':'disable']=$disabled?'Réactiver le compte':'Désactiver le compte';
+   foreach($actions as $action=>$label){
     echo '<form method="post" style="display:inline-block;margin:4px 5px 4px 0">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><button class="button '.($action==='invite'?'button-primary':'').'" name="cel_review_action" value="'.esc_attr($action).'">'.esc_html($label).'</button></form>';
    }
    echo '<form method="post" style="margin-top:14px" class="cel-review-avatar-form">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><input type="hidden" name="avatar" value="'.absint(self::profiles()[$person]??0).'"><button type="button" class="button cel-review-pick">Choisir une vignette</button> <button type="button" class="button cel-review-clear">Retirer</button> <button class="button" name="cel_review_action" value="avatar">Enregistrer</button><span class="cel-review-preview" style="display:block;margin-top:8px"></span></form></section>';
   }
-  echo '</div><p>Un téléphone actif par profil. Une nouvelle connexion avec un code remplace la précédente. Les textes, audios et notifications ne sont pas encore activés.</p></div>';
+  echo '</div><p>Un téléphone actif par profil. La connexion est renouvelée automatiquement lors de l’utilisation. Un compte créé se reconnecte avec son e-mail et son mot de passe. Désactive le compte pour bloquer toute reconnexion. Les textes, audios et notifications ne sont pas encore activés.</p></div>';
   ?>
 <script>document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.cel-review-avatar-form').forEach(form=>{const field=form.querySelector('[name=avatar]'),preview=form.querySelector('.cel-review-preview');form.querySelector('.cel-review-pick').addEventListener('click',()=>{const frame=wp.media({title:'Choisir la vignette',library:{type:'image'},multiple:false});frame.on('select',()=>{const a=frame.state().get('selection').first().toJSON();field.value=a.id;const img=document.createElement('img');img.src=a.sizes?.thumbnail?.url||a.url;img.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:50%';preview.replaceChildren(img);});frame.open();});form.querySelector('.cel-review-clear').addEventListener('click',()=>{field.value=0;preview.textContent='Vignette retirée — enregistrer pour confirmer.';});});});</script>
 <?php

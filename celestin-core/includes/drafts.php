@@ -5778,6 +5778,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   }
   async function flushAll(){for(let i=0;i<8;i++){if(!(await flush()))return false;if(snapshot().key===saved)return true;}return false;}
   autoForm.celReviewFlush=flushAll;
+  autoForm.celReviewVersion=async()=>{if(!await flushAll())return false;return !!(await flush(true));};
   root.addEventListener('click',async e=>{
    const button=e.target.closest('.draft-owned-detach');if(!button)return;
    if(!window.confirm('Dissocier cette activité ? Elle sera conservée dans Mes activités avec ses fichiers et son avancement.'))return;

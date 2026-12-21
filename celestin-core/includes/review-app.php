@@ -19,7 +19,9 @@ final class Celestin_Review_App {
  static function digest($value): string {return hash_hmac('sha256',$value,wp_salt('auth'));}
  static function profiles(): array {return (array)get_option('cel_review_avatars',[]);}
  static function menu(): void {
-  $hook=add_submenu_page('cel-organisation','Relecture & validation','Relecture & validation','manage_options',self::SLUG,[self::class,'admin']);
+  $hook=add_menu_page('Espace relecture','Espace relecture','manage_options',self::SLUG,[self::class,'admin'],'dashicons-visibility',4);
+  add_submenu_page(self::SLUG,'Comptes et accès','Comptes et accès','manage_options',self::SLUG,[self::class,'admin']);
+  add_submenu_page(self::SLUG,'Application iPhone','Application iPhone','manage_options','cel-review-install',[self::class,'install_page']);
   if($hook){
    add_action('load-'.$hook,static function(){nocache_headers();wp_enqueue_media();});
   }
@@ -285,6 +287,10 @@ final class Celestin_Review_App {
  static function password_fields(): void {
   echo '<label for="new_password">Mot de passe</label><input id="new_password" type="password" name="password" autocomplete="new-password" minlength="12" maxlength="72" required><label for="confirm_password">Confirmer le mot de passe</label><input id="confirm_password" type="password" name="confirmation" autocomplete="new-password" minlength="12" maxlength="72" required><p class="sub">Au moins 12 caractères. Tu peux utiliser le gestionnaire de mots de passe de ton iPhone.</p>';
  }
+ static function install_page(): void {
+  if(!current_user_can('manage_options'))return;
+  echo '<div class="wrap"><h1>Application iPhone</h1><p>Installe l’espace de relecture privé depuis Safari. Aucun compte de l’App Store n’est nécessaire.</p><div style="max-width:680px;background:#fff;border:1px solid #e6d9cd;border-radius:12px;padding:22px"><h2>Installer Célestin</h2><ol><li>Ouvre l’adresse ci-dessous sur ton iPhone dans Safari.</li><li>Touche Partager, puis Sur l’écran d’accueil.</li><li>Ouvre l’icône Célestin depuis l’écran d’accueil.</li><li>Utilise un code d’invitation pour créer ton compte, ou connecte-toi avec ton adresse e-mail et ton mot de passe.</li></ol><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace privé</a></p><p><code style="user-select:all">'.esc_html(self::url()).'</code></p><p>Les notifications push ne sont pas encore activées.</p></div><p><a href="'.esc_url(admin_url('admin.php?page='.self::SLUG)).'">Gérer les comptes et les invitations</a></p></div>';
+ }
  static function admin(): void {
   if(!current_user_can('manage_options'))return;
   $code='';$target='';$notice='';
@@ -310,7 +316,7 @@ final class Celestin_Review_App {
     }
    }
   }
-  echo '<div class="wrap"><h1>Relecture &amp; validation</h1><p>Application privée · première version, sans contenu partagé.</p><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace iPhone</a> <code>'.esc_html(self::url()).'</code></p>';
+  echo '<div class="wrap"><h1>Comptes et accès</h1><p>Espace relecture privé · gestion de Pierre et Elyse.</p><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace iPhone</a> <code>'.esc_html(self::url()).'</code></p>';
   if($notice)echo '<div class="notice notice-info inline"><p>'.esc_html($notice).'</p></div>';
   if($code)echo '<div class="notice notice-success inline"><p>Invitation '.esc_html(self::PEOPLE[$target]).' · valable 24 h, une seule utilisation.</p><p><strong style="font-size:24px;letter-spacing:2px;user-select:all">'.esc_html($code).'</strong></p><p>Copie le code maintenant : il ne sera plus affiché.</p></div>';
   echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;max-width:850px;margin-top:20px">';

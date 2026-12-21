@@ -43,7 +43,7 @@ final class Celestin_Review_Push {
   if(strlen($pk)!==65||$pk[0]!=="\x04"||strlen($ak)!==16||!self::peer($pk))return false;
   if($person==='admin'){
    if(!Celestin_Review_App::can_manage())return false;
-   foreach(Celestin_Review_App::PEOPLE as $other=>$name){$existing=self::record($other);if($existing&&hash_equals($existing['endpoint'],$endpoint))return false;}
+   foreach(Celestin_Review_App::people() as $other=>$name){$existing=self::record($other);if($existing&&hash_equals($existing['endpoint'],$endpoint))return false;}
    $key=Celestin_Review_App::key('push','admin');$old=get_option($key,[]);$record=['endpoint'=>$endpoint,'user'=>get_current_user_id(),'p256dh'=>$public,'auth'=>$auth,'created'=>time()];
    if(is_array($old)&&($old['endpoint']??'')===$endpoint&&($old['user']??0)===$record['user']&&($old['p256dh']??'')===$public&&($old['auth']??'')===$auth)return true;
    return update_option($key,$record,false);
@@ -55,7 +55,7 @@ final class Celestin_Review_Push {
   $account=Celestin_Review_App::account($person);
   if(!$account||!$session||!hash_equals((string)($session['hash']??''),Celestin_Review_App::digest($token)))return false;
   $admin=self::record('admin');if($admin&&hash_equals($admin['endpoint'],$endpoint))return false;
-  foreach(Celestin_Review_App::PEOPLE as $other=>$name){
+  foreach(Celestin_Review_App::people() as $other=>$name){
    if($other===$person)continue;
    $old=self::record($other);
    if($old&&hash_equals($old['endpoint'],$endpoint))Celestin_Review_App::consume(Celestin_Review_App::key('push',$other),$old);
@@ -254,12 +254,12 @@ prepare();})();
   if(($_SERVER['REQUEST_METHOD']??'')==='POST'&&isset($_POST['cel_review_push_test'])){
    check_admin_referer('cel_review_push_test');
    $person=sanitize_key($_POST['cel_review_push_test']);
-   if(isset(Celestin_Review_App::PEOPLE[$person]))$result=self::send($person);
+   if(isset(Celestin_Review_App::people()[$person]))$result=self::send($person);
   }
   echo '<div class="wrap"><h1>Notifications</h1><p>Active les notifications sur l’iPhone depuis l’application Célestin, puis utilise le test ci-dessous.</p>';
   if($result)echo '<div class="notice notice-'.($result[0]?'success':'error').' inline"><p>'.esc_html($result[1]).'</p></div>';
   echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:800px">';
-  foreach(Celestin_Review_App::PEOPLE as $person=>$name){
+  foreach(Celestin_Review_App::people() as $person=>$name){
    $record=self::record($person);
    echo '<section style="background:white;border:1px solid #e6d9cd;border-radius:12px;padding:18px"><div style="display:flex;align-items:center;gap:12px">'.Celestin_Review_App::avatar($person).'<div><h2 style="margin:0">'.esc_html($name).'</h2><p style="color:'.($record?'#35623c':'#806957').'">'.($record?'Notifications activées':'Notifications non activées').'</p></div></div><form method="post">'.wp_nonce_field('cel_review_push_test','_wpnonce',true,false).'<button class="button button-primary" name="cel_review_push_test" value="'.esc_attr($person).'" '.disabled(!$record,true,false).'>Envoyer une notification de test</button></form></section>';
   }

@@ -243,9 +243,9 @@ final class Celestin_Review_Tasks {
   }
   if($prepare&&!current_user_can('manage_options'))wp_send_json_error(['message'=>'Préparation réservée à l’atelier.'],403);
   $people=json_decode(wp_unslash($input['people']??''),true);$items=json_decode(wp_unslash($input['items']??''),true);
-  if(!is_array($people)||!is_array($items)||!$people||!$items||count($people)>2||count($items)>50)wp_send_json_error(['message'=>'Sélection invalide.'],400);
+  if(!is_array($people)||!is_array($items)||!$people||!$items||count($people)>50||count($items)>50)wp_send_json_error(['message'=>'Sélection invalide.'],400);
   $people=array_values(array_unique(array_filter($people,'is_string')));if(!$people)wp_send_json_error(['message'=>'Profil manquant.'],400);
-  foreach($people as $person)if(!isset(Celestin_Review_App::PEOPLE[$person])||Celestin_Review_App::disabled($person))wp_send_json_error(['message'=>'Profil indisponible.'],400);
+  foreach($people as $person)if(!isset(Celestin_Review_App::people()[$person])||Celestin_Review_App::disabled($person))wp_send_json_error(['message'=>'Profil indisponible.'],400);
   $deadline=self::deadline(wp_unslash($input['deadline']??''));if($deadline<0||($deadline&&$deadline<time()))wp_send_json_error(['message'=>'Choisis une échéance à venir.'],400);
   $deadlines=json_decode(wp_unslash($input['deadlines']??'{}'),true);$perPerson=[];foreach($people as $person){$due=self::deadline((string)($deadlines[$person]??wp_unslash($input['deadline']??'')));if($due<0||($due&&$due<time()))wp_send_json_error(['message'=>'Choisis une échéance à venir.'],400);$perPerson[$person]=$due;}
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);$snapshots=[];$seen=[];$normalized=[];$labels=[];$classification=self::snapshot($story,$d,'categories',0)['text']??'';
@@ -275,7 +275,7 @@ final class Celestin_Review_Tasks {
    register_shutdown_function(static function()use($key,$sending,$saved){Celestin_Review_App::replace_record($key,$sending,$saved);});
   }
   foreach($people as $person){$deadline=$perPerson[$person];$request='story-'.$id.'-'.$person;$ids=[];$existing=self::list($person);foreach($snapshots as $part){
-   foreach($existing as $old)if((int)$old['story']===$id&&$old['kind']===$part['kind']&&in_array($old['state'],['todo','working'],true)&&($old['snapshot']['media']['hash']??'')===($part['snapshot']['media']['hash']??'')&&($old['snapshot']['text']??'')===($part['snapshot']['text']??'')){foreach($created as $createdId)wp_delete_post($createdId,true);wp_send_json_error(['message'=>'Un contenu sélectionné est déjà en cours pour '.Celestin_Review_App::PEOPLE[$person].'.'],409);}
+   foreach($existing as $old)if((int)$old['story']===$id&&$old['kind']===$part['kind']&&in_array($old['state'],['todo','working'],true)&&($old['snapshot']['media']['hash']??'')===($part['snapshot']['media']['hash']??'')&&($old['snapshot']['text']??'')===($part['snapshot']['text']??'')){foreach($created as $createdId)wp_delete_post($createdId,true);wp_send_json_error(['message'=>'Un contenu sélectionné est déjà en cours pour '.Celestin_Review_App::full_name($person).'.'],409);}
 
    $task=$part+['story'=>$id,'title'=>$story->post_title,'person'=>$person,'request'=>$request,'request_title'=>$requestTitle,'message'=>$message,'state'=>'todo','created'=>time(),'deadline'=>$deadline,'reminder'=>isset($input['reminder'])?($input['reminder']==='1'):true,'comments'=>[],'grade'=>null,'verdict'=>'','general'=>'','finished'=>0];
    $tid=wp_insert_post(wp_slash(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>$story->post_title.' — '.self::LABELS[$part['kind']]]),true);
@@ -291,7 +291,7 @@ final class Celestin_Review_Tasks {
   if(!Celestin_Review_App::can_manage())wp_send_json_error(['message'=>'Accès refusé.'],403);
   $id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
   $kind=sanitize_key($_POST['kind']??'');$person=sanitize_key($_POST['person']??'');
-  if(!$story||!Celestin_Review_App::can_story($id)||!isset(self::LABELS[$kind],Celestin_Review_App::PEOPLE[$person])||Celestin_Review_App::disabled($person))wp_send_json_error(['message'=>'Histoire, contenu ou profil indisponible.'],400);
+  if(!$story||!Celestin_Review_App::can_story($id)||!isset(self::LABELS[$kind],Celestin_Review_App::people()[$person])||Celestin_Review_App::disabled($person))wp_send_json_error(['message'=>'Histoire, contenu ou profil indisponible.'],400);
   $deadline=self::deadline(wp_unslash($_POST['deadline']??''));
   if($deadline<0||($deadline&&$deadline<time()))wp_send_json_error(['message'=>'Choisis une échéance à venir.'],400);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
@@ -308,7 +308,7 @@ final class Celestin_Review_Tasks {
   if(!add_post_meta($tid,self::META,wp_slash($task),true)){wp_delete_post($tid,true);wp_send_json_error(['message'=>'Enregistrement impossible.'],500);}
   $message='Une nouvelle aventure t’attend ! Prêt à donner ton avis ?'.($deadline?' ⏳ '.self::remaining($deadline).'.':'');
   $result=Celestin_Review_Push::send($person,$message,(int)$tid,'📖 Une nouvelle relecture !','new');
-  wp_send_json_success(['id'=>$tid,'message'=>'Envoyé à '.Celestin_Review_App::PEOPLE[$person].'. '.($result[0]?'Notification envoyée.':'Demande enregistrée ; notification non confirmée.')]);
+  wp_send_json_success(['id'=>$tid,'message'=>'Envoyé à '.Celestin_Review_App::full_name($person).'. '.($result[0]?'Notification envoyée.':'Demande enregistrée ; notification non confirmée.')]);
  }
  static function reminder_message($tasks): string {
   $count=count(self::groups($tasks));$deadlines=array_values(array_filter(array_column($tasks,'deadline')));$deadline=$deadlines?min($deadlines):0;
@@ -318,7 +318,7 @@ final class Celestin_Review_Tasks {
   $local=new DateTimeImmutable('now',new DateTimeZone('Europe/Paris'));
   if((int)$local->format('G')<9)return;
   $day=$local->format('Y-m-d');
-  foreach(Celestin_Review_App::PEOPLE as $person=>$name){
+  foreach(Celestin_Review_App::people() as $person=>$name){
    if(!Celestin_Review_Push::record($person))continue;
    $key=Celestin_Review_App::key('reminder_day',$person);$old=get_option($key,'');
    if($old===$day)continue;
@@ -466,7 +466,7 @@ final class Celestin_Review_Tasks {
   }elseif($action!=='start')wp_send_json_error(['message'=>'Action invalide.'],400);
   if(self::attachment_bytes($new['comments'])>12000000)wp_send_json_error(['message'=>'Limite de pièces jointes atteinte pour ce contenu.'],400);
   if($new!==$t&&!self::store($id,$t,$new))wp_send_json_error(['message'=>'La relecture a changé. Recharge la page.'],409);
-  if($action==='reply')Celestin_Review_Push::send('admin',$action==='finish'?Celestin_Review_App::PEOPLE[$person].' a terminé une relecture. Découvre ses retours !':Celestin_Review_App::PEOPLE[$person].' a répondu à ton commentaire.',0,$action==='finish'?'✨ Une relecture est terminée !':'💬 Un nouveau message !',$action==='finish'?'finished':'reply');
+  if($action==='reply')Celestin_Review_Push::send('admin',$action==='finish'?Celestin_Review_App::full_name($person).' a terminé une relecture. Découvre ses retours !':Celestin_Review_App::full_name($person).' a répondu à ton commentaire.',0,$action==='finish'?'✨ Une relecture est terminée !':'💬 Un nouveau message !',$action==='finish'?'finished':'reply');
   wp_send_json_success(['task'=>self::client_task($new)]);
  }
  static function media_route($person): void {
@@ -491,7 +491,7 @@ final class Celestin_Review_Tasks {
  }
  static function row_data($t): array {
   $published=$t['state']==='done';$snapshot=$t['snapshot'];if(!empty($snapshot['media']))$snapshot['media']['url']=add_query_arg('task',$t['id'],Celestin_Review_App::url('media'));
-  return ['request'=>self::request_key($t),'phase'=>self::phase($t),'person_id'=>$t['person'],'request_title'=>self::request_title($t),'person_full_name'=>Celestin_Review_App::full_name($t['person']),'person_avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$t['person']]??0)),'snapshot'=>$snapshot,'message'=>$t['message']??'','id'=>$t['id'],'kind'=>$t['kind'],'label'=>self::LABELS[$t['kind']]??$t['kind'],'person'=>Celestin_Review_App::PEOPLE[$t['person']],'state'=>$t['state'],'status'=>self::STATES[$t['state']],'grade'=>$published?$t['grade']:null,'verdict'=>$published?$t['verdict']:'','general'=>$published?$t['general']:'','request_feedback'=>$published?($t['request_feedback']??[]):[],'reviewed'=>self::step_done($t),'comments'=>$published?self::public_comments($t):[],'decision'=>$t['admin_decision']??'','deadline'=>$t['deadline']?wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')):'','remaining'=>self::remaining($t['deadline']),'sent'=>wp_date('d/m/Y H:i',$t['created']),'file'=>$t['snapshot']['media']['name']??$t['snapshot']['publication_title']??''];
+  return ['request'=>self::request_key($t),'phase'=>self::phase($t),'person_id'=>$t['person'],'request_title'=>self::request_title($t),'person_full_name'=>Celestin_Review_App::full_name($t['person']),'person_avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$t['person']]??0)),'snapshot'=>$snapshot,'message'=>$t['message']??'','id'=>$t['id'],'kind'=>$t['kind'],'label'=>self::LABELS[$t['kind']]??$t['kind'],'person'=>Celestin_Review_App::full_name($t['person']),'state'=>$t['state'],'status'=>self::STATES[$t['state']],'grade'=>$published?$t['grade']:null,'verdict'=>$published?$t['verdict']:'','general'=>$published?$t['general']:'','request_feedback'=>$published?($t['request_feedback']??[]):[],'reviewed'=>self::step_done($t),'comments'=>$published?self::public_comments($t):[],'decision'=>$t['admin_decision']??'','deadline'=>$t['deadline']?wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')):'','remaining'=>self::remaining($t['deadline']),'sent'=>wp_date('d/m/Y H:i',$t['created']),'file'=>$t['snapshot']['media']['name']??$t['snapshot']['publication_title']??''];
  }
  static function rows_api(): void {
   check_ajax_referer('cel_review_send','nonce');
@@ -603,9 +603,9 @@ final class Celestin_Review_Tasks {
   $choices=[];foreach(['full','summary_audio','book_audio'] as $k)$choices[$k]=self::audio_choices($d,$k);
   $choices['book']=[];foreach((array)($d['book_workspace']['pdfs']??[]) as $mid)if(get_post_mime_type($mid)==='application/pdf')$choices['book'][$mid]=get_the_title($mid);
   $choices['cover']=self::cover_choices($d);$choices['social']=array_map(static fn($r)=>$r['label'].' · aperçu + légende',self::social_choices($story,$d));foreach(['illustration','activity','book_cover','book_illustration'] as $k)$choices[$k]=self::visual_choices($d,$k);
-  $people=[];foreach(Celestin_Review_App::PEOPLE as $key=>$name)if(!Celestin_Review_App::disabled($key))$people[]=['id'=>$key,'name'=>$name,'avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$key]??0))];
+  $people=[];foreach(Celestin_Review_App::people() as $key=>$name)if(!Celestin_Review_App::disabled($key))$people[]=['id'=>$key,'name'=>$name,'avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$key]??0))];
   $tasks=array_values(array_filter(self::list(),static fn($t)=>(int)$t['story']===$id));
-  $recent=[];foreach($tasks as $t)if(!isset($recent[$t['kind']]))$recent[$t['kind']]=['name'=>Celestin_Review_App::PEOPLE[$t['person']],'status'=>self::STATES[$t['state']],'grade'=>$t['grade'],'deadline'=>self::remaining($t['deadline'])];
+  $recent=[];foreach($tasks as $t)if(!isset($recent[$t['kind']]))$recent[$t['kind']]=['name'=>Celestin_Review_App::full_name($t['person']),'status'=>self::STATES[$t['state']],'grade'=>$t['grade'],'deadline'=>self::remaining($t['deadline'])];
   $previews=['original'=>self::plain($story->post_content),'summary'=>self::plain($d['summary']??''),'adapt_audio'=>self::plain($d['audio']??''),'adapt_book'=>self::plain($d['book']??''),'book_summary'=>self::book_summary($d)];
   $versionLabels=[];foreach(['original'=>'original','adapt_audio'=>'audio','adapt_book'=>'book'] as $kind=>$format){$vs=self::version_list($story,$d,$format);$v=end($vs);$versionLabels[$kind]='V'.$v['number'].' · '.$v['date'];}
   $cfg=['versions'=>$versionLabels,'previews'=>$previews,'id'=>$id,'people'=>$people,'choices'=>$choices,'labels'=>self::LABELS,'recent'=>$recent,'rows'=>array_map([self::class,'row_data'],$tasks),'nonce'=>wp_create_nonce('cel_review_send'),'url'=>admin_url('admin-ajax.php','relative'),'history'=>admin_url('admin.php?page=cel-review-tasks&story='.$id)];

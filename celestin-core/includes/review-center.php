@@ -3,7 +3,7 @@ if (!defined('ABSPATH')) exit;
 final class Celestin_Review_Center {
  static function render($story,$d,$mobile=false): void {
   if(!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($story->ID))return;
-  $people=[];foreach(Celestin_Review_App::PEOPLE as $k=>$name)if(!Celestin_Review_App::disabled($k))$people[]=['id'=>$k,'name'=>$name,'full_name'=>Celestin_Review_App::full_name($k),'avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$k]??0))];
+  $people=[];foreach(Celestin_Review_App::people() as $k=>$name)if(!Celestin_Review_App::disabled($k))$people[]=['id'=>$k,'name'=>$name,'full_name'=>Celestin_Review_App::full_name($k),'avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$k]??0))];
   $formatIcons=[];foreach(Celestin_Review_Tasks::format_labels() as $key=>$label)$formatIcons[$key]=Celestin_Review_Tasks::nav_icon($key);
   $cfg=['formatIcons'=>$formatIcons,'mobile'=>$mobile,'story'=>$story->ID,'title'=>$story->post_title,'people'=>$people,'labels'=>Celestin_Review_Tasks::LABELS,'grades'=>Celestin_Review_Tasks::GRADES,'url'=>admin_url('admin-ajax.php','relative'),'nonce'=>wp_create_nonce('cel_review_send'),'new'=>!empty($_GET['review_new']),'request'=>sanitize_text_field(wp_unslash($_GET['review_request']??'')),'classification'=>Celestin_Review_Tasks::snapshot($story,$d,'categories',0)['text']??''];
   if($mobile)echo '<link rel="stylesheet" href="'.esc_url(includes_url('css/dashicons.min.css')).'">';

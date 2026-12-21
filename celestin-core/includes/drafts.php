@@ -1574,7 +1574,9 @@ final class Celestin_Drafts {
    wp_send_json_error('Saisis un texte ou sélectionne un passage de 15 000 caractères maximum.',400);
   }
 
-  $rewrite=($_POST['mode']??'')==='reformulate';
+  self::proofread_text_response($text,($_POST['mode']??'')==='reformulate');
+ }
+ static function proofread_text_response($text,$rewrite): void {
   $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
   $token=trim((string)getenv($bridge!==''?'CELESTIN_CODEX_PROOFREAD_TOKEN':'CELESTIN_OPENAI_API_KEY'));
   if($token===''){

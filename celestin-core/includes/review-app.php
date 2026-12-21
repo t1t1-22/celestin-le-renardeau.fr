@@ -245,6 +245,8 @@ final class Celestin_Review_App {
   if(preg_match('/^icon-(180|192|512)\.png$/D',$part,$m)){self::icon((int)$m[1]);exit;}
   if($part==='push'){Celestin_Review_Push::api(self::session());exit;}
   if($part==='task'){Celestin_Review_Tasks::api(self::session());exit;}
+  if($part==='attachment'){Celestin_Review_Tasks::attachment_route(self::session());exit;}
+  if($part==='page-image'){Celestin_Review_Tasks::page_route(self::session());exit;}
   if($part==='media'){header('X-Frame-Options: SAMEORIGIN',true);Celestin_Review_Tasks::media_route(self::session());exit;}
   if($part!==''){status_header(404);header('Content-Type: text/plain; charset=UTF-8');echo 'Page introuvable.';exit;}
   $error='';$notice='';$person=self::session();

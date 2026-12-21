@@ -3847,6 +3847,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive:not([hidden]){margin:0 14px;padding:9px 0 12px;border:0;border-top:1px solid #eee5db;border-radius:0;background:transparent;box-shadow:none}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive>summary{color:#786352;font-size:12px;font-weight:600;cursor:pointer;padding:2px 0}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive-rows{display:grid;gap:0;margin-top:6px}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive:not([open])>.draft-audio-archive-rows{display:none!important}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-open-montage .dashicons{color:#94623e!important}
 </style>';
   $files=(array)($d['audio_files']??[]);
@@ -4346,7 +4347,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
    const production=root.querySelector('[data-audio-workflow-section="production"]'),drawing=root.querySelector('[data-audio-workflow-section="drawing"]');
    if(production&&drawing){production.open=['text','montage','files'].includes(section);drawing.open=['artwork','activities'].includes(section);}
    if(section==='activities'||section==='publish')root.dispatchEvent(new Event('cel-publication-refresh'));
-   if(section==='progress'||section==='files'||section==='classification')panel?.querySelectorAll('details').forEach(d=>d.open=true);
+   if(section==='progress'||section==='files'||section==='classification')panel?.querySelectorAll('details').forEach(d=>{d.open=!d.matches('.draft-audio-archive')&&!d.closest('.draft-audio-archive');});
    if(section==='text')requestAnimationFrame(()=>scheduleDraftResize());
   }
   subTabs.forEach(b=>b.addEventListener('click',()=>{showSubtab(b.dataset.section);restoringView=false;try{const url=new URL(location.href);url.searchParams.set('section',b.dataset.section);history.replaceState(history.state,'',url);}catch(e){}saveView();}));

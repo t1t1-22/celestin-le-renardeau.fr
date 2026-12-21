@@ -79,6 +79,14 @@ final class Celestin_Audio_Studio {
   foreach(['full','summary'] as $kind){
    $p=(array)($v[$kind]??[]);$clips=[];$seen=[];
    $trackCount=max(0,min(8,absint($p['tracks']??2)));
+   $sources=[];
+   foreach(array_slice((array)($p['sources']??[]),0,200) as $source){
+    if(!is_array($source))continue;
+    $key=mb_substr(sanitize_key(is_string($source['key']??null)?$source['key']:''),0,100);
+    if(!$key||isset($sources[$key]))continue;
+    $name=mb_substr(sanitize_text_field(is_string($source['name']??null)?$source['name']:''),0,80);
+    $sources[$key]=['key'=>$key,'name'=>$name];
+   }
    $roles=$kind==='full'?['intro','title','voice','outro','music','effect']:['voice','music','effect'];
    foreach(array_slice((array)($p['clips']??[]),0,200) as $c){
     if(!is_array($c))continue;
@@ -90,6 +98,8 @@ final class Celestin_Audio_Studio {
     if(!in_array($lane,['voice','music'],true)&&!(preg_match('/^effect[1-8]$/D',$lane)&&(int)substr($lane,6)<=$trackCount))$lane=$role==='music'?'music':($role==='effect'&&$trackCount?'effect'.min($track,$trackCount):'voice');
     $n=static fn($k,$max,$fallback=0)=>max(0,min($max,(float)($c[$k]??$fallback)));
     $clips[]=['key'=>$key,'linkGroup'=>mb_substr(sanitize_key(is_string($c['linkGroup']??null)?$c['linkGroup']:''),0,100),'id'=>$id,'role'=>$role,'track'=>$track,'lane'=>$lane,'label'=>mb_substr(sanitize_text_field(is_string($c['label']??null)?$c['label']:''),0,150),'start'=>$n('start',1200),'offset'=>$n('offset',1200),'length'=>$n('length',1200),'gain'=>$n('gain',1.5,1),'fadeIn'=>$n('fadeIn',1200),'fadeOut'=>$n('fadeOut',1200),'mute'=>!empty($c['mute']),'loop'=>!empty($c['loop'])&&in_array($role,['music','effect'],true),'common'=>!empty($c['common'])&&in_array($role,['intro','outro','music'],true)];
+    $sourceKey=sanitize_key(is_string($c['sourceRow']??null)?$c['sourceRow']:'');
+    if($role==='effect'&&isset($sources[$sourceKey]))$clips[array_key_last($clips)]['sourceRow']=$sourceKey;
    }
    $links=array_count_values(array_filter(array_column($clips,'linkGroup')));foreach($clips as &$clip){if(!empty($clip['linkGroup'])&&($links[$clip['linkGroup']]??0)<2)$clip['linkGroup']='';}unset($clip);
    $annotations=[];$annotationKeys=[];
@@ -105,7 +115,7 @@ final class Celestin_Audio_Studio {
     if(!is_string($name)||(!in_array($key,['voice','music'],true)&&(!preg_match('/^effect[1-8]$/D',(string)$key)||(int)substr($key,6)>$trackCount)))continue;
     $name=mb_substr(sanitize_text_field($name),0,80);if($name!=='')$trackNames[$key]=$name;
    }
-   $out[$kind]=['version'=>max(0,min(1000000,absint($p['version']??0))),'title'=>mb_substr(sanitize_text_field(is_string($p['title']??null)?$p['title']:''),0,150),'description'=>mb_substr(sanitize_textarea_field(is_string($p['description']??null)?$p['description']:''),0,3000),'created'=>self::montage_date($p['created']??''),'modified'=>self::montage_date($p['modified']??''),'trackNames'=>(object)$trackNames,'annotations'=>$annotations,'initialized'=>!empty($p['initialized']),'clips'=>$clips,'muted'=>array_values(array_intersect((array)($p['muted']??[]),['voice','music','effect1','effect2','effect3','effect4','effect5','effect6','effect7','effect8'])),'tracks'=>$trackCount];
+   $out[$kind]=['version'=>max(0,min(1000000,absint($p['version']??0))),'title'=>mb_substr(sanitize_text_field(is_string($p['title']??null)?$p['title']:''),0,150),'description'=>mb_substr(sanitize_textarea_field(is_string($p['description']??null)?$p['description']:''),0,3000),'created'=>self::montage_date($p['created']??''),'modified'=>self::montage_date($p['modified']??''),'trackNames'=>(object)$trackNames,'annotations'=>$annotations,'sources'=>array_values($sources),'initialized'=>!empty($p['initialized']),'clips'=>$clips,'muted'=>array_values(array_intersect((array)($p['muted']??[]),['voice','music','effect1','effect2','effect3','effect4','effect5','effect6','effect7','effect8'])),'tracks'=>$trackCount];
   }
   if($includeHistory){
    $out['history']=[];$out['active']=[];
@@ -274,15 +284,19 @@ final class Celestin_Audio_Studio {
   :is(#cel-audio-studio,#cel-audio-setup) .cs-row h3{margin:0 auto 0 0}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-montage-tabs{justify-content:flex-start!important;margin:0 0 12px!important;gap:6px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-montage-heading{margin:0 0 8px!important;text-align:left}
-  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-summary{cursor:pointer;min-height:26px;line-height:26px;font-size:13px;font-weight:600}
-  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-summary strong{margin-left:4px}
-  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-warning{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:20px;font-size:11px;line-height:18px;color:#a02f2f;background:#fbe9e7;border:1px solid #edc7c3}
-  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-valid{display:inline-block;margin-left:10px;padding:1px 9px;border-radius:20px;font-size:11px;line-height:18px;color:#26723c;background:#edf5eb;border:1px solid #a9c7af}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-summary{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0;min-height:26px;padding:0!important;border:0;background:transparent;color:inherit;cursor:pointer;font-size:13px;text-align:left}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-summary::before{content:"▸"}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-summary[aria-expanded=true]::before{content:"▾"}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-add-source{flex:0 1 auto;min-height:29px;padding:4px 8px!important;white-space:normal;line-height:1.2}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-warning{display:inline-block;padding:1px 9px;border-radius:20px;font-size:11px;line-height:18px;color:#a02f2f;background:#fbe9e7;border:1px solid #edc7c3}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-valid{display:inline-block;padding:1px 9px;border-radius:20px;font-size:11px;line-height:18px;color:#26723c;background:#edf5eb;border:1px solid #a9c7af}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-project-title[aria-invalid=true]{border:1px solid #b43c3c!important;box-shadow:0 0 0 1px #b43c3c22!important}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-project-title[aria-invalid=false]{border:1px solid #47915c!important}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-title-warning{color:#a02f2f;font-size:10px;font-weight:600}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-title-warning[hidden]{display:none!important}
-  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources[open] .cs-sources-summary{margin-bottom:8px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-list:not([hidden]){margin-top:8px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-name{flex:0 1 140px;width:140px;min-width:100px;max-width:100%}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=true]{background:#fff5f2;border-radius:6px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=true] span{color:#a02f2f;font-weight:600}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-blocked{background:#fffaf4;border:1px dashed #e2c7af;color:var(--cs-ink)}

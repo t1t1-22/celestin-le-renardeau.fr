@@ -1,7 +1,7 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-/** Product releases are explicit editorial decisions, independent of code deployment. */
+/** Product releases are deliberate decisions, not a notification for every code deployment. */
 final class Celestin_Review_Versions {
  const SCOPES=['platform'=>'Plateforme','reviewer'=>'Espace relecteur'];
  static function parts($version): array {
@@ -49,15 +49,52 @@ final class Celestin_Review_Versions {
   $saved=$raw===null?add_option($key,$next,'',false):Celestin_Review_App::replace_record($key,$raw,$next);
   if(!$saved)self::redirect($scope,'conflict');
   if($mode==='draft')self::redirect($scope,'saved');
-  $sent=0;$total=0;
-  if($announce){
-   foreach(Celestin_Review_App::people() as $person=>$name){
-    if(!Celestin_Review_App::account($person)||Celestin_Review_App::disabled($person))continue;
-    $total++;
-    try{[$ok]=Celestin_Review_Push::send($person,$notes,0,'Nouvelle version '.$version.' de Célestin','app_release',$version);if($ok)$sent++;}catch(Throwable $e){error_log('Célestin : échec d’une notification de version.');}
-   }
-  }
+  [$sent,$total]=$announce?self::notify_release($version,$notes):[0,0];
   self::redirect($scope,$announce?'announced':'published',$sent,$total);
+ }
+ private static function notify_release($version,$notes): array {
+  $sent=0;$total=0;
+  foreach(Celestin_Review_App::people() as $person=>$name){
+   if(!Celestin_Review_App::account($person)||Celestin_Review_App::disabled($person))continue;
+   $total++;
+   try{[$ok]=Celestin_Review_Push::send($person,$notes,0,'Nouvelle version '.$version.' de Célestin','app_release',$version);if($ok)$sent++;}catch(Throwable $e){error_log('Célestin : échec d’une notification de version.');}
+  }
+  return [$sent,$total];
+ }
+ static function deployed_release($manifest): array {
+  if(!is_array($manifest)||!array_key_exists('release',$manifest))throw new InvalidArgumentException('Manifeste de version invalide.');
+  $r=$manifest['release'];if($r===null)return [];
+  if(!is_array($r)||!is_string($r['id']??null)||!preg_match('/^[a-z0-9][a-z0-9-]{0,79}$/D',$r['id'])||!in_array($r['level']??null,['minor','major'],true)||!is_string($r['notes']??null))throw new InvalidArgumentException('Version de relecture invalide.');
+  $notes=trim($r['notes']);if($notes===''||strlen($notes)>1500)throw new InvalidArgumentException('Nouveautés obligatoires, 1 500 octets maximum.');
+  return ['id'=>$r['id'],'level'=>$r['level'],'notes'=>$notes];
+ }
+ static function next_official($current,$level): string {
+  $v=self::parts($current);if(!$v||!in_array($level,['minor','major'],true))throw new InvalidArgumentException('Version actuelle invalide.');
+  return $level==='major'?($v[0]+1).'.0':$v[0].'.'.($v[1]+1);
+ }
+ /** Invoked exclusively by the production deployment after health checks. */
+ static function apply_deployed_release($manifest): array {
+  if(PHP_SAPI!=='cli')throw new RuntimeException('Publication automatique réservée au déploiement.');
+  $r=self::deployed_release($manifest);if(!$r)return ['status'=>'no_release'];
+  $key='cel_release_reviewer';$raw=get_option($key,null);$state=self::state('reviewer');
+  $applied=(array)($state['auto_release_ids']??[]);
+  if(in_array($r['id'],$applied,true))return ['status'=>'already_published','version'=>$state['current']];
+  $version=self::next_official($state['current'],$r['level']);
+  if(!self::newer($version,$state['current']))throw new RuntimeException('Nouvelle version invalide.');
+  $notes=trim(sanitize_textarea_field($r['notes']));if($notes==='')throw new RuntimeException('Nouveautés vides.');
+  $announce=self::announces('reviewer',$version,$state['current']);
+  $next=$state;$next['current']=$version;
+  $next['history']=array_slice(array_merge([['version'=>$version,'notes'=>$notes,'date'=>time(),'announced'=>$announce,'source'=>'deployment','release_id'=>$r['id']]],$state['history']),0,100);
+  $next['auto_release_ids']=array_merge($applied,[$r['id']]);
+  // Consume the working draft only if it has no unpublished notes distinct from this release.
+  $draft=trim((string)$state['draft_notes']);
+  if($draft===''||$draft===$notes)$next['draft_notes']='';
+  if(!self::newer($next['draft_version'],$version))$next['draft_version']=self::next_official($version,'minor');
+  $saved=$raw===null?add_option($key,$next,'',false):Celestin_Review_App::replace_record($key,$raw,$next);
+  if(!$saved)throw new RuntimeException('Conflit de publication. Relancer le déploiement.');
+  // The committed release ID prevents duplicate notifications on repeated deployment.
+  [$sent,$total]=$announce?self::notify_release($version,$notes):[0,0];
+  return ['status'=>'published','version'=>$version,'announced'=>$announce,'push_accepted'=>$sent,'readers'=>$total];
  }
  static function history($scope): void {
   $state=self::state($scope);
@@ -94,7 +131,7 @@ final class Celestin_Review_Versions {
  <label for="cel-release-notes">Nouveautés et corrections</label><textarea id="cel-release-notes" name="notes" rows="5" maxlength="1500" placeholder="Une nouveauté par ligne"><?php echo esc_textarea($state['draft_notes']); ?></textarea><div id="cel-release-count"></div>
  <div class="cel-release-policy" id="cel-release-policy" aria-live="polite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span></span></div>
  <div class="cel-release-actions"><button class="cel-release-secondary" type="submit" name="release_mode" value="draft">Enregistrer le brouillon</button><button type="submit" name="release_mode" value="publish" id="cel-release-publish">Publier la version</button></div>
- <p class="cel-release-hint">Les modifications techniques ne publient pas de version automatiquement.</p>
+ <p class="cel-release-hint">Les corrections techniques restent silencieuses. Une version majeure identifiée lors du développement est annoncée après son déploiement.</p>
  </form>
  <?php self::history('reviewer'); ?>
 </div>
@@ -105,7 +142,7 @@ final class Celestin_Review_Versions {
   if(!current_user_can('manage_options'))return;
   $scope=sanitize_key($_GET['scope']??'reviewer');if(!isset(self::SCOPES[$scope]))$scope='reviewer';
   $state=self::state($scope);$status=sanitize_key($_GET['release_status']??'');
-  echo '<div class="wrap"><h1>Gestion des versions</h1><p>Les déploiements techniques ne changent pas les versions officielles. Seule une publication majeure de l’espace relecteur (ex. 1.1 → 2.0) envoie une notification aux relecteurs actifs.</p><nav class="nav-tab-wrapper">';
+  echo '<div class="wrap"><h1>Gestion des versions</h1><p>Les déploiements techniques restent silencieux. Les versions identifiées lors du développement sont publiées après validation du déploiement ; seules les versions majeures de l’espace relecteur envoient une notification. La publication manuelle reste disponible.</p><nav class="nav-tab-wrapper">';
   foreach(self::SCOPES as $key=>$label){$v=self::state($key);echo '<a class="nav-tab'.($key===$scope?' nav-tab-active':'').'" href="'.esc_url(add_query_arg('scope',$key,self::url())).'">'.esc_html($label).' · v'.esc_html($v['current']).'</a>';}
   echo '</nav>';
   $messages=['saved'=>'Brouillon enregistré. Aucune notification envoyée.','published'=>'Version publiée sans notification.','announced'=>'Version publiée. Notifications push acceptées : '.absint($_GET['sent']??0).' / '.absint($_GET['total']??0).' relecteurs actifs. Le centre de notifications conserve les annonces.','invalid'=>'La version doit être supérieure à la version actuelle (ex. 1.1 ou 2.0). Les nouveautés sont obligatoires pour publier et limitées à 1 500 octets. Vérifie également que la version actuelle n’a pas changé.','conflict'=>'Une autre modification a été enregistrée. Vérifie le brouillon avant de réessayer.'];

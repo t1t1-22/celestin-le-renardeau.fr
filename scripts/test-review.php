@@ -118,3 +118,12 @@ ensure(!Celestin_Review_Tasks::request_archived([['state'=>'done']]),'Received r
 ensure(Celestin_Review_Tasks::request_archived([['state'=>'done','admin_archived'=>123],['state'=>'done','admin_archived'=>123]]),'Closed request missing');
 ensure(!Celestin_Review_Tasks::request_archived([['state'=>'done','admin_archived'=>123],['state'=>'todo']]),'New verification must reopen request');
 echo "Review archive policy: OK\n";
+
+ensure(Celestin_Review_Versions::deployed_release(['release'=>null])===[],'Routine deployment must stay silent');
+ensure(Celestin_Review_Versions::next_official('1.7','major')==='2.0','Major release increment invalid');
+ensure(Celestin_Review_Versions::next_official('2.3','minor')==='2.4','Minor release increment invalid');
+ensure(Celestin_Review_Versions::deployed_release(['release'=>['id'=>'test-release','level'=>'major','notes'=>'Nouveautés']])['level']==='major','Valid deployment manifest rejected');
+try{Celestin_Review_Versions::deployed_release(['release'=>['id'=>'test','level'=>'patch','notes'=>'Test']]);ensure(false,'Invalid release level accepted');}catch(InvalidArgumentException $e){}
+$manifest=json_decode(file_get_contents(__DIR__.'/../celestin-core/reviewer-release.json'),true,512,JSON_THROW_ON_ERROR);
+Celestin_Review_Versions::deployed_release($manifest);
+echo "Deployment release policy: OK\n";

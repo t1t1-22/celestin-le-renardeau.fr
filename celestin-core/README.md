@@ -29,3 +29,8 @@ Le texte de présentation est éditable dans « Apparence du site ».
 
 ## Limites de cette version
 L'accueil est fonctionnel et contient une maquette visuelle du livre ouvert. **Le vrai feuilletage PDF, les liens relationnels entre contenus, la synchronisation automatique texte/audio et la carte interactive cliquable ne sont pas encore implémentés.** Ils nécessiteront d'autres évolutions.
+
+
+### Versions officielles de l’espace relecteur
+
+Voir les consignes dans `../AGENTS.md`. Les déploiements techniques ne déclenchent pas de push. Seule une version majeure explicitement identifiée dans `reviewer-release.json` est annoncée après le déploiement de production. Une version mineure est publiée sans push. La plateforme reste indépendante. L’identifiant stable de publication évite les doublons en cas de redéploiement.

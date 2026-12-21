@@ -1,5 +1,6 @@
 <?php
 if (!defined('ABSPATH')) exit;
+require_once __DIR__ . '/review-push.php';
 
 /** Private, content-free first release of the reviewer PWA. */
 final class Celestin_Review_App {
@@ -22,6 +23,7 @@ final class Celestin_Review_App {
   $hook=add_menu_page('Espace relecture','Espace relecture','manage_options',self::SLUG,[self::class,'admin'],'dashicons-visibility',4);
   add_submenu_page(self::SLUG,'Comptes et accès','Comptes et accès','manage_options',self::SLUG,[self::class,'admin']);
   add_submenu_page(self::SLUG,'Application iPhone','Application iPhone','manage_options','cel-review-install',[self::class,'install_page']);
+  add_submenu_page(self::SLUG,'Notifications','Notifications','manage_options','cel-review-notifications',['Celestin_Review_Push','admin']);
   if($hook){
    add_action('load-'.$hook,static function(){nocache_headers();wp_enqueue_media();});
   }
@@ -50,6 +52,7 @@ final class Celestin_Review_App {
   $a=self::account($person);
   $record=['hash'=>self::digest($token),'expires'=>$expiry,'created'=>time(),'version'=>$a['version']??''];
   if(!update_option(self::key('session',$person),$record,false))return false;
+  Celestin_Review_Push::clear($person);
   if(!self::cookie($person.'.'.$token,$expiry)){self::consume(self::key('session',$person),$record);return false;}
   return true;
  }
@@ -174,7 +177,7 @@ final class Celestin_Review_App {
   if(!self::consume(self::key('reset',$person),$record))return 'Ce lien a déjà été utilisé.';
   $new=$old;$new['password']=wp_hash_password($pw);$new['version']=bin2hex(random_bytes(16));
   if(!self::replace_record(self::key('account',$person),$old,$new))return 'Impossible de modifier le mot de passe. Demande un nouveau lien.';
-  delete_option(self::key('session',$person));self::cookie('',time()-3600);
+  delete_option(self::key('session',$person));Celestin_Review_Push::clear($person);self::cookie('',time()-3600);
   wp_safe_redirect(add_query_arg('changed','1',self::url()),303);exit;
  }
  static function change_password($person): string {
@@ -208,9 +211,10 @@ final class Celestin_Review_App {
   if($part==='sw.js'){
    header('Content-Type: application/javascript; charset=UTF-8');
    // No cache storage or offline access to any private content.
-   echo "self.addEventListener('install',()=>self.skipWaiting());self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));";exit;
+   Celestin_Review_Push::worker();exit;
   }
   if(preg_match('/^icon-(180|192|512)\.png$/D',$part,$m)){self::icon((int)$m[1]);exit;}
+  if($part==='push'){Celestin_Review_Push::api(self::session());exit;}
   if($part!==''){status_header(404);header('Content-Type: text/plain; charset=UTF-8');echo 'Page introuvable.';exit;}
   $error='';$notice='';$person=self::session();
   $reset=is_string($_GET['reset']??null)?wp_unslash($_GET['reset']):'';
@@ -232,7 +236,7 @@ final class Celestin_Review_App {
     // Revoke only the authenticated token, never a more recent replacement.
     $key=self::key('session',$person);$record=get_option($key,[]);
     $cookie=$_COOKIE[self::COOKIE]??'';$token=explode('.',$cookie,2)[1]??'';
-    if(is_array($record)&&hash_equals((string)($record['hash']??''),self::digest($token)))self::consume($key,$record);
+    if(is_array($record)&&hash_equals((string)($record['hash']??''),self::digest($token))&&self::consume($key,$record))Celestin_Review_Push::clear($person);
     self::cookie('',time()-3600);wp_safe_redirect(self::url(),303);exit;
    }
   }
@@ -272,6 +276,7 @@ final class Celestin_Review_App {
 <?php elseif($person): ?>
 <div class="profile"><?php echo self::avatar($person); ?><div><h2 style="margin:0">Bonjour <?php echo esc_html(self::PEOPLE[$person]); ?> !</h2><span class="sub">Téléphone autorisé</span></div></div>
 <section class="panel empty"><b>Aucune vérification pour le moment</b><p class="sub">Cet espace accueillera les histoires à lire et les audios à écouter.</p></section>
+<?php Celestin_Review_Push::panel(); ?>
 <details class="panel"<?php if($error)echo ' open'; ?>><summary>Mon compte</summary><p class="sub"><?php echo esc_html(self::account($person)['email']); ?></p><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="change_password"><label for="current_password">Mot de passe actuel</label><input type="password" id="current_password" name="current_password" autocomplete="current-password" maxlength="72" required><?php self::password_fields(); ?><button>Modifier mon mot de passe</button></form></details>
 <form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="logout"><button class="secondary">Se déconnecter</button></form>
 <?php else: ?>
@@ -289,7 +294,7 @@ final class Celestin_Review_App {
  }
  static function install_page(): void {
   if(!current_user_can('manage_options'))return;
-  echo '<div class="wrap"><h1>Application iPhone</h1><p>Installe l’espace de relecture privé depuis Safari. Aucun compte de l’App Store n’est nécessaire.</p><div style="max-width:680px;background:#fff;border:1px solid #e6d9cd;border-radius:12px;padding:22px"><h2>Installer Célestin</h2><ol><li>Ouvre l’adresse ci-dessous sur ton iPhone dans Safari.</li><li>Touche Partager, puis Sur l’écran d’accueil.</li><li>Ouvre l’icône Célestin depuis l’écran d’accueil.</li><li>Utilise un code d’invitation pour créer ton compte, ou connecte-toi avec ton adresse e-mail et ton mot de passe.</li></ol><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace privé</a></p><p><code style="user-select:all">'.esc_html(self::url()).'</code></p><p>Les notifications push ne sont pas encore activées.</p></div><p><a href="'.esc_url(admin_url('admin.php?page='.self::SLUG)).'">Gérer les comptes et les invitations</a></p></div>';
+  echo '<div class="wrap"><h1>Application iPhone</h1><p>Installe l’espace de relecture privé depuis Safari. Aucun compte de l’App Store n’est nécessaire.</p><div style="max-width:680px;background:#fff;border:1px solid #e6d9cd;border-radius:12px;padding:22px"><h2>Installer Célestin</h2><ol><li>Ouvre l’adresse ci-dessous sur ton iPhone dans Safari.</li><li>Touche Partager, puis Sur l’écran d’accueil.</li><li>Ouvre l’icône Célestin depuis l’écran d’accueil.</li><li>Utilise un code d’invitation pour créer ton compte, ou connecte-toi avec ton adresse e-mail et ton mot de passe.</li></ol><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace privé</a></p><p><code style="user-select:all">'.esc_html(self::url()).'</code></p><p>Active les notifications dans l’application après connexion, puis utilise le menu Notifications pour envoyer un test.</p></div><p><a href="'.esc_url(admin_url('admin.php?page='.self::SLUG)).'">Gérer les comptes et les invitations</a></p></div>';
  }
  static function admin(): void {
   if(!current_user_can('manage_options'))return;
@@ -304,10 +309,10 @@ final class Celestin_Review_App {
       $code=implode('-',str_split($raw,4));$notice='Code créé pour '.self::PEOPLE[$target].'.';
      }else $notice='Impossible de créer le code.';
     }elseif($action==='revoke'){
-     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));$notice='Appareil et invitations révoqués. Le compte peut se reconnecter.';
+     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));Celestin_Review_Push::clear($target);$notice='Appareil, notifications et invitations révoqués. Le compte peut se reconnecter.';
     }elseif($action==='disable'){
      update_option(self::key('disabled',$target),true,false);
-     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));delete_option(self::key('reset',$target));$notice='Compte désactivé.';
+     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));delete_option(self::key('reset',$target));Celestin_Review_Push::clear($target);$notice='Compte désactivé.';
     }elseif($action==='enable'){
      delete_option(self::key('disabled',$target));$notice='Compte réactivé.';
     }elseif($action==='avatar'){
@@ -334,7 +339,7 @@ final class Celestin_Review_App {
    }
    echo '<form method="post" style="margin-top:14px" class="cel-review-avatar-form">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><input type="hidden" name="avatar" value="'.absint(self::profiles()[$person]??0).'"><button type="button" class="button cel-review-pick">Choisir une vignette</button> <button type="button" class="button cel-review-clear">Retirer</button> <button class="button" name="cel_review_action" value="avatar">Enregistrer</button><span class="cel-review-preview" style="display:block;margin-top:8px"></span></form></section>';
   }
-  echo '</div><p>Un téléphone actif par profil. La connexion est renouvelée automatiquement lors de l’utilisation. Un compte créé se reconnecte avec son e-mail et son mot de passe. Désactive le compte pour bloquer toute reconnexion. Les textes, audios et notifications ne sont pas encore activés.</p></div>';
+  echo '</div><p>Un téléphone actif par profil. La connexion est renouvelée automatiquement lors de l’utilisation. Un compte créé se reconnecte avec son e-mail et son mot de passe. Désactive le compte pour bloquer toute reconnexion. Les notifications se gèrent dans le menu Notifications. Les textes et audios ne sont pas encore reliés.</p></div>';
   ?>
 <script>document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.cel-review-avatar-form').forEach(form=>{const field=form.querySelector('[name=avatar]'),preview=form.querySelector('.cel-review-preview');form.querySelector('.cel-review-pick').addEventListener('click',()=>{const frame=wp.media({title:'Choisir la vignette',library:{type:'image'},multiple:false});frame.on('select',()=>{const a=frame.state().get('selection').first().toJSON();field.value=a.id;const img=document.createElement('img');img.src=a.sizes?.thumbnail?.url||a.url;img.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:50%';preview.replaceChildren(img);});frame.open();});form.querySelector('.cel-review-clear').addEventListener('click',()=>{field.value=0;preview.textContent='Vignette retirée — enregistrer pour confirmer.';});});});</script>
 <?php

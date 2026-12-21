@@ -1,0 +1,168 @@
+<?php
+if (!defined('ABSPATH')) exit;
+
+/** Web Push VAPID (RFC 8292), empty-payload test notifications only.
+ * No draft data or secrets are placed in the notification payload.
+ */
+final class Celestin_Review_Push {
+ const KEYS='cel_review_vapid_keys';
+ static function b64($s): string {return rtrim(strtr(base64_encode($s),'+/','-_'),'=');}
+ static function keys(): array {
+  $stored=get_option(self::KEYS,[]);
+  if(is_array($stored)&&!empty($stored['public'])&&!empty($stored['private']))return $stored;
+  if(!function_exists('openssl_pkey_new'))return [];
+  $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_EC,'curve_name'=>'prime256v1']);
+  if(!$key||!openssl_pkey_export($key,$private))return [];
+  $d=openssl_pkey_get_details($key);
+  if(empty($d['ec']['x'])||empty($d['ec']['y'])||strlen($d['ec']['x'])>32||strlen($d['ec']['y'])>32)return [];
+  $new=['public'=>self::b64("\x04".str_pad($d['ec']['x'],32,"\0",STR_PAD_LEFT).str_pad($d['ec']['y'],32,"\0",STR_PAD_LEFT)),'private'=>$private];
+  if(add_option(self::KEYS,$new,'',false))return $new;
+  wp_cache_delete(self::KEYS,'options');
+  $stored=get_option(self::KEYS,[]);
+  return is_array($stored)?$stored:[];
+ }
+ static function endpoint($url): bool {
+  if(!is_string($url)||strlen($url)>4096||preg_match('/[\x00-\x20\x7f]/',$url))return false;
+  $p=wp_parse_url($url);
+  if(!is_array($p)||($p['scheme']??'')!=='https'||isset($p['user'])||isset($p['pass'])||isset($p['fragment'])||($p['port']??443)!==443||empty($p['path']))return false;
+  $h=strtolower($p['host']??'');
+  return $h==='web.push.apple.com'||str_ends_with($h,'.push.apple.com')||$h==='fcm.googleapis.com'||$h==='updates.push.services.mozilla.com';
+ }
+ static function record($person): array {
+  $key=Celestin_Review_App::key('push',$person);$r=get_option($key,[]);
+  $s=get_option(Celestin_Review_App::key('session',$person),[]);
+  $a=Celestin_Review_App::account($person);
+  if(Celestin_Review_App::disabled($person)||!$a||!is_array($s)||empty($s['hash'])||!is_array($r)||!self::endpoint($r['endpoint']??null)||!hash_equals((string)$s['hash'],(string)($r['session']??''))||!hash_equals((string)$a['version'],(string)($r['version']??'')))return [];
+  // Push permission persists beyond the web login's expiry, until revocation or replacement.
+  return $r;
+ }
+ static function clear($person): void {delete_option(Celestin_Review_App::key('push',$person));}
+ static function subscribe($person,$endpoint): bool {
+  if(!self::endpoint($endpoint)||!wp_http_validate_url($endpoint))return false;
+  $cookie=$_COOKIE[Celestin_Review_App::COOKIE]??'';
+  if(!is_string($cookie))return false;
+  $token=explode('.',$cookie,2)[1]??'';
+  $session=get_option(Celestin_Review_App::key('session',$person),[]);
+  $account=Celestin_Review_App::account($person);
+  if(!$account||!is_array($session)||!hash_equals((string)($session['hash']??''),Celestin_Review_App::digest($token)))return false;
+  foreach(Celestin_Review_App::PEOPLE as $other=>$name){
+   if($other===$person)continue;
+   $old=self::record($other);
+   if($old&&hash_equals($old['endpoint'],$endpoint))Celestin_Review_App::consume(Celestin_Review_App::key('push',$other),$old);
+  }
+  $key=Celestin_Review_App::key('push',$person);
+  $old=get_option($key,[]);
+  if(is_array($old)&&($old['endpoint']??'')===$endpoint&&($old['session']??'')===$session['hash']&&($old['version']??'')===$account['version'])return true;
+  return update_option($key,['endpoint'=>$endpoint,'session'=>$session['hash'],'version'=>$account['version'],'created'=>time()],false);
+ }
+ static function api($person): void {
+  if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'||!Celestin_Review_App::origin_ok()||!$person||!Celestin_Review_App::account($person))wp_send_json_error(['message'=>'Connexion requise.'],403);
+  $action=$_POST['push_action']??'';
+  if($action==='subscribe'){
+   $raw=$_POST['endpoint']??'';
+   if(!is_string($raw)||!self::subscribe($person,wp_unslash($raw)))wp_send_json_error(['message'=>'Impossible d’enregistrer cet appareil.'],400);
+   wp_send_json_success(['active'=>true]);
+  }
+  if($action==='unsubscribe'){
+   $r=self::record($person);
+   if($r)Celestin_Review_App::consume(Celestin_Review_App::key('push',$person),$r);
+   wp_send_json_success(['active'=>false]);
+  }
+  wp_send_json_error(['message'=>'Action invalide.'],400);
+ }
+ // Convert OpenSSL DER ECDSA to the fixed 64-byte ES256 signature required by JWS.
+ static function signature($der): string {
+  $n=strlen($der);$i=0;
+  if($n<8||ord($der[$i++])!==0x30||ord($der[$i++])!==$n-2)return '';
+  $out='';
+  for($k=0;$k<2;$k++){
+   if($i+2>$n||ord($der[$i++])!==2)return '';
+   $len=ord($der[$i++]);
+   if($len<1||$len>33||$i+$len>$n)return '';
+   $part=ltrim(substr($der,$i,$len),"\0");$i+=$len;
+   if(strlen($part)>32)return '';
+   $out.=str_pad($part,32,"\0",STR_PAD_LEFT);
+  }
+  return $i===$n?$out:'';
+ }
+ static function authorization($endpoint,$keys,$now): string {
+  $p=wp_parse_url($endpoint);
+  if(!self::endpoint($endpoint)||empty($keys['public'])||empty($keys['private']))return '';
+  $head=self::b64(wp_json_encode(['typ'=>'JWT','alg'=>'ES256']));
+  $body=self::b64(wp_json_encode(['aud'=>'https://'.strtolower($p['host']),'exp'=>$now+3600,'sub'=>Celestin_Review_App::url()],JSON_UNESCAPED_SLASHES));
+  if(!openssl_sign($head.'.'.$body,$der,$keys['private'],OPENSSL_ALGO_SHA256))return '';
+  $sig=self::signature($der);
+  return $sig?'vapid t='.$head.'.'.$body.'.'.self::b64($sig).', k='.$keys['public']:'';
+ }
+ static function send($person): array {
+  $r=self::record($person);if(!$r)return [false,'Active d’abord les notifications depuis le téléphone.'];
+  $rate='cel_review_push_test_'.$person;
+  if(get_transient($rate))return [false,'Un test vient d’être demandé. Réessaie dans quelques instants.'];
+  set_transient($rate,1,15);
+  $auth=self::authorization($r['endpoint'],self::keys(),time());
+  if(!$auth)return [false,'Clés Web Push indisponibles.'];
+  // No payload; the service worker shows a generic test notification. No encryption needed.
+  $response=wp_safe_remote_post($r['endpoint'],['headers'=>['Authorization'=>$auth,'TTL'=>'300','Urgency'=>'high','Content-Length'=>'0'],'body'=>'','timeout'=>12,'redirection'=>0,'sslverify'=>true]);
+  if(is_wp_error($response))return [false,'Le service push n’a pas répondu. Vérifie la connexion du serveur.'];
+  $status=wp_remote_retrieve_response_code($response);
+  if(in_array($status,[404,410],true)){
+   Celestin_Review_App::consume(Celestin_Review_App::key('push',$person),$r);
+   return [false,'Abonnement expiré : réactive les notifications sur le téléphone.'];
+  }
+  if($status>=200&&$status<300)return [true,'Notification de test acceptée par le service push. Vérifie le téléphone.'];
+  return [false,'Service push : envoi refusé (HTTP '.(int)$status.').'];
+ }
+ static function worker(): void {
+  $url=Celestin_Review_App::url();$icon=get_site_icon_url(192,Celestin_Review_App::url('icon-192.png'));
+  echo 'const APP='.wp_json_encode($url).', ICON='.wp_json_encode($icon).';';
+  echo <<<'JS'
+self.addEventListener('install',()=>self.skipWaiting());
+self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
+self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('Célestin — Test de notification',{body:'Ton espace relecture est bien connecté !',icon:ICON,tag:'celestin-review-test'})));
+self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const w of windows){if(w.url.startsWith(APP)){await w.focus();return;}}await self.clients.openWindow(APP);})());});
+JS;
+ }
+ static function panel(): void {
+  $keys=self::keys();
+  if(empty($keys['public'])){echo '<section class="panel"><h2>Notifications</h2><p class="error">Le serveur ne peut pas initialiser les notifications.</p></section>';return;}
+  ?>
+<section class="panel" id="review-push"><h2>Notifications</h2><p class="sub" id="review-push-status" role="status">Vérification de la compatibilité…</p><button id="review-push-on" type="button" disabled>Activer les notifications</button><button id="review-push-off" type="button" class="secondary" hidden>Désactiver les notifications</button></section>
+<script>
+(()=>{const on=document.getElementById('review-push-on'),off=document.getElementById('review-push-off'),status=document.getElementById('review-push-status');
+const url=<?php echo wp_json_encode(Celestin_Review_App::url('push')); ?>, key=<?php echo wp_json_encode($keys['public']); ?>, worker=<?php echo wp_json_encode(Celestin_Review_App::url('sw.js')); ?>;
+let reg=null, busy=false;
+function state(msg,active=false,can=true){status.textContent=msg;on.hidden=active;off.hidden=!active;on.disabled=!can||busy;off.disabled=busy;}
+async function api(action,endpoint=''){const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams({push_action:action,endpoint})});const j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||'Enregistrement impossible.');}
+function decode(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));}
+if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){state('Sur iPhone, installe Célestin sur l’écran d’accueil (iOS 16.4 ou ultérieur).',false,false);return;}
+if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){state('Ouvre Célestin depuis son icône sur l’écran d’accueil pour activer les notifications.',false,false);return;}
+function denied(){return Notification.permission==='denied';}
+async function prepare(){try{await navigator.serviceWorker.register(worker);reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(denied()){await api('unsubscribe');state('Notifications bloquées. Autorise-les dans Réglages > Notifications > Célestin.',false,false);return;}if(sub&&Notification.permission==='granted'){await api('subscribe',sub.endpoint);state('Notifications activées sur cet appareil.',true);}else{state('Reçois une alerte même quand l’application est fermée.');}}catch(e){state(e.message||'Notifications indisponibles.',false,!!reg);}}
+on.addEventListener('click',async()=>{if(!reg||busy)return;busy=true;on.disabled=true;try{
+ // Call subscribe in the direct user gesture, before any await (required on iOS).
+ const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decode(key)});
+ await api('subscribe',sub.endpoint);busy=false;state('Notifications activées sur cet appareil.',true);
+}catch(e){busy=false;state(denied()?'Notifications refusées. Modifie l’autorisation dans les réglages de l’iPhone.':(e.message||'Activation impossible. Réessaie.'),false,!denied());}});
+off.addEventListener('click',async()=>{if(!reg||busy)return;busy=true;off.disabled=true;try{await api('unsubscribe');const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();busy=false;state('Notifications désactivées.');}catch(e){busy=false;state(e.message||'Désactivation incomplète. Réessaie.',true);}});
+prepare();})();
+</script>
+<?php
+ }
+ static function admin(): void {
+  if(!current_user_can('manage_options'))return;
+  $result=null;
+  if(($_SERVER['REQUEST_METHOD']??'')==='POST'&&isset($_POST['cel_review_push_test'])){
+   check_admin_referer('cel_review_push_test');
+   $person=sanitize_key($_POST['cel_review_push_test']);
+   if(isset(Celestin_Review_App::PEOPLE[$person]))$result=self::send($person);
+  }
+  echo '<div class="wrap"><h1>Notifications</h1><p>Active les notifications sur l’iPhone depuis l’application Célestin, puis utilise le test ci-dessous.</p>';
+  if($result)echo '<div class="notice notice-'.($result[0]?'success':'error').' inline"><p>'.esc_html($result[1]).'</p></div>';
+  echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;max-width:800px">';
+  foreach(Celestin_Review_App::PEOPLE as $person=>$name){
+   $record=self::record($person);
+   echo '<section style="background:white;border:1px solid #e6d9cd;border-radius:12px;padding:18px"><div style="display:flex;align-items:center;gap:12px">'.Celestin_Review_App::avatar($person).'<div><h2 style="margin:0">'.esc_html($name).'</h2><p style="color:'.($record?'#35623c':'#806957').'">'.($record?'Notifications activées':'Notifications non activées').'</p></div></div><form method="post">'.wp_nonce_field('cel_review_push_test','_wpnonce',true,false).'<button class="button button-primary" name="cel_review_push_test" value="'.esc_attr($person).'" '.disabled(!$record,true,false).'>Envoyer une notification de test</button></form></section>';
+  }
+  echo '</div><p>Le test ne contient aucun texte ni audio privé. Un envoi accepté ne garantit pas sa réception : vérifie l’écran du téléphone.</p></div>';
+ }
+}

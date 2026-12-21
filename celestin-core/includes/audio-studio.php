@@ -78,14 +78,16 @@ final class Celestin_Audio_Studio {
   $out=[];
   foreach(['full','summary'] as $kind){
    $p=(array)($v[$kind]??[]);$clips=[];$seen=[];
+   $trackCount=max(0,min(8,absint($p['tracks']??2)));
+   $roles=$kind==='full'?['intro','title','voice','outro','music','effect']:['voice','music','effect'];
    foreach(array_slice((array)($p['clips']??[]),0,200) as $c){
     if(!is_array($c))continue;
     $id=Celestin_Drafts::media($c['id']??0,'audio');
     $key=sanitize_key($c['key']??'');$role=sanitize_key($c['role']??'');
-    if(!$id||!$key||isset($seen[$key])||!in_array($role,$kind==='full'?['intro','title','voice','outro','music','effect']:['voice','music'],true))continue;
+    if(!$id||!$key||isset($seen[$key])||!in_array($role,$roles,true))continue;
     $seen[$key]=true;$track=$role==='effect'?max(1,min(8,absint($c['track']??1))):0;
-    $lane=sanitize_key($c['lane']??'');$trackLimit=max(0,min(8,absint($p['tracks']??2)));
-    if(!in_array($lane,['voice','music'],true)&&!($kind==='full'&&preg_match('/^effect[1-8]$/D',$lane)&&(int)substr($lane,6)<=$trackLimit))$lane=$role==='music'?'music':($role==='effect'&&$trackLimit?'effect'.min($track,$trackLimit):'voice');
+    $lane=sanitize_key($c['lane']??'');
+    if(!in_array($lane,['voice','music'],true)&&!(preg_match('/^effect[1-8]$/D',$lane)&&(int)substr($lane,6)<=$trackCount))$lane=$role==='music'?'music':($role==='effect'&&$trackCount?'effect'.min($track,$trackCount):'voice');
     $n=static fn($k,$max,$fallback=0)=>max(0,min($max,(float)($c[$k]??$fallback)));
     $clips[]=['key'=>$key,'linkGroup'=>mb_substr(sanitize_key(is_string($c['linkGroup']??null)?$c['linkGroup']:''),0,100),'id'=>$id,'role'=>$role,'track'=>$track,'lane'=>$lane,'label'=>mb_substr(sanitize_text_field(is_string($c['label']??null)?$c['label']:''),0,150),'start'=>$n('start',1200),'offset'=>$n('offset',1200),'length'=>$n('length',1200),'gain'=>$n('gain',1.5,1),'fadeIn'=>$n('fadeIn',1200),'fadeOut'=>$n('fadeOut',1200),'mute'=>!empty($c['mute']),'loop'=>!empty($c['loop'])&&in_array($role,['music','effect'],true),'common'=>!empty($c['common'])&&in_array($role,['intro','outro','music'],true)];
    }
@@ -99,12 +101,11 @@ final class Celestin_Audio_Studio {
    }
    usort($annotations,static fn($a,$b)=>$a['time']<=>$b['time']);
    $trackNames=[];
-   $trackCount=max(0,min(8,absint($p['tracks']??2)));
    foreach((array)($p['trackNames']??[]) as $key=>$name){
-    if(!is_string($name)||(!in_array($key,['voice','music'],true)&&(!preg_match('/^effect[1-8]$/',(string)$key)||$kind!=='full'||(int)substr($key,6)>$trackCount)))continue;
+    if(!is_string($name)||(!in_array($key,['voice','music'],true)&&(!preg_match('/^effect[1-8]$/D',(string)$key)||(int)substr($key,6)>$trackCount)))continue;
     $name=mb_substr(sanitize_text_field($name),0,80);if($name!=='')$trackNames[$key]=$name;
    }
-   $out[$kind]=['version'=>max(0,min(1000000,absint($p['version']??0))),'title'=>mb_substr(sanitize_text_field(is_string($p['title']??null)?$p['title']:''),0,150),'description'=>mb_substr(sanitize_textarea_field(is_string($p['description']??null)?$p['description']:''),0,3000),'created'=>self::montage_date($p['created']??''),'modified'=>self::montage_date($p['modified']??''),'trackNames'=>(object)$trackNames,'annotations'=>$annotations,'initialized'=>!empty($p['initialized']),'clips'=>$clips,'muted'=>array_values(array_intersect((array)($p['muted']??[]),['voice','music','effect1','effect2','effect3','effect4','effect5','effect6','effect7','effect8'])),'tracks'=>max(0,min(8,absint($p['tracks']??2)))];
+   $out[$kind]=['version'=>max(0,min(1000000,absint($p['version']??0))),'title'=>mb_substr(sanitize_text_field(is_string($p['title']??null)?$p['title']:''),0,150),'description'=>mb_substr(sanitize_textarea_field(is_string($p['description']??null)?$p['description']:''),0,3000),'created'=>self::montage_date($p['created']??''),'modified'=>self::montage_date($p['modified']??''),'trackNames'=>(object)$trackNames,'annotations'=>$annotations,'initialized'=>!empty($p['initialized']),'clips'=>$clips,'muted'=>array_values(array_intersect((array)($p['muted']??[]),['voice','music','effect1','effect2','effect3','effect4','effect5','effect6','effect7','effect8'])),'tracks'=>$trackCount];
   }
   if($includeHistory){
    $out['history']=[];$out['active']=[];

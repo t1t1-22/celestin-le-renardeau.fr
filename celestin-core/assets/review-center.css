@@ -41,3 +41,9 @@ body[data-theme=dark] #cel-review-center{--rv-accent:#ffb875;--rv-green:#a7dcb2}
 #cel-review-center .rvc-request-card .rvc-open-request{display:block;margin-left:auto;max-width:100%}
 
 #cel-review-center .rvc-request-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}#cel-review-center .rvc-request-actions button{margin-top:0;max-width:100%}#cel-review-center .rvc-request-actions .rvc-open-request{margin-left:auto}#cel-review-center .rvc-archive-request{display:inline-flex;align-items:center;gap:5px;color:#386b46;border-color:#94b59c}#cel-review-center .rvc-tag-done{background:#e5f1e5;color:#326642}body[data-theme=dark] #cel-review-center .rvc-archive-request{color:#a7dcb2;border-color:#80a887}body[data-theme=dark] #cel-review-center .rvc-tag-done{background:#354a39;color:#a7dcb2}@media(max-width:450px){#cel-review-center .rvc-request-actions{gap:7px}#cel-review-center .rvc-request-actions button{font-size:13px;padding:8px;min-height:44px}}
+
+/* Compact app toolbar; retain 44px touch targets and accessible action labels. */
+#cel-review-center .rvc-compact-toolbar{justify-content:flex-end;gap:8px;margin:10px 0 14px}
+#cel-review-center button.rvc-icon-action{display:inline-grid;place-items:center;flex:0 0 44px;width:44px;height:44px;min-height:44px;padding:0;line-height:1;border-radius:9px}
+#cel-review-center button.rvc-icon-action .dashicons{font-size:21px;width:21px;height:21px;line-height:1;pointer-events:none}
+#cel-review-center .rvc-compact-toolbar button.rvc-danger{margin-left:4px}

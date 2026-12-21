@@ -31,9 +31,8 @@ final class Celestin_Review_Push {
  static function record($person): array {
   $key=Celestin_Review_App::key('push',$person);$r=get_option($key,[]);
   if($person==='admin')return is_array($r)&&!empty($r['user'])&&Celestin_Review_App::user_can_review((int)$r['user'])&&self::endpoint($r['endpoint']??null)&&!empty($r['p256dh'])&&!empty($r['auth'])?$r:[];
-  $s=get_option(Celestin_Review_App::key('session',$person),[]);
   $a=Celestin_Review_App::account($person);
-  if(Celestin_Review_App::disabled($person)||!$a||!is_array($s)||empty($s['hash'])||!is_array($r)||!self::endpoint($r['endpoint']??null)||!hash_equals((string)$s['hash'],(string)($r['session']??''))||!hash_equals((string)$a['version'],(string)($r['version']??'')))return [];
+  if(Celestin_Review_App::disabled($person)||!$a||!is_array($r)||!self::endpoint($r['endpoint']??null)||!Celestin_Review_App::session_for_hash($person,(string)($r['session']??''))||!hash_equals((string)$a['version'],(string)($r['version']??'')))return [];
   // Push permission persists beyond the web login's expiry, until revocation or replacement.
   return $r;
  }
@@ -52,9 +51,10 @@ final class Celestin_Review_Push {
   $cookie=$_COOKIE[Celestin_Review_App::COOKIE]??'';
   if(!is_string($cookie))return false;
   $token=explode('.',$cookie,2)[1]??'';
-  $session=get_option(Celestin_Review_App::key('session',$person),[]);
+  $session=Celestin_Review_App::session_for_hash($person,Celestin_Review_App::digest($token));
   $account=Celestin_Review_App::account($person);
-  if(!$account||!is_array($session)||!hash_equals((string)($session['hash']??''),Celestin_Review_App::digest($token)))return false;
+  if(!$account||!$session||!hash_equals((string)($session['hash']??''),Celestin_Review_App::digest($token)))return false;
+  $admin=self::record('admin');if($admin&&hash_equals($admin['endpoint'],$endpoint))return false;
   foreach(Celestin_Review_App::PEOPLE as $other=>$name){
    if($other===$person)continue;
    $old=self::record($other);
@@ -140,10 +140,27 @@ final class Celestin_Review_Push {
   $key=self::inbox_key($person,$record);$entry=['title'=>$title,'message'=>$message,'task'=>(int)$task,'event'=>$event,'note'=>$note,'date'=>time()];
   for($i=0;$i<4;$i++){$old=get_option($key,null);$next=array_slice(array_merge([$entry],is_array($old)?$old:[]),0,50);if($old===null){if(add_option($key,$next,'',false))return;}elseif(Celestin_Review_App::replace_record($key,$old,$next))return;}
  }
+ static function alerts($person): array {
+  $admin=$person==='admin';
+  if($admin?!Celestin_Review_App::can_manage():!Celestin_Review_App::account($person)||Celestin_Review_App::disabled($person))return [];
+  $alerts=get_option(self::inbox_key($person),[]);$alerts=is_array($alerts)?$alerts:[];
+  if(!$admin){
+   $logged=[];foreach($alerts as $alert)if(($alert['event']??'')==='new')$logged[(int)($alert['task']??0)]=true;
+   foreach(Celestin_Review_Tasks::groups(Celestin_Review_Tasks::list($person)) as $group){
+    $pending=array_values(array_filter($group['parts'],static fn($r)=>in_array($r['state'],['todo','working'],true)));
+    if(!$pending||array_filter($pending,static fn($r)=>isset($logged[(int)$r['id']])))continue;
+    usort($pending,static fn($a,$b)=>$b['created']<=>$a['created']);$r=$pending[0];
+    $alerts[]=['title'=>'Une nouvelle relecture !','message'=>Celestin_Review_Tasks::request_title($r).' · '.count($pending).' contenu(s) à vérifier.','task'=>(int)$r['id'],'event'=>'new','note'=>'','date'=>(int)$r['created']];
+   }
+  }
+  usort($alerts,static fn($a,$b)=>(int)($b['date']??0)<=>(int)($a['date']??0));return array_slice($alerts,0,50);
+ }
+ static function unread_count($person): int {
+  $seen=(int)get_option(self::inbox_key($person).'_seen',0);return count(array_filter(self::alerts($person),static fn($a)=>(int)($a['date']??0)>$seen));
+ }
  static function inbox($person): void {
-  $record=self::record($person);$admin=$person==='admin';if($admin&&((int)($record['user']??0)!==get_current_user_id()))$record=[];
-  $alerts=$admin&&Celestin_Review_App::can_manage()?get_option(self::inbox_key('admin'),[]):($record?get_option(self::inbox_key($person,$record),[]):[]);
-  $alerts=is_array($alerts)?$alerts:[];
+  $admin=$person==='admin';$alerts=self::alerts($person);
+  if($alerts)update_option(self::inbox_key($person).'_seen',max(array_column($alerts,'date')),false);
   echo '<div class="cel-alert-list">';
   if(!$alerts)echo '<p>Pas de notifications pour le moment.</p>';
   foreach($alerts as $alert){$url=Celestin_Review_App::url($admin?'gestion/':'');if($admin){$task=!empty($alert['task'])?Celestin_Review_Tasks::get((int)$alert['task']):[];if($task&&!Celestin_Review_App::can_story($task['story']))continue;$url=($alert['event']??'')==='reading_request'?add_query_arg('view','requests',$url):($task?add_query_arg('story',(int)$task['story'],$url):add_query_arg('view','returns',$url));}elseif(!empty($alert['task']))$url=add_query_arg('task',(int)$alert['task'],$url);if(!$admin&&!empty($alert['note']))$url=add_query_arg('note',$alert['note'],$url);
@@ -169,6 +186,7 @@ final class Celestin_Review_Push {
     self::log_alert('admin',['user'=>$uid],$message,$task,$title,$event,$note);
    }
   }
+  if($person!=='admin'&&$message!==''&&Celestin_Review_App::account($person)&&!Celestin_Review_App::disabled($person))self::log_alert($person,[],$message,$task,$title,$event,$note);
   if(!$r)return [false,'Active d’abord les notifications depuis le téléphone.'];
   if($message===''){
    $rate='cel_review_push_test_'.$person;
@@ -191,7 +209,7 @@ final class Celestin_Review_Push {
    Celestin_Review_App::consume(Celestin_Review_App::key('push',$person),$r);
    return [false,'Abonnement expiré : réactive les notifications sur le téléphone.'];
   }
-  if($status>=200&&$status<300){if($person!=='admin')self::log_alert($person,$r,$message,$task,$title,$event,$note);return [true,'Notification acceptée par le service push.'];}
+  if($status>=200&&$status<300){return [true,'Notification acceptée par le service push.'];}
   return [false,'Service push : envoi refusé (HTTP '.(int)$status.').'];
  }
  static function worker($admin=false): void {

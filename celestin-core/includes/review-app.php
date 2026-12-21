@@ -234,16 +234,49 @@ elseif($page==='password'): if($admin): ?>
   return is_string($raw)?wp_unslash($raw):'';
  }
  static function redirect($part=''): void {wp_safe_redirect(self::url($part),303);exit;}
+ static function session_records($person,$stored=null): array {
+  $stored=$stored??get_option(self::key('session',$person),[]);
+  if(!is_array($stored))return [];
+  $a=self::account($person);$version=(string)($a['version']??'');$out=[];
+  $records=array_merge([$stored],is_array($stored['devices']??null)?$stored['devices']:[]);
+  foreach($records as $r){
+   if(!is_array($r)||empty($r['hash'])||($r['expires']??0)<=time()||!hash_equals($version,(string)($r['version']??'')))continue;
+   unset($r['devices']);$out[$r['hash']]=$r;
+  }return $out;
+ }
+ static function session_for_hash($person,$hash): array {
+  if(!$hash||self::disabled($person))return [];
+  return self::session_records($person)[$hash]??[];
+ }
+ static function pack_sessions($records): array {
+  $records=array_values($records);$first=array_shift($records)?:[];if($first)$first['devices']=$records;return $first;
+ }
  static function issue_session($person,$verifiedEmail=''): bool {
   if(self::disabled($person))return false;
   $token=bin2hex(random_bytes(32));$a=self::account($person);if(!$a&&!is_email($verifiedEmail))return false;
   $expiry=time()+($a?self::SESSION_TTL:15*MINUTE_IN_SECONDS);
   $record=['hash'=>self::digest($token),'expires'=>$expiry,'created'=>time(),'version'=>$a['version']??''];
   if(!$a)$record['verified_email']=$verifiedEmail;
-  if(!update_option(self::key('session',$person),$record,false))return false;
-  Celestin_Review_Push::clear($person);
-  if(!self::cookie($person.'.'.$token,$expiry)){self::consume(self::key('session',$person),$record);return false;}
+  $key=self::key('session',$person);$saved=false;
+  for($i=0;$i<4;$i++){
+   $old=get_option($key,null);$previous=$a?self::session_records($person,$old??[]):[];
+   $next=self::pack_sessions(array_slice([$record['hash']=>$record]+$previous,0,8,true));
+   $saved=$old===null?add_option($key,$next,'',false):self::replace_record($key,$old,$next);
+   if($saved)break;
+  }
+  if(!$saved)return false;
+  if(!self::cookie($person.'.'.$token,$expiry)){self::revoke_session_token($person,$record['hash']);return false;}
   return true;
+ }
+ static function revoke_session_token($person,$hash): void {
+  if(!$hash)return;$key=self::key('session',$person);
+  for($i=0;$i<4;$i++){
+   $old=get_option($key,null);if(!is_array($old))return;
+   $records=self::session_records($person,$old);if(!isset($records[$hash]))return;
+   unset($records[$hash]);$ok=$records?self::replace_record($key,$old,self::pack_sessions($records)):self::consume($key,$old);if($ok)break;
+  }
+  $push=get_option(self::key('push',$person),[]);
+  if(is_array($push)&&hash_equals($hash,(string)($push['session']??'')))self::consume(self::key('push',$person),$push);
  }
  static function replace_record($key,$old,$new): bool {
   global $wpdb;
@@ -254,14 +287,12 @@ elseif($page==='password'): if($admin): ?>
  static function session(): string {
   $cookie=$_COOKIE[self::COOKIE]??'';
   if(!is_string($cookie)||!preg_match('/^(pierre|elyse)\.([a-f0-9]{64})$/D',$cookie,$m))return '';
-  $record=get_option(self::key('session',$m[1]),[]);
-  if(!is_array($record)||($record['expires']??0)<=time()||!hash_equals((string)($record['hash']??''),self::digest($m[2])))return '';
-  $person=$m[1];$account=self::account($person);
-  if(self::disabled($person)||!hash_equals((string)($account['version']??''),(string)($record['version']??'')))return '';
+  $person=$m[1];$hash=self::digest($m[2]);$record=self::session_for_hash($person,$hash);
+  if(!$record)return '';$account=self::account($person);
   if(!$account)return !empty($record['verified_email'])&&is_email($record['verified_email'])?$person:'';
   if(($record['expires']??0)<time()+self::SESSION_TTL-self::RENEW_AFTER){
-   $renewed=$record;$renewed['expires']=time()+self::SESSION_TTL;
-   if(self::replace_record(self::key('session',$person),$record,$renewed))self::cookie($cookie,$renewed['expires']);
+   $key=self::key('session',$person);$old=get_option($key,[]);$records=self::session_records($person,$old);
+   if(isset($records[$hash])){$records[$hash]['expires']=time()+self::SESSION_TTL;if(self::replace_record($key,$old,self::pack_sessions($records)))self::cookie($cookie,$records[$hash]['expires']);}
   }
   return $person;
  }
@@ -436,17 +467,12 @@ elseif($page==='password'): if($admin): ?>
     $reset=is_string($_POST['reset']??null)?wp_unslash($_POST['reset']):'';
     $error=self::reset_password($reset);if(!self::reset_record($reset))$reset='';
    }
-   elseif($action==='ask_reading'&&$person&&self::account($person)){
-    $error=Celestin_Review_Tasks::ask_reading($person);
-    if(!$error){wp_safe_redirect(add_query_arg('reading_requested','1',self::url()),303);exit;}
-   }
    elseif($action==='change_password'&&$person)$error=self::change_password($person);
    elseif($action==='avatar'&&$person)self::change_avatar($person);
    elseif($action==='logout'&&$person){
     // Revoke only the authenticated token, never a more recent replacement.
-    $key=self::key('session',$person);$record=get_option($key,[]);
     $cookie=$_COOKIE[self::COOKIE]??'';$token=explode('.',$cookie,2)[1]??'';
-    if(is_array($record)&&hash_equals((string)($record['hash']??''),self::digest($token))&&self::consume($key,$record))Celestin_Review_Push::clear($person);
+    if($token)self::revoke_session_token($person,self::digest($token));
     self::cookie('',time()-3600);wp_safe_redirect(self::url(),303);exit;
    }
   }
@@ -543,7 +569,7 @@ elseif($page==='password'): if($admin): ?>
 <section id="install" class="panel install"><button type="button" id="install-dismiss" aria-label="Masquer les instructions d’installation" title="Masquer">×</button><strong>Installer sur iPhone</strong>Ouvre cette page dans Safari, touche Partager puis « Sur l'écran d'accueil ». Ouvre ensuite l'icône Célestin. Il est préférable de saisir le code depuis cette icône.</section>
 <?php endif; ?>
 <?php self::fox_footer(); ?></main>
-<script>(()=>{const field=document.getElementById('login_email');if(field){try{const saved=sessionStorage.getItem('cel-review-switch-email');if(saved){field.value=saved;const existing=document.getElementById('cel-login-existing');if(existing)existing.open=true;sessionStorage.removeItem('cel-review-switch-email');}}catch(e){}}})();</script><script>(()=>{const code=document.getElementById('code');const match=location.hash.match(/^#invite=([A-F0-9]{4}(?:-[A-F0-9]{4}){3})$/i);if(code&&match){code.value=match[1].toUpperCase();const details=code.closest('details');if(details)details.open=true;code.scrollIntoView({block:'center'});history.replaceState(null,'',location.pathname+location.search);}})();</script><script>(()=>{const banner=document.getElementById('install');if(!banner)return;const key='cel-review-install-dismissed';const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;let dismissed=false;try{dismissed=localStorage.getItem(key)==='1';}catch(e){}banner.hidden=!!(standalone||dismissed);document.getElementById('install-dismiss').addEventListener('click',()=>{banner.hidden=true;try{localStorage.setItem(key,'1');}catch(e){}});})();if('serviceWorker'in navigator)navigator.serviceWorker.register(<?php echo wp_json_encode(self::url('sw.js')); ?>).catch(()=>{});</script></body></html>
+<script>(()=>{const field=document.getElementById('login_email');if(field){try{const saved=sessionStorage.getItem('cel-review-switch-email');if(saved){field.value=saved;const existing=document.getElementById('cel-login-existing');if(existing)existing.open=true;sessionStorage.removeItem('cel-review-switch-email');}}catch(e){}}})();</script><script>(()=>{const code=document.getElementById('code');const match=location.hash.match(/^#invite=([A-F0-9]{4}(?:-[A-F0-9]{4}){3})$/i);if(code&&match){code.value=match[1].toUpperCase();const details=code.closest('details');if(details)details.open=true;code.scrollIntoView({block:'center'});history.replaceState(null,'',location.pathname+location.search);}})();</script><script>(()=>{const banner=document.getElementById('install');if(!banner)return;const key='cel-review-install-dismissed';const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;let dismissed=false;try{dismissed=localStorage.getItem(key)==='1';}catch(e){}banner.hidden=!!(standalone||dismissed);document.getElementById('install-dismiss').addEventListener('click',()=>{banner.hidden=true;try{localStorage.setItem(key,'1');}catch(e){}});})();if('serviceWorker'in navigator)navigator.serviceWorker.register(<?php echo wp_json_encode(self::url('sw.js')); ?>).then(async reg=>{if(!<?php echo wp_json_encode((bool)($person&&self::account($person)&&!$switch)); ?>||!('Notification'in window)||Notification.permission!=='granted'||!reg.pushManager)return;const sub=await reg.pushManager.getSubscription();if(!sub)return;const data=sub.toJSON();await fetch(<?php echo wp_json_encode(self::url('push')); ?>,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams({push_action:'subscribe',endpoint:data.endpoint,p256dh:data.keys?.p256dh||'',auth:data.keys?.auth||''})});}).catch(()=>{});</script></body></html>
 <?php
  }
  static function password_fields(): void {

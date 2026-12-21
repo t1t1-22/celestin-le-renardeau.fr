@@ -29,7 +29,7 @@ final class Celestin_Review_Center {
  }
  static function management(): void {
   if(!current_user_can('manage_options'))return;
-  $base=Celestin_Review_App::url('gestion/');$view=sanitize_key($_GET['view']??'home');$storyId=absint($_GET['story']??0);
+  $base=Celestin_Review_App::url('gestion/');$view=sanitize_key($_GET['view']??'home');$storyId=absint($_GET['story']??0);$accountNotice=$view==='readers'?Celestin_Review_App::admin_action():'';
   $story=$storyId?Celestin_Drafts::get($storyId):null;if($story&&!current_user_can('edit_post',$storyId))$story=null;
   $tasks=array_values(array_filter(Celestin_Review_Tasks::list(),static fn($t)=>current_user_can('edit_post',$t['story'])));
   $groups=Celestin_Review_Tasks::groups($tasks);$stories=[];
@@ -56,8 +56,7 @@ body[data-theme=dark]{color-scheme:dark;background:#202020;color:#f4f4f4}body[da
 <?php elseif($view==='notifications'): ?>
 <h1>Notifications</h1><?php Celestin_Review_Push::inbox('admin'); ?>
 <?php elseif($view==='profile'): Celestin_Review_App::settings_page('elyse',true); ?>
-<?php elseif($view==='readers'): ?>
-<h1>Mes relecteurs</h1><?php foreach(Celestin_Review_App::PEOPLE as $key=>$name): $mine=array_values(array_filter($groups,static fn($g)=>$g['person']===$key&&$g['state']!=='cancelled')); ?><div class="rm-row"><?php echo Celestin_Review_App::avatar($key,44); ?><div><b><?php echo esc_html(Celestin_Review_App::full_name($key)); ?></b><small><?php echo $key==='elyse'?'Compte de test':(Celestin_Review_App::disabled($key)?'Compte désactivé':'Relecteur'); ?> · <?php echo count($mine); ?> histoire(s)</small></div></div><?php endforeach; ?>
+<?php elseif($view==='readers'): ?><h1>Mes relecteurs</h1><?php Celestin_Review_App::admin_accounts(true,$accountNotice); ?>
 <?php else: ?>
 <?php if($view==='home'): ?><div class="rm-counts"><a href="<?php echo esc_url(add_query_arg('view','stories',$base)); ?>"><small>Histoires suivies</small><b><?php echo count($stories); ?></b></a><a href="<?php echo esc_url(add_query_arg('view','stories',$base)); ?>"><small>En cours</small><b><?php echo $pending; ?></b></a><a href="<?php echo esc_url(add_query_arg('view','returns',$base)); ?>"><small>Retours à traiter</small><b><?php echo count($returned); ?></b></a></div><?php endif; ?>
 <a class="rm-add" href="<?php echo esc_url(add_query_arg('view','new',$base)); ?>">＋ Nouvelle demande</a>

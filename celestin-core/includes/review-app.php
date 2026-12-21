@@ -23,14 +23,14 @@ final class Celestin_Review_App {
  static function profiles(): array {return (array)get_option('cel_review_avatars',[]);}
  static function name_fields($person): array { $v=get_option(self::key('display_name',$person),[]);$v=is_array($v)?$v:[];return ['first'=>trim((string)($v['first']??self::PEOPLE[$person]??'')),'last'=>trim((string)($v['last']??''))]; }
  static function full_name($person): string { $n=self::name_fields($person);return trim($n['first'].' '.$n['last']); }
+ static function avatar_bank(): array {
+  $out=[];foreach((array)get_option('cel_review_avatar_bank',[]) as $id=>$name){$id=absint($id);if($id&&wp_attachment_is_image($id))$out[$id]=(string)$name;}return $out;
+ }
  static function avatar_choices($person): array {
   $out=[];
   $current=absint(self::profiles()[$person]??0);
   if($current&&wp_attachment_is_image($current))$out[$current]='Avatar actuel';
-  foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>'publish','numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $p){
-   $id=absint(get_post_meta($p->ID,'_cel_section_image_identite',true))?:get_post_thumbnail_id($p->ID);
-   if($id&&wp_attachment_is_image($id))$out[$id]=$p->post_title;
-  }
+  foreach(self::avatar_bank() as $id=>$name)$out[$id]=$name?:get_the_title($id);
   return $out;
  }
  static function change_avatar($person): void {
@@ -129,11 +129,12 @@ elseif($page==='password'): if($admin): ?>
   return is_string($raw)?wp_unslash($raw):'';
  }
  static function redirect($part=''): void {wp_safe_redirect(self::url($part),303);exit;}
- static function issue_session($person): bool {
+ static function issue_session($person,$verifiedEmail=''): bool {
   if(self::disabled($person))return false;
-  $token=bin2hex(random_bytes(32));$expiry=time()+self::SESSION_TTL;
-  $a=self::account($person);
+  $token=bin2hex(random_bytes(32));$a=self::account($person);if(!$a&&!is_email($verifiedEmail))return false;
+  $expiry=time()+($a?self::SESSION_TTL:15*MINUTE_IN_SECONDS);
   $record=['hash'=>self::digest($token),'expires'=>$expiry,'created'=>time(),'version'=>$a['version']??''];
+  if(!$a)$record['verified_email']=$verifiedEmail;
   if(!update_option(self::key('session',$person),$record,false))return false;
   Celestin_Review_Push::clear($person);
   if(!self::cookie($person.'.'.$token,$expiry)){self::consume(self::key('session',$person),$record);return false;}
@@ -152,6 +153,7 @@ elseif($page==='password'): if($admin): ?>
   if(!is_array($record)||($record['expires']??0)<=time()||!hash_equals((string)($record['hash']??''),self::digest($m[2])))return '';
   $person=$m[1];$account=self::account($person);
   if(self::disabled($person)||!hash_equals((string)($account['version']??''),(string)($record['version']??'')))return '';
+  if(!$account)return !empty($record['verified_email'])&&is_email($record['verified_email'])?$person:'';
   if(($record['expires']??0)<time()+self::SESSION_TTL-self::RENEW_AFTER){
    $renewed=$record;$renewed['expires']=time()+self::SESSION_TTL;
    if(self::replace_record(self::key('session',$person),$record,$renewed))self::cookie($cookie,$renewed['expires']);
@@ -181,8 +183,9 @@ elseif($page==='password'): if($admin): ?>
    foreach(self::PEOPLE as $person=>$name){
     $key=self::key('invite',$person);$record=get_option($key,[]);
     if(!is_array($record)||($record['expires']??0)<=time()||!hash_equals((string)($record['hash']??''),self::digest($code)))continue;
-    if(self::disabled($person)||self::account($person)||!self::consume($key,$record))break;
-    if(!self::issue_session($person))return 'Connexion impossible. Demande un nouveau code.';
+    $email=self::email($record['email']??'');
+    if(!$email||self::disabled($person)||self::account($person)||!self::consume($key,$record))break;
+    if(!self::issue_session($person,$email))return 'Connexion impossible. Demande un nouveau code.';
     delete_transient('cel_review_login_failures');
     wp_safe_redirect(self::url(),303);exit;
    }
@@ -192,19 +195,21 @@ elseif($page==='password'): if($admin): ?>
  }
  static function register_account($person): string {
   if(self::disabled($person)||self::account($person))return 'Ce profil dispose déjà d’un compte.';
-  $email=self::email($_POST['email']??'');$password=self::password();
-  if(!$email)return 'Renseigne une adresse e-mail valide.';
+  $session=get_option(self::key('session',$person),[]);$email=self::email($session['verified_email']??'');$password=self::password();
+  if(self::session()!==$person||!$email||($session['expires']??0)<=time())return 'Ton invitation a expiré. Demande un nouveau code.';
+  if(!hash_equals($email,self::email($_POST['email']??'')))return 'Utilise l’adresse e-mail validée par ton invitation.';
   if(strlen($password)<12||strlen($password)>72||$password!==self::password('confirmation'))return 'Choisis un mot de passe de 12 à 72 octets et confirme-le à l’identique.';
   $emailKey='cel_review_email_'.self::digest($email);
   // Reserve the email atomically so the two profiles cannot claim the same address.
   if(!add_option($emailKey,$person,'',false)&&get_option($emailKey)!==$person)return 'Cette adresse est déjà utilisée.';
   $key=self::key('account',$person);
-  $account=['email'=>$email,'password'=>wp_hash_password($password),'version'=>bin2hex(random_bytes(16)),'created'=>time()];
+  $account=['email'=>$email,'password'=>wp_hash_password($password),'version'=>bin2hex(random_bytes(16)),'created'=>time(),'email_verified_at'=>time()];
   if(self::disabled($person)||!add_option($key,$account,'',false)){
    if(!self::account($person)||self::account($person)['email']!==$email)delete_option($emailKey);
    return 'Impossible de créer le compte. Réessaie.';
   }
   delete_option(self::key('invite',$person));
+  if(self::reviewer_email($email,self::name_fields($person)['first'],'welcome'))update_option(self::key('welcome_sent',$person),time(),false);
   if(!self::issue_session($person))return 'Compte créé. Reconnecte-toi avec ton e-mail et ton mot de passe.';
   self::redirect();return '';
  }
@@ -394,7 +399,7 @@ elseif($page==='password'): if($admin): ?>
 <?php if($reset): ?>
 <section class="panel"><h2>Nouveau mot de passe</h2><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="reset_password"><input type="hidden" name="reset" value="<?php echo esc_attr($reset); ?>"><?php self::password_fields(); ?><button>Enregistrer le mot de passe</button></form></section>
 <?php elseif($person&&!self::account($person)): ?>
-<section class="panel"><h2>Bienvenue, <?php echo esc_html(self::PEOPLE[$person]); ?> !</h2><p>Ton invitation est validée. Crée ton compte pour te reconnecter sans demander de nouveau code.</p><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="register"><label for="register_email">Adresse e-mail</label><input id="register_email" type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><?php self::password_fields(); ?><button>Créer mon compte</button></form></section>
+<section class="panel"><h2>Bienvenue, <?php echo esc_html(self::name_fields($person)['first']); ?> !</h2><p>Ton invitation et ton adresse e-mail sont vérifiées. Il ne te reste plus qu’à choisir ton mot de passe.</p><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="register"><label for="register_email">Adresse e-mail vérifiée</label><input id="register_email" type="email" name="email" autocomplete="email" value="<?php echo esc_attr(get_option(self::key('session',$person),[])['verified_email']??''); ?>" readonly required><?php self::password_fields(); ?><button>Créer mon compte</button></form></section>
 <?php elseif($person&&!$switch): ?>
 <?php Celestin_Review_Tasks::screen($person); ?>
 <?php else: ?>
@@ -417,59 +422,81 @@ elseif($page==='password'): if($admin): ?>
   if(!current_user_can('manage_options'))return;
   echo '<div class="wrap"><h1>Application iPhone</h1><p>Installe l’espace de relecture privé depuis Safari. Aucun compte de l’App Store n’est nécessaire.</p><div style="max-width:680px;background:#fff;border:1px solid #e6d9cd;border-radius:12px;padding:22px"><h2>Installer Célestin</h2><ol><li>Ouvre l’adresse ci-dessous sur ton iPhone dans Safari.</li><li>Touche Partager, puis Sur l’écran d’accueil.</li><li>Ouvre l’icône Célestin depuis l’écran d’accueil.</li><li>Utilise un code d’invitation pour créer ton compte, ou connecte-toi avec ton adresse e-mail et ton mot de passe.</li></ol><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace privé</a></p><p><code style="user-select:all">'.esc_html(self::url()).'</code></p><p>Active les notifications dans l’application après connexion, puis utilise le menu Notifications pour envoyer un test.</p></div><p><a href="'.esc_url(admin_url('admin.php?page='.self::SLUG)).'">Gérer les comptes et les invitations</a></p></div>';
  }
+ static function reviewer_email($email,$name,$kind,$code=''): bool {
+  $invite=$kind==='invite';$title=$invite?'Une petite invitation, une grande aventure !':'Bienvenue dans la famille de Célestin !';
+  $subject=$invite?'Célestin — Ton invitation à l’espace de relecture':'Célestin — Bienvenue dans notre aventure !';
+  $body=$invite?'<p>J’ai une jolie mission à te confier… Celle de m’aider à faire grandir les histoires de Célestin, avant qu’elles ne partent à la rencontre des enfants.</p><p>Ton regard, tes idées et tes petits conseils seront précieux. Voici ton code personnel :</p><p style="font-size:23px;font-weight:bold;letter-spacing:2px;text-align:center;background:#f9ddbd;border-radius:10px;padding:16px;word-break:break-word">'.esc_html($code).'</p><p>Il est valable <strong>10 minutes</strong> et utilisable une seule fois. Saisis-le dans l’espace de relecture pour vérifier ton adresse e-mail, puis choisis ton mot de passe.</p>':'<p>Merci du fond du cœur d’avoir accepté de faire partie de cette belle aventure.</p><p>Derrière chaque histoire de Célestin, il y a des heures à imaginer, écrire, dessiner et rêver. Aujourd’hui, tu fais partie des personnes qui vont les aider à grandir, une petite remarque, une idée ou un sourire à la fois.</p><p>Ton regard compte énormément. Grâce au temps que tu consacres à ces aventures, elles pourront devenir encore plus belles avant d’arriver entre les petites mains des enfants.</p><p>Ton espace est prêt. Tu y retrouveras tes histoires à relire, tes missions et tous tes retours. Prends le temps de le découvrir, à ton rythme.</p>';
+  $url=esc_url(self::url());$icon=esc_url(get_site_icon_url(180,self::url('icon-180.png')));
+  $html='<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#f6f5ee;color:#292929;font-family:Arial,sans-serif"><table role="presentation" width="100%" cellspacing="0" cellpadding="0"><tr><td align="center" style="padding:24px 12px"><table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:560px;background:#fffefa;border:1px solid #e8dfd3;border-radius:16px"><tr><td align="center" style="background:#f9ddbd;padding:24px"><img src="'.$icon.'" alt="" width="68" height="68" style="display:block;border-radius:14px;margin:0 auto 12px"><strong style="font-size:23px">Célestin le renardeau</strong><p style="margin:6px 0 0;font-size:13px">Espace privé de relecture</p></td></tr><tr><td style="padding:26px 22px;line-height:1.6;font-size:16px"><h1 style="font-size:24px;line-height:1.3;margin:0 0 18px">'.esc_html($title).'</h1><p>Bonjour '.esc_html($name).',</p>'.$body.'<table role="presentation" cellspacing="0" cellpadding="0" style="margin:24px auto"><tr><td bgcolor="#E98932" style="border-radius:10px"><a href="'.$url.'" style="display:inline-block;padding:15px 20px;text-decoration:none;color:#292929;font-weight:bold">'.($invite?'Je rejoins l’aventure':'Je découvre mon espace').'</a></td></tr></table><p>À très vite pour de nouvelles aventures !<br><strong>Élyse et Célestin</strong></p><p style="font-size:13px;color:#666666">Lien de connexion : <a href="'.$url.'" style="color:#a65512">'.$url.'</a></p></td></tr><tr><td align="center" style="background:#e98932;padding:15px;font-size:12px">Célestin le renardeau · Espace de relecture</td></tr></table></td></tr></table></body></html>';
+  return wp_mail($email,$subject,$html,['Content-Type: text/html; charset=UTF-8']);
+ }
+ static function invite_contact($person): string {
+  $account=self::account($person);return $account['email']??(string)get_option(self::key('invite_email',$person),'');
+ }
+ static function admin_action(): string {
+  if(!current_user_can('manage_options')||($_SERVER['REQUEST_METHOD']??'')!=='POST'||!isset($_POST['cel_review_action']))return '';
+  check_admin_referer('cel_review_admin');
+  $action=sanitize_key($_POST['cel_review_action']);$target=sanitize_key($_POST['person']??'');
+  if(in_array($action,['bank_add','bank_remove','bank_rename'],true)){
+   $id=absint($_POST['image']??0);$bank=self::avatar_bank();
+   if($action==='bank_remove'){unset($bank[$id]);}else{if(!$id||!wp_attachment_is_image($id)||!current_user_can('edit_post',$id))return 'Choisis une image valide.';$label=sanitize_text_field(wp_unslash($_POST['label']??''));$bank[$id]=$label?:get_the_title($id);}
+   update_option('cel_review_avatar_bank',$bank,false);return 'Banque d’avatars mise à jour.';
+  }
+  if(!isset(self::PEOPLE[$target]))return 'Profil invalide.';
+  if(in_array($action,['invite','contact'],true)){
+   $first=mb_substr(sanitize_text_field(wp_unslash($_POST['first_name']??'')),0,80);$last=mb_substr(sanitize_text_field(wp_unslash($_POST['last_name']??'')),0,80);$account=self::account($target);
+   $email=$account['email']??self::email($_POST['email']??'');if(!$first||!$email)return 'Renseigne le prénom et une adresse e-mail valide.';
+   foreach(self::PEOPLE as $other=>$name)if($other!==$target&&self::invite_contact($other)===$email)return 'Cette adresse est déjà attribuée à un autre relecteur.';
+   update_option(self::key('display_name',$target),['first'=>$first,'last'=>$last],false);
+   if(!$account){$old=self::invite_contact($target);if($old!==$email){delete_option(self::key('invite',$target));delete_option(self::key('session',$target));}update_option(self::key('invite_email',$target),$email,false);}
+   if($action==='contact')return 'Informations enregistrées.';
+   if($account||self::disabled($target))return 'Ce compte est déjà créé ou désactivé.';
+   if(get_transient('cel_review_invite_rate_'.$target))return 'Une invitation vient d’être demandée. Réessaie dans une minute.';
+   set_transient('cel_review_invite_rate_'.$target,1,MINUTE_IN_SECONDS);
+   $raw=strtoupper(bin2hex(random_bytes(8)));$record=['hash'=>self::digest($raw),'email'=>$email,'expires'=>time()+10*MINUTE_IN_SECONDS];
+   delete_option(self::key('session',$target));
+   if(!update_option(self::key('invite',$target),$record,false))return 'Impossible de créer le code.';
+   if(!self::reviewer_email($email,$first,'invite',implode('-',str_split($raw,4)))){self::consume(self::key('invite',$target),$record);delete_transient('cel_review_invite_rate_'.$target);return 'L’envoi a échoué. Vérifie la messagerie WordPress et réessaie.';}
+   return 'Invitation transmise au service de messagerie pour '.$first.' : code valable 10 minutes.';
+  }
+  if($action==='welcome'){$account=self::account($target);if(!$account||self::disabled($target))return 'Compte indisponible.';if(get_transient('cel_review_welcome_rate_'.$target))return 'Un envoi vient d’être demandé.';set_transient('cel_review_welcome_rate_'.$target,1,MINUTE_IN_SECONDS);if(!self::reviewer_email($account['email'],self::name_fields($target)['first'],'welcome'))return 'Envoi impossible. Vérifie la messagerie.';update_option(self::key('welcome_sent',$target),time(),false);return 'Mail de bienvenue transmis au service de messagerie.';}
+  if($action==='revoke'){delete_option(self::key('invite',$target));delete_option(self::key('session',$target));Celestin_Review_Push::clear($target);return 'Appareil et invitation révoqués.';}
+  if($action==='disable'){update_option(self::key('disabled',$target),true,false);foreach(['invite','session','reset'] as $k)delete_option(self::key($k,$target));Celestin_Review_Push::clear($target);return 'Compte désactivé.';}
+  if($action==='enable'){delete_option(self::key('disabled',$target));return 'Compte réactivé.';}
+  if($action==='avatar'){$id=absint($_POST['avatar']??0);$avatars=self::profiles();if($id&&!isset(self::avatar_choices($target)[$id]))return 'Choisis un avatar de la banque.';$avatars[$target]=$id;update_option('cel_review_avatars',$avatars,false);return 'Avatar enregistré.';}
+  return '';
+ }
+ static function admin_accounts($mobile=false,$notice=''): void {
+  if(!current_user_can('manage_options'))return;
+  $bank=self::avatar_bank();$tab=sanitize_key($_GET['section']??'accounts');$base=$mobile?add_query_arg('view','readers',self::url('gestion/')):admin_url('admin.php?page='.self::SLUG);
+  $nonce=wp_nonce_field('cel_review_admin','_wpnonce',true,false);
+  ?>
+<style>
+.cel-accounts-admin{color:inherit}.cel-admin-tabs{display:flex;gap:12px;flex-wrap:wrap;margin:15px 0}.cel-admin-tabs a{padding:9px 14px;border:1px solid #d8cbbd;border-radius:8px;color:inherit;text-decoration:none}.cel-admin-tabs a[aria-current=page]{background:#e98932;color:#292929;border-color:#e98932}.cel-admin-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:16px;max-width:1000px}.cel-admin-reader{background:#fffdfa;border:1px solid #e5ddd3;padding:17px;border-radius:12px}.cel-admin-reader-head{display:flex;align-items:center;gap:12px}.cel-admin-reader h2{margin:0;font-size:19px;color:inherit}.cel-admin-reader small{display:block;color:inherit;opacity:.8}.cel-accounts-admin label{display:block;margin:10px 0 4px;font-weight:600}.cel-accounts-admin :is(input:not([type=hidden]),select){width:100%;max-width:100%;box-sizing:border-box;padding:9px;border:1px solid #cbbfb2;border-radius:8px;color:inherit;background:#fffdfa;font:inherit}.cel-accounts-admin button{font:inherit;padding:9px 12px;border:1px solid #d5c7b9;border-radius:8px;color:inherit;background:transparent;cursor:pointer;margin:4px 2px 4px 0}.cel-accounts-admin button.cel-primary{background:#e98932;color:#292929;border-color:#e98932;font-weight:600}.cel-admin-actions{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0}.cel-admin-avatar{display:flex;align-items:end;gap:8px;margin-top:12px}.cel-admin-avatar label{flex:1}.cel-admin-bank{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px;margin:15px 0}.cel-bank-item{border:1px solid #d8cbbd;border-radius:10px;padding:10px;min-width:0}.cel-bank-item img{width:72px;height:72px;object-fit:cover;border-radius:50%;display:block;margin:0 auto 8px}.cel-bank-item strong{display:block;overflow-wrap:anywhere;font-size:13px}.cel-bank-item button{font-size:12px}.cel-admin-search{display:flex;gap:8px;align-items:center}.cel-admin-search input{flex:1;min-width:0}.cel-admin-notice{padding:12px;border-left:3px solid #e98932;margin:12px 0}.cel-admin-pages{display:flex;gap:15px;margin:15px 0}body[data-theme=dark] .cel-accounts-admin :is(.cel-admin-reader,input:not([type=hidden]),select){background:#2c2c2c;color:#f4f4f4;border-color:#565656}body[data-theme=dark] .cel-accounts-admin :is(button,.cel-bank-item,.cel-admin-tabs a){border-color:#565656}
+</style>
+<section class="cel-accounts-admin"><nav class="cel-admin-tabs" aria-label="Gestion des relecteurs"><a href="<?php echo esc_url(add_query_arg('section','accounts',$base)); ?>" <?php if($tab!=='avatars')echo 'aria-current="page"'; ?>>Comptes et accès</a><a href="<?php echo esc_url(add_query_arg('section','avatars',$base)); ?>" <?php if($tab==='avatars')echo 'aria-current="page"'; ?>>Banque d’avatars (<?php echo count($bank); ?>)</a></nav>
+<?php if($notice): ?><p role="status" class="cel-admin-notice"><?php echo esc_html($notice); ?></p><?php endif; ?>
+<?php if($tab==='avatars'): ?>
+<h2>Mes avatars</h2><p>Seules les images sélectionnées ici sont proposées aux relecteurs. Le retrait d’un avatar ne supprime pas le média WordPress.</p>
+<div class="cel-admin-bank"><?php foreach($bank as $id=>$name): ?><form class="cel-bank-item" method="post"><?php echo $nonce; ?><input type="hidden" name="image" value="<?php echo (int)$id; ?>"><?php echo wp_get_attachment_image($id,'thumbnail'); ?><label>Nom<input name="label" value="<?php echo esc_attr($name); ?>"></label><button name="cel_review_action" value="bank_rename">Enregistrer</button><button name="cel_review_action" value="bank_remove">Retirer</button></form><?php endforeach; ?></div>
+<h2>Ajouter depuis la médiathèque</h2><p>Retrouve les personnages et illustrations déjà importés dans les histoires par leur nom.</p>
+<?php $search=sanitize_text_field(wp_unslash($_GET['media_search']??''));$page=max(1,absint($_GET['media_page']??1));$media=new WP_Query(['post_type'=>'attachment','post_status'=>'inherit','post_mime_type'=>'image','posts_per_page'=>24,'paged'=>$page,'s'=>$search,'orderby'=>'date','order'=>'DESC']); ?>
+<form class="cel-admin-search" method="get"><?php if($mobile): ?><input type="hidden" name="view" value="readers"><?php else: ?><input type="hidden" name="page" value="<?php echo esc_attr(self::SLUG); ?>"><?php endif; ?><input type="hidden" name="section" value="avatars"><input name="media_search" aria-label="Rechercher une image" placeholder="Rechercher une image…" value="<?php echo esc_attr($search); ?>"><button>Rechercher</button></form>
+<div class="cel-admin-bank"><?php foreach($media->posts as $image): if(!current_user_can('edit_post',$image->ID))continue; ?><form class="cel-bank-item" method="post"><?php echo $nonce; ?><input type="hidden" name="image" value="<?php echo (int)$image->ID; ?>"><?php echo wp_get_attachment_image($image->ID,'thumbnail'); ?><strong><?php echo esc_html($image->post_title); ?></strong><?php if(isset($bank[$image->ID])): ?><small>Dans la banque</small><?php else: ?><button name="cel_review_action" value="bank_add">Ajouter</button><?php endif; ?></form><?php endforeach; ?></div>
+<div class="cel-admin-pages"><?php if($page>1): ?><a href="<?php echo esc_url(add_query_arg(['section'=>'avatars','media_search'=>$search,'media_page'=>$page-1],$base)); ?>">← Précédent</a><?php endif; ?><span><?php echo $page; ?> / <?php echo max(1,$media->max_num_pages); ?></span><?php if($page<$media->max_num_pages): ?><a href="<?php echo esc_url(add_query_arg(['section'=>'avatars','media_search'=>$search,'media_page'=>$page+1],$base)); ?>">Suivant →</a><?php endif; ?></div>
+<?php else: ?>
+<p><a href="<?php echo esc_url(self::url()); ?>" target="_blank" rel="noopener">Ouvrir l’espace de relecture</a></p><div class="cel-admin-grid">
+<?php foreach(self::PEOPLE as $person=>$name): $account=self::account($person);$disabled=self::disabled($person);$names=self::name_fields($person);$invite=get_option(self::key('invite',$person),[]);$pending=!empty($invite['email'])&&($invite['expires']??0)>time();$session=get_option(self::key('session',$person),[]);$connected=!$disabled&&$account&&($session['expires']??0)>time()&&($session['version']??'')===($account['version']??''); ?>
+<article class="cel-admin-reader"><div class="cel-admin-reader-head"><?php echo self::avatar($person,48); ?><div><h2><?php echo esc_html(self::full_name($person)); ?></h2><small><?php echo $disabled?'Compte désactivé':($account?($connected?'Compte actif · connecté':'Compte créé'):'Compte à créer'); ?></small></div></div>
+<form method="post"><?php echo $nonce; ?><input type="hidden" name="person" value="<?php echo esc_attr($person); ?>"><label>Prénom<input name="first_name" required maxlength="80" value="<?php echo esc_attr($names['first']); ?>"></label><label>Nom<input name="last_name" maxlength="80" value="<?php echo esc_attr($names['last']); ?>"></label><label>Adresse e-mail<input name="email" type="email" required value="<?php echo esc_attr(self::invite_contact($person)); ?>" <?php if($account)echo 'readonly'; ?>></label><div class="cel-admin-actions"><button name="cel_review_action" value="contact">Enregistrer</button><?php if(!$account&&!$disabled): ?><button class="cel-primary" name="cel_review_action" value="invite"><?php echo $pending?'Renvoyer un code':'Générer et envoyer le code'; ?></button><?php endif; ?></div></form>
+<?php if($pending): ?><small>Invitation valable jusqu’à <?php echo esc_html(wp_date('H:i:s',$invite['expires'])); ?>.</small><?php elseif(!$account): ?><small>Aucune invitation active.</small><?php else: ?><small><?php echo !empty($account['email_verified_at'])?'E-mail vérifié':'Compte existant'; ?> · <?php echo get_option(self::key('welcome_sent',$person))?'Bienvenue envoyée':'Bienvenue non envoyée'; ?></small><?php endif; ?>
+<form class="cel-admin-actions" method="post"><?php echo $nonce; ?><input type="hidden" name="person" value="<?php echo esc_attr($person); ?>"><button name="cel_review_action" value="revoke">Révoquer l’accès</button><button name="cel_review_action" value="<?php echo $disabled?'enable':'disable'; ?>"><?php echo $disabled?'Réactiver':'Désactiver'; ?></button><?php if($account&&!$disabled): ?><button name="cel_review_action" value="welcome"><?php echo get_option(self::key('welcome_sent',$person))?'Renvoyer la bienvenue':'Envoyer la bienvenue'; ?></button><?php endif; ?></form>
+<form class="cel-admin-avatar" method="post"><?php echo $nonce; ?><input type="hidden" name="person" value="<?php echo esc_attr($person); ?>"><label>Avatar<select name="avatar"><option value="0">Initiales</option><?php foreach(self::avatar_choices($person) as $id=>$label): ?><option value="<?php echo (int)$id; ?>" <?php selected(absint(self::profiles()[$person]??0),$id); ?>><?php echo esc_html($label); ?></option><?php endforeach; ?></select></label><button name="cel_review_action" value="avatar">Enregistrer</button></form>
+</article><?php endforeach; ?></div><p>Le code est envoyé uniquement à l’adresse indiquée. Il expire après 10 minutes. Le mot de passe est choisi par le relecteur.</p><?php endif; ?></section>
+<?php
+ }
  static function admin(): void {
   if(!current_user_can('manage_options'))return;
-  $code='';$target='';$notice='';
-  if(($_SERVER['REQUEST_METHOD']??'')==='POST'&&isset($_POST['cel_review_action'])){
-   check_admin_referer('cel_review_admin');
-   $action=sanitize_key($_POST['cel_review_action']);$target=sanitize_key($_POST['person']??'');
-   if(isset(self::PEOPLE[$target])){
-    if($action==='invite'&&!self::account($target)&&!self::disabled($target)){
-     $raw=strtoupper(bin2hex(random_bytes(8)));
-     if(update_option(self::key('invite',$target),['hash'=>self::digest($raw),'expires'=>time()+DAY_IN_SECONDS],false)){
-      $code=implode('-',str_split($raw,4));$notice='Code créé pour '.self::PEOPLE[$target].'.';
-     }else $notice='Impossible de créer le code.';
-    }elseif($action==='revoke'){
-     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));Celestin_Review_Push::clear($target);$notice='Appareil, notifications et invitations révoqués. Le compte peut se reconnecter.';
-    }elseif($action==='disable'){
-     update_option(self::key('disabled',$target),true,false);
-     delete_option(self::key('invite',$target));delete_option(self::key('session',$target));delete_option(self::key('reset',$target));Celestin_Review_Push::clear($target);$notice='Compte désactivé.';
-    }elseif($action==='enable'){
-     delete_option(self::key('disabled',$target));$notice='Compte réactivé.';
-    }elseif($action==='display_name'){
-     $first=mb_substr(sanitize_text_field(wp_unslash($_POST['first_name']??'')),0,80);$last=mb_substr(sanitize_text_field(wp_unslash($_POST['last_name']??'')),0,80);
-     if($first==='')$first=self::PEOPLE[$target];update_option(self::key('display_name',$target),['first'=>$first,'last'=>$last],false);$notice='Nom du relecteur enregistré.';
-    }elseif($action==='avatar'){
-     $id=absint($_POST['avatar']??0);$avatars=self::profiles();
-     if(!$id||wp_attachment_is_image($id)){$avatars[$target]=$id;update_option('cel_review_avatars',$avatars,false);$notice='Vignette enregistrée.';}
-    }
-   }
-  }
-  echo '<div class="wrap"><h1>Comptes et accès</h1><p>Espace relecture privé · gestion de Pierre et Elyse.</p><p><a class="button button-primary" target="_blank" rel="noopener" href="'.esc_url(self::url()).'">Ouvrir l’espace iPhone</a> <code>'.esc_html(self::url()).'</code></p>';
-  if($notice)echo '<div class="notice notice-info inline"><p>'.esc_html($notice).'</p></div>';
-  if($code){
-   $qr='';if(function_exists('shell_exec')){$png=@shell_exec('qrencode -t PNG -s 7 -m 4 -o - '.escapeshellarg(self::url().'#invite='.$code).' 2>/dev/null');if(is_string($png)&&str_starts_with($png,"\x89PNG\r\n\x1a\n"))$qr='data:image/png;base64,'.base64_encode($png);}
-   echo '<div class="notice notice-success inline" style="padding:14px"><p>Invitation '.esc_html(self::PEOPLE[$target]).' · valable 24 h, une seule utilisation.</p><div style="display:flex;align-items:center;gap:22px;flex-wrap:wrap">'.($qr?'<img width="220" height="220" style="object-fit:contain;background:white" alt="QR code d’invitation à scanner avec le téléphone" src="'.esc_attr($qr).'">':'').'<div><p><strong style="font-size:24px;letter-spacing:2px;user-select:all">'.esc_html($code).'</strong></p><p>'.($qr?'Scanne le QR code avec l’appareil photo du téléphone. Le code sera prérempli.':'QR code indisponible : saisis le code manuellement.').'</p><p>Copie le code maintenant : il ne sera plus affiché.</p></div></div></div>';
-  }
-  echo '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;max-width:850px;margin-top:20px">';
-  foreach(self::PEOPLE as $person=>$name){
-   $session=get_option(self::key('session',$person),[]);$invite=get_option(self::key('invite',$person),[]);
-   $account=self::account($person);$disabled=self::disabled($person);
-   $connected=!$disabled&&is_array($session)&&($session['expires']??0)>time()&&hash_equals((string)($account['version']??''),(string)($session['version']??''));$pending=is_array($invite)&&($invite['expires']??0)>time();
-   echo '<section style="background:white;border:1px solid #e6d9cd;border-radius:12px;padding:18px"><div style="display:flex;gap:12px;align-items:center">'.self::avatar($person).'<div><h2 style="margin:0">'.esc_html(self::full_name($person)).'</h2><p style="margin:4px 0">'.($connected?'Téléphone autorisé':'Aucun téléphone autorisé').'</p></div></div><p>'.($pending?'Invitation en cours':'Aucune invitation active').'</p>';
-   echo '<p>'.($disabled?'Compte désactivé':($account?'Compte créé · '.esc_html($account['email']):'Compte à créer')).'</p>';
-   $actions=['revoke'=>'Révoquer le téléphone'];
-   if(!$account&&!$disabled)$actions=['invite'=>'Générer un code']+$actions;
-   $actions[$disabled?'enable':'disable']=$disabled?'Réactiver le compte':'Désactiver le compte';
-   foreach($actions as $action=>$label){
-    echo '<form method="post" style="display:inline-block;margin:4px 5px 4px 0">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><button class="button '.($action==='invite'?'button-primary':'').'" name="cel_review_action" value="'.esc_attr($action).'">'.esc_html($label).'</button></form>';
-   }
-   $names=self::name_fields($person);echo '<form method="post" style="margin-top:14px;display:grid;gap:6px">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><label>Prénom <input type="text" name="first_name" maxlength="80" value="'.esc_attr($names['first']).'" required></label><label>Nom <input type="text" name="last_name" maxlength="80" value="'.esc_attr($names['last']).'"></label><button class="button" name="cel_review_action" value="display_name">Enregistrer le nom</button></form>';
-   echo '<form method="post" style="margin-top:14px" class="cel-review-avatar-form">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><input type="hidden" name="avatar" value="'.absint(self::profiles()[$person]??0).'"><button type="button" class="button cel-review-pick">Choisir une vignette</button> <button type="button" class="button cel-review-clear">Retirer</button> <button class="button" name="cel_review_action" value="avatar">Enregistrer</button><span class="cel-review-preview" style="display:block;margin-top:8px"></span></form></section>';
-  }
-  echo '</div><p>Un téléphone actif par profil. La connexion est renouvelée automatiquement lors de l’utilisation. Un compte créé se reconnecte avec son e-mail et son mot de passe. Désactive le compte pour bloquer toute reconnexion. Les notifications se gèrent dans le menu Notifications et les vérifications dans Demandes et retours.</p></div>';
-  ?>
-<script>document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.cel-review-avatar-form').forEach(form=>{const field=form.querySelector('[name=avatar]'),preview=form.querySelector('.cel-review-preview');form.querySelector('.cel-review-pick').addEventListener('click',()=>{const frame=wp.media({title:'Choisir la vignette',library:{type:'image'},multiple:false});frame.on('select',()=>{const a=frame.state().get('selection').first().toJSON();field.value=a.id;const img=document.createElement('img');img.src=a.sizes?.thumbnail?.url||a.url;img.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:50%';preview.replaceChildren(img);});frame.open();});form.querySelector('.cel-review-clear').addEventListener('click',()=>{field.value=0;preview.textContent='Vignette retirée — enregistrer pour confirmer.';});});});</script>
-<?php
+  $notice=self::admin_action();echo '<div class="wrap"><h1>Comptes et accès</h1>';self::admin_accounts(false,$notice);echo '</div>';
  }
 }

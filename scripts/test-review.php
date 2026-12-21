@@ -42,7 +42,12 @@ ensure(Celestin_Review_Tasks::book_summary([])==='','Empty summary marked availa
 ensure(Celestin_Review_Tasks::request_title(['title'=>'Histoire','request_title'=>'Relecture finale'])==='Relecture finale','Custom request title missing');
 ensure(Celestin_Review_Tasks::request_title(['title'=>'Histoire'])==='Histoire','Legacy title missing');
 
-ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','request'=>'old','state'=>'done'])===Celestin_Review_Tasks::request_key(['id'=>2,'story'=>12,'person'=>'pierre','request'=>'new','state'=>'todo']),'Evolving story group lost');
+ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','request'=>'old','state'=>'done','request_feedback'=>['date'=>123]])!==Celestin_Review_Tasks::request_key(['id'=>2,'story'=>12,'person'=>'pierre','request'=>'new','state'=>'todo']),'Previous completed review merged with new cycle');
+ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','request'=>'old','state'=>'done','request_feedback'=>['date'=>123]])===Celestin_Review_Tasks::request_key(['id'=>2,'story'=>12,'person'=>'pierre','request'=>'old','state'=>'done','request_feedback'=>['date'=>123]]),'Legacy submission split');
+ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','request'=>'cycle-test','state'=>'todo'])===Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','request'=>'cycle-test','state'=>'done']),'Explicit cycle identity changed after completion');
+ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','request'=>'cycle-test','state'=>'done'])!==Celestin_Review_Tasks::request_key(['id'=>2,'story'=>12,'person'=>'pierre','request'=>'cycle-next','state'=>'todo']),'Distinct explicit cycles merged');
+$now=(new DateTimeImmutable('2026-12-21 10:00:00',new DateTimeZone('Europe/Paris')))->getTimestamp();$due=Celestin_Review_Tasks::deadline('2026-12-24');
+ensure(Celestin_Review_Tasks::deadline_countdown($due,$now)===['label'=>'J-3','urgent'=>true],'Calendar deadline countdown wrong');
 ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','state'=>'done'])!==Celestin_Review_Tasks::request_key(['id'=>2,'story'=>12,'person'=>'elyse','state'=>'todo']),'Reviewer isolation lost');
 ensure(Celestin_Review_Tasks::phase(['kind'=>'cover'])==='Adaptation audio'&&Celestin_Review_Tasks::phase(['kind'=>'book_illustration'])==='Adaptation livre','Review phases incorrect');
 ensure(Celestin_Review_Tasks::pending_deadline([['state'=>'done','deadline'=>1],['state'=>'todo','deadline'=>20]])===20,'Old deadline leaked into new cycle');

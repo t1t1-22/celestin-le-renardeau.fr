@@ -359,7 +359,7 @@ final class Celestin_Review_Tasks {
   if($ok)$ok=$wpdb->query('COMMIT')!==false;if(!$ok)$wpdb->query('ROLLBACK');
   foreach($parts as $part)wp_cache_delete($part['id'],'post_meta');
   if(!$ok)wp_send_json_error(['message'=>'La relecture a changé. Recharge la page et réessaie.'],409);
-  Celestin_Review_Push::send('admin',Celestin_Review_App::PEOPLE[$person].' a envoyé tous ses retours. Découvre sa relecture !',0,'✨ Une relecture est terminée !','finished');
+  Celestin_Review_Push::send('admin',Celestin_Review_App::full_name($person).' a terminé « '.self::request_title($t).' ». Ses annotations et son avis sont disponibles.',$leader,'✨ Une relecture est terminée !','finished');
   wp_send_json_success(['url'=>self::request_url($parts)]);
  }
  static function client_task($t): array {

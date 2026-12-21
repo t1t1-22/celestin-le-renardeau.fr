@@ -8,6 +8,7 @@ final class Celestin_Review_Tasks {
  const GRADES=['À reprendre entièrement','Très insuffisant','Insuffisant','Nombreuses corrections','À retravailler','Moyen','Assez bien','Bien','Très bien','Presque parfait','Excellent — rien à revoir'];
  static function init(): void {
   add_action('init',[self::class,'register'],-1);
+  add_action('init',[self::class,'remove_dec21_test_requests'],1);
   add_action('wp_ajax_cel_review_send',[self::class,'send']);
   add_action('wp_ajax_cel_review_batch',[self::class,'send_batch']);
   add_action('wp_ajax_cel_review_preview',[self::class,'preview_api']);
@@ -21,6 +22,16 @@ final class Celestin_Review_Tasks {
  }
  static function register(): void {
   register_post_type(self::TYPE,['public'=>false,'publicly_queryable'=>false,'show_ui'=>false,'show_in_rest'=>false,'rewrite'=>false,'query_var'=>false,'supports'=>['title'],'capabilities'=>['edit_post'=>'manage_options','read_post'=>'manage_options','delete_post'=>'manage_options'],'map_meta_cap'=>false]);
+ }
+ static function remove_dec21_test_requests(): void {
+  if(get_option('cel_review_cleanup_tests_20261221_v1'))return;
+  $expected=[214=>'original',215=>'summary',216=>'categories',217=>'full',218=>'adapt_audio'];$ok=true;
+  foreach($expected as $id=>$kind){$t=self::get($id);
+   if(!$t||$t['kind']!==$kind||$t['person']!=='elyse'||!empty($t['request']))continue;
+   if(defined('EMPTY_TRASH_DAYS')&&!EMPTY_TRASH_DAYS){update_post_meta($id,'_wp_trash_meta_status','private');update_post_meta($id,'_wp_trash_meta_time',time());wp_update_post(['ID'=>$id,'post_status'=>'trash'],true);}else wp_trash_post($id);
+   if(get_post_status($id)!=='trash')$ok=false;
+  }
+  if($ok)update_option('cel_review_cleanup_tests_20261221_v1',1,false);
  }
  static function get($id,$person=''): array {
   if(get_post_type($id)!==self::TYPE||get_post_status($id)!=='private')return [];
@@ -509,9 +520,14 @@ let scheduled=false;const queue=()=>{if(scheduled)return;scheduled=true;requestA
  static function admin(): void {
   if(!current_user_can('manage_options'))return;
   $story=absint($_GET['story']??0);$tasks=array_values(array_filter(self::list(),static fn($t)=>(!$story||(int)$t['story']===$story)&&current_user_can('edit_post',$t['story'])));
-  echo '<div class="wrap"><h1>Espace relecture</h1><p>Toutes les demandes, regroupées par envoi.</p><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px">';
-  foreach(self::groups($tasks) as $r){$count=count(array_filter($r['parts'],static fn($p)=>$p['state']==='done'));$url=Celestin_Drafts::url(['id'=>$r['story'],'tab'=>'progress','review_request'=>$r['request']]);echo '<article style="border:1px solid #e8dfd3;border-radius:12px;background:#fffdfa;padding:16px"><small>REL-'.esc_html(str_pad((string)$r['number'],4,'0',STR_PAD_LEFT)).' · '.esc_html(wp_date('d/m/Y H:i',$r['created'])).'</small><h2>'.esc_html($r['title']).'</h2><p>'.esc_html(Celestin_Review_App::PEOPLE[$r['person']]).' · '.esc_html(self::STATES[$r['state']]).'</p><p>'.esc_html($r['label']).'</p><p>'.(int)$count.'/'.count($r['parts']).' contenus vérifiés'.($r['deadline']?' · '.esc_html(self::remaining($r['deadline'])):'').'</p><a class="button" href="'.esc_url($url).'">Voir la demande</a></article>';}
-  if(!$tasks)echo '<p>Aucune demande pour le moment.</p>';echo '</div></div>';
+  $groups=self::groups($tasks);$cancelled=count(array_filter($groups,static fn($r)=>$r['state']==='cancelled'));
+  $filter=($_GET['review_filter']??'')==='cancelled'?'cancelled':'sent';
+  $visible=array_values(array_filter($groups,static fn($r)=>($r['state']==='cancelled')===($filter==='cancelled')));
+  echo '<div class="wrap"><h1>Espace relecture</h1><p>Toutes les demandes, regroupées par envoi.</p><nav aria-label="Statut des demandes" style="display:flex;gap:8px;margin:12px 0 16px">';
+  foreach(['sent'=>'Envoyées ('.(count($groups)-$cancelled).')','cancelled'=>'Annulées ('.$cancelled.')'] as $key=>$label){echo '<a class="button" '.($filter===$key?'aria-current="page" style="background:#f4b868;color:#513727;border-color:#e4a75d"':'style="color:#75421f;background:#fffdfa;border-color:#ddcbbb"').' href="'.esc_url(add_query_arg('review_filter',$key)).'">'.esc_html($label).'</a>';}
+  echo '</nav><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:12px">';
+  foreach($visible as $r){$count=count(array_filter($r['parts'],static fn($p)=>$p['state']==='done'));$url=Celestin_Drafts::url(['id'=>$r['story'],'tab'=>'progress','review_request'=>$r['request']]);echo '<article style="border:1px solid #e8dfd3;border-radius:12px;background:#fffdfa;padding:16px"><small>REL-'.esc_html(str_pad((string)$r['number'],4,'0',STR_PAD_LEFT)).' · '.esc_html(wp_date('d/m/Y H:i',$r['created'])).'</small><h2>'.esc_html($r['title']).'</h2><p>'.esc_html(Celestin_Review_App::PEOPLE[$r['person']]).' · '.esc_html(self::STATES[$r['state']]).'</p><p>'.esc_html($r['label']).'</p><p>'.(int)$count.'/'.count($r['parts']).' contenus vérifiés'.($r['deadline']?' · '.esc_html(self::remaining($r['deadline'])):'').'</p><a class="button" href="'.esc_url($url).'">Voir la demande</a></article>';}
+  if(!$visible)echo '<p>'.($filter==='cancelled'?'Aucune demande annulée.':'Aucune demande envoyée pour le moment.').'</p>';echo '</div></div>';
  }
  static function nav_icon($key): string {
   $paths=['home'=>'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>','reviews'=>'<path d="m14 5 5 5M4 20l5-1 12-12a2.1 2.1 0 0 0-5-5L4 14z"/>','history'=>'<path d="M3 12a9 9 0 1 0 2.7-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'];

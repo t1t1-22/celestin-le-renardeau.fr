@@ -20,6 +20,33 @@ final class Celestin_Review_App {
  static function key($kind,$person): string {return 'cel_review_'.$kind.'_'.$person;}
  static function digest($value): string {return hash_hmac('sha256',$value,wp_salt('auth'));}
  static function profiles(): array {return (array)get_option('cel_review_avatars',[]);}
+ static function avatar_choices($person): array {
+  $out=[];
+  $current=absint(self::profiles()[$person]??0);
+  if($current&&wp_attachment_is_image($current))$out[$current]='Avatar actuel';
+  foreach(get_posts(['post_type'=>'cel_personnage','post_status'=>'publish','numberposts'=>-1,'orderby'=>'title','order'=>'ASC']) as $p){
+   $id=absint(get_post_meta($p->ID,'_cel_section_image_identite',true))?:get_post_thumbnail_id($p->ID);
+   if($id&&wp_attachment_is_image($id))$out[$id]=$p->post_title;
+  }
+  return $out;
+ }
+ static function change_avatar($person): void {
+  if(!$person||!self::account($person)||self::disabled($person))return;
+  $id=absint($_POST['avatar']??0);
+  if($id&&!isset(self::avatar_choices($person)[$id]))return;
+  $avatars=self::profiles();$avatars[$person]=$id;
+  update_option('cel_review_avatars',$avatars,false);
+  wp_safe_redirect(add_query_arg('view','avatar',self::url()),303);exit;
+ }
+ static function avatar_page($person): void {
+  $choices=self::avatar_choices($person);$current=absint(self::profiles()[$person]??0);
+  echo '<section class="panel"><a href="'.esc_url(add_query_arg('view','profile',self::url())).'">← Profil</a><h2>Mon avatar</h2><p>Choisis ton personnage parmi les avatars disponibles.</p><div style="display:flex;justify-content:center;margin:15px 0">'.self::avatar($person,96).'</div><form method="post" action="'.esc_url(self::url()).'"><input type="hidden" name="review_action" value="avatar"><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:10px">';
+  foreach([0=>'Mes initiales']+$choices as $id=>$name){
+   $img=$id?wp_get_attachment_image($id,'thumbnail',false,['alt'=>'','style'=>'width:66px;height:66px;object-fit:cover;border-radius:50%']):'<span style="display:grid;place-items:center;width:66px;height:66px;border-radius:50%;background:#e8ddcb;color:#75421f;font-size:26px">'.esc_html(substr(self::PEOPLE[$person],0,1)).'</span>';
+   echo '<label style="display:flex;flex-direction:column;align-items:center;text-align:center;border:1px solid var(--edge,#ddd);border-radius:12px;padding:10px;font-size:13px;gap:6px"><input style="width:auto;margin:0" type="radio" name="avatar" value="'.(int)$id.'" '.checked($current,(int)$id,false).'>'.$img.'<span>'.esc_html($name).'</span></label>';
+  }
+  echo '</div><button>Enregistrer mon avatar</button></form></section>';
+ }
  static function menu(): void {
   $hook=add_menu_page('Espace relecture','Espace relecture','manage_options',self::SLUG,[self::class,'admin'],'dashicons-visibility',4);
   add_submenu_page(self::SLUG,'Comptes et accès','Comptes et accès','manage_options',self::SLUG,[self::class,'admin']);
@@ -236,6 +263,7 @@ final class Celestin_Review_App {
     $error=self::reset_password($reset);if(!self::reset_record($reset))$reset='';
    }
    elseif($action==='change_password'&&$person)$error=self::change_password($person);
+   elseif($action==='avatar'&&$person)self::change_avatar($person);
    elseif($action==='logout'&&$person){
     // Revoke only the authenticated token, never a more recent replacement.
     $key=self::key('session',$person);$record=get_option($key,[]);

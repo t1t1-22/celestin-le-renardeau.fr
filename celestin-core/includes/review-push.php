@@ -1,7 +1,7 @@
 <?php
 if (!defined('ABSPATH')) exit;
 
-/** Web Push VAPID (RFC 8292), empty-payload test notifications only.
+/** Web Push VAPID (RFC 8292), encrypted notifications (RFC 8291).
  * No draft data or secrets are placed in the notification payload.
  */
 final class Celestin_Review_Push {
@@ -37,8 +37,10 @@ final class Celestin_Review_Push {
   return $r;
  }
  static function clear($person): void {delete_option(Celestin_Review_App::key('push',$person));}
- static function subscribe($person,$endpoint): bool {
+ static function subscribe($person,$endpoint,$public='',$auth=''): bool {
   if(!self::endpoint($endpoint)||!wp_http_validate_url($endpoint))return false;
+  $pk=self::unb64($public);$ak=self::unb64($auth);
+  if(strlen($pk)!==65||$pk[0]!=="\x04"||strlen($ak)!==16||!self::peer($pk))return false;
   $cookie=$_COOKIE[Celestin_Review_App::COOKIE]??'';
   if(!is_string($cookie))return false;
   $token=explode('.',$cookie,2)[1]??'';
@@ -52,15 +54,15 @@ final class Celestin_Review_Push {
   }
   $key=Celestin_Review_App::key('push',$person);
   $old=get_option($key,[]);
-  if(is_array($old)&&($old['endpoint']??'')===$endpoint&&($old['session']??'')===$session['hash']&&($old['version']??'')===$account['version'])return true;
-  return update_option($key,['endpoint'=>$endpoint,'session'=>$session['hash'],'version'=>$account['version'],'created'=>time()],false);
+  if(is_array($old)&&($old['endpoint']??'')===$endpoint&&($old['session']??'')===$session['hash']&&($old['version']??'')===$account['version']&&($old['p256dh']??'')===$public&&($old['auth']??'')===$auth)return true;
+  return update_option($key,['endpoint'=>$endpoint,'session'=>$session['hash'],'version'=>$account['version'],'p256dh'=>$public,'auth'=>$auth,'created'=>time()],false);
  }
  static function api($person): void {
   if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'||!Celestin_Review_App::origin_ok()||!$person||!Celestin_Review_App::account($person))wp_send_json_error(['message'=>'Connexion requise.'],403);
   $action=$_POST['push_action']??'';
   if($action==='subscribe'){
    $raw=$_POST['endpoint']??'';
-   if(!is_string($raw)||!self::subscribe($person,wp_unslash($raw)))wp_send_json_error(['message'=>'Impossible d’enregistrer cet appareil.'],400);
+   if(!is_string($raw)||!self::subscribe($person,wp_unslash($raw),is_string($_POST['p256dh']??null)?wp_unslash($_POST['p256dh']):'',is_string($_POST['auth']??null)?wp_unslash($_POST['auth']):''))wp_send_json_error(['message'=>'Impossible d’enregistrer cet appareil.'],400);
    wp_send_json_success(['active'=>true]);
   }
   if($action==='unsubscribe'){
@@ -94,15 +96,49 @@ final class Celestin_Review_Push {
   $sig=self::signature($der);
   return $sig?'vapid t='.$head.'.'.$body.'.'.self::b64($sig).', k='.$keys['public']:'';
  }
- static function send($person): array {
+ static function unb64($s): string {
+  if(!is_string($s)||strlen($s)>200||!preg_match('/^[A-Za-z0-9_-]+$/D',$s))return '';
+  $d=base64_decode(strtr($s,'-_','+/'),true);return is_string($d)?$d:'';
+ }
+ static function peer($raw) {
+  if(strlen($raw)!==65||$raw[0]!=="\x04")return false;
+  // SubjectPublicKeyInfo for id-ecPublicKey / prime256v1.
+  $der=hex2bin('3059301306072a8648ce3d020106082a8648ce3d030107034200').$raw;
+  return openssl_pkey_get_public("-----BEGIN PUBLIC KEY-----\n".chunk_split(base64_encode($der),64,"\n")."-----END PUBLIC KEY-----\n");
+ }
+ static function encrypt($record,$payload): string {
+  $client=self::unb64($record['p256dh']??'');$auth=self::unb64($record['auth']??'');
+  $peer=self::peer($client);if(!$peer||strlen($auth)!==16)return '';
+  $key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_EC,'curve_name'=>'prime256v1']);if(!$key)return '';
+  $detail=openssl_pkey_get_details($key);if(empty($detail['ec']['x'])||empty($detail['ec']['y']))return '';
+  $server="\x04".str_pad($detail['ec']['x'],32,"\0",STR_PAD_LEFT).str_pad($detail['ec']['y'],32,"\0",STR_PAD_LEFT);
+  $shared=openssl_pkey_derive($peer,$key,32);if(!is_string($shared)||strlen($shared)!==32)return '';
+  // RFC 8291 key schedule, with RFC 8188 single final record delimiter.
+  $ikm=hash_hkdf('sha256',$shared,32,"WebPush: info\0".$client.$server,$auth);
+  $salt=random_bytes(16);
+  $cek=hash_hkdf('sha256',$ikm,16,"Content-Encoding: aes128gcm\0",$salt);
+  $nonce=hash_hkdf('sha256',$ikm,12,"Content-Encoding: nonce\0",$salt);
+  if(strlen($payload)>3500)return '';
+  $encrypted=openssl_encrypt($payload."\x02",'aes-128-gcm',$cek,OPENSSL_RAW_DATA,$nonce,$tag,'',16);
+  return is_string($encrypted)?$salt.pack('N',4096).chr(65).$server.$encrypted.$tag:'';
+ }
+ static function send($person,$message='',$task=0): array {
   $r=self::record($person);if(!$r)return [false,'Active d’abord les notifications depuis le téléphone.'];
-  $rate='cel_review_push_test_'.$person;
-  if(get_transient($rate))return [false,'Un test vient d’être demandé. Réessaie dans quelques instants.'];
-  set_transient($rate,1,15);
+  if($message===''){
+   $rate='cel_review_push_test_'.$person;
+   if(get_transient($rate))return [false,'Un test vient d’être demandé. Réessaie dans quelques instants.'];
+   set_transient($rate,1,15);
+  }
   $auth=self::authorization($r['endpoint'],self::keys(),time());
   if(!$auth)return [false,'Clés Web Push indisponibles.'];
-  // No payload; the service worker shows a generic test notification. No encryption needed.
-  $response=wp_safe_remote_post($r['endpoint'],['headers'=>['Authorization'=>$auth,'TTL'=>'300','Urgency'=>'high','Content-Length'=>'0'],'body'=>'','timeout'=>12,'redirection'=>0,'sslverify'=>true]);
+  $headers=['Authorization'=>$auth,'TTL'=>$message!==''?'3600':'300','Urgency'=>'high'];$body='';
+  if($message!==''){
+   $body=self::encrypt($r,wp_json_encode(['body'=>$message,'task'=>absint($task)],JSON_UNESCAPED_UNICODE));
+   if($body==='')return [false,'Rouvre l’application pour actualiser les notifications de cet appareil.'];
+   $headers['Content-Encoding']='aes128gcm';$headers['Content-Type']='application/octet-stream';
+  }
+  $headers['Content-Length']=(string)strlen($body);
+  $response=wp_safe_remote_post($r['endpoint'],['headers'=>$headers,'body'=>$body,'timeout'=>12,'redirection'=>0,'sslverify'=>true]);
   if(is_wp_error($response))return [false,'Le service push n’a pas répondu. Vérifie la connexion du serveur.'];
   $status=wp_remote_retrieve_response_code($response);
   if(in_array($status,[404,410],true)){
@@ -118,8 +154,8 @@ final class Celestin_Review_Push {
   echo <<<'JS'
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('push',e=>e.waitUntil(self.registration.showNotification('Célestin — Test de notification',{body:'Ton espace relecture est bien connecté !',icon:ICON,tag:'celestin-review-test'})));
-self.addEventListener('notificationclick',e=>{e.notification.close();e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const w of windows){if(w.url.startsWith(APP)){await w.focus();return;}}await self.clients.openWindow(APP);})());});
+self.addEventListener('push',e=>{let p=null;try{p=e.data?.json()||null;}catch(_){}const id=Number(p?.task)||0;const body=typeof p?.body==='string'?p.body:'Ton espace relecture est bien connecté !';e.waitUntil(self.registration.showNotification(p?'Célestin — Relecture':'Célestin — Test de notification',{body,icon:ICON,tag:p?(id?'celestin-task-'+id:'celestin-reminder'):'celestin-review-test',data:{task:id}}));});
+self.addEventListener('notificationclick',e=>{e.notification.close();const target=new URL(APP),id=Number(e.notification.data?.task)||0;if(id>0)target.searchParams.set('task',String(id));e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const w of windows){if(w.url.startsWith(APP)){await w.navigate(target.href);await w.focus();return;}}await self.clients.openWindow(target.href);})());});
 JS;
  }
  static function panel(): void {
@@ -132,16 +168,16 @@ JS;
 const url=<?php echo wp_json_encode(Celestin_Review_App::url('push')); ?>, key=<?php echo wp_json_encode($keys['public']); ?>, worker=<?php echo wp_json_encode(Celestin_Review_App::url('sw.js')); ?>;
 let reg=null, busy=false;
 function state(msg,active=false,can=true){status.textContent=msg;on.hidden=active;off.hidden=!active;on.disabled=!can||busy;off.disabled=busy;}
-async function api(action,endpoint=''){const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams({push_action:action,endpoint})});const j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||'Enregistrement impossible.');}
+async function api(action,sub=null){const data={push_action:action};if(sub){const j=sub.toJSON();data.endpoint=sub.endpoint;data.p256dh=j.keys?.p256dh||'';data.auth=j.keys?.auth||'';}const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams(data)});const j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||'Enregistrement impossible.');}
 function decode(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));}
 if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){state('Sur iPhone, installe Célestin sur l’écran d’accueil (iOS 16.4 ou ultérieur).',false,false);return;}
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){state('Ouvre Célestin depuis son icône sur l’écran d’accueil pour activer les notifications.',false,false);return;}
 function denied(){return Notification.permission==='denied';}
-async function prepare(){try{await navigator.serviceWorker.register(worker);reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(denied()){await api('unsubscribe');state('Notifications bloquées. Autorise-les dans Réglages > Notifications > Célestin.',false,false);return;}if(sub&&Notification.permission==='granted'){await api('subscribe',sub.endpoint);state('Notifications activées sur cet appareil.',true);}else{state('Reçois une alerte même quand l’application est fermée.');}}catch(e){state(e.message||'Notifications indisponibles.',false,!!reg);}}
+async function prepare(){try{await navigator.serviceWorker.register(worker);reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(denied()){await api('unsubscribe');state('Notifications bloquées. Autorise-les dans Réglages > Notifications > Célestin.',false,false);return;}if(sub&&Notification.permission==='granted'){await api('subscribe',sub);state('Notifications activées sur cet appareil.',true);}else{state('Reçois une alerte même quand l’application est fermée.');}}catch(e){state(e.message||'Notifications indisponibles.',false,!!reg);}}
 on.addEventListener('click',async()=>{if(!reg||busy)return;busy=true;on.disabled=true;try{
  // Call subscribe in the direct user gesture, before any await (required on iOS).
  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decode(key)});
- await api('subscribe',sub.endpoint);busy=false;state('Notifications activées sur cet appareil.',true);
+ await api('subscribe',sub);busy=false;state('Notifications activées sur cet appareil.',true);
 }catch(e){busy=false;state(denied()?'Notifications refusées. Modifie l’autorisation dans les réglages de l’iPhone.':(e.message||'Activation impossible. Réessaie.'),false,!denied());}});
 off.addEventListener('click',async()=>{if(!reg||busy)return;busy=true;off.disabled=true;try{await api('unsubscribe');const sub=await reg.pushManager.getSubscription();if(sub)await sub.unsubscribe();busy=false;state('Notifications désactivées.');}catch(e){busy=false;state(e.message||'Désactivation incomplète. Réessaie.',true);}});
 prepare();})();

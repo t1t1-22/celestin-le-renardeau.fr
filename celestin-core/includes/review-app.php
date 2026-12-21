@@ -1,6 +1,7 @@
 <?php
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/review-push.php';
+require_once __DIR__ . '/review-tasks.php';
 
 /** Private, content-free first release of the reviewer PWA. */
 final class Celestin_Review_App {
@@ -24,6 +25,7 @@ final class Celestin_Review_App {
   add_submenu_page(self::SLUG,'Comptes et accès','Comptes et accès','manage_options',self::SLUG,[self::class,'admin']);
   add_submenu_page(self::SLUG,'Application iPhone','Application iPhone','manage_options','cel-review-install',[self::class,'install_page']);
   add_submenu_page(self::SLUG,'Notifications','Notifications','manage_options','cel-review-notifications',['Celestin_Review_Push','admin']);
+  add_submenu_page(self::SLUG,'Demandes et retours','Demandes et retours','manage_options','cel-review-tasks',['Celestin_Review_Tasks','admin']);
   if($hook){
    add_action('load-'.$hook,static function(){nocache_headers();wp_enqueue_media();});
   }
@@ -215,6 +217,8 @@ final class Celestin_Review_App {
   }
   if(preg_match('/^icon-(180|192|512)\.png$/D',$part,$m)){self::icon((int)$m[1]);exit;}
   if($part==='push'){Celestin_Review_Push::api(self::session());exit;}
+  if($part==='task'){Celestin_Review_Tasks::api(self::session());exit;}
+  if($part==='media'){header('X-Frame-Options: SAMEORIGIN',true);Celestin_Review_Tasks::media_route(self::session());exit;}
   if($part!==''){status_header(404);header('Content-Type: text/plain; charset=UTF-8');echo 'Page introuvable.';exit;}
   $error='';$notice='';$person=self::session();
   $reset=is_string($_GET['reset']??null)?wp_unslash($_GET['reset']):'';
@@ -274,11 +278,12 @@ final class Celestin_Review_App {
 <?php elseif($person&&!self::account($person)): ?>
 <section class="panel"><h2>Bienvenue, <?php echo esc_html(self::PEOPLE[$person]); ?> !</h2><p>Ton invitation est validée. Crée ton compte pour te reconnecter sans demander de nouveau code.</p><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="register"><label for="register_email">Adresse e-mail</label><input id="register_email" type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" required><?php self::password_fields(); ?><button>Créer mon compte</button></form></section>
 <?php elseif($person): ?>
-<div class="profile"><?php echo self::avatar($person); ?><div><h2 style="margin:0">Bonjour <?php echo esc_html(self::PEOPLE[$person]); ?> !</h2><span class="sub">Téléphone autorisé</span></div></div>
-<section class="panel empty"><b>Aucune vérification pour le moment</b><p class="sub">Cet espace accueillera les histoires à lire et les audios à écouter.</p></section>
+<?php Celestin_Review_Tasks::screen($person); ?>
+<?php $showSettings=!isset($_GET['task'])&&in_array($_GET['view']??'',['profile','notifications'],true); ?>
+<div <?php if(!$showSettings)echo 'hidden'; ?>>
 <?php Celestin_Review_Push::panel(); ?>
 <details class="panel"<?php if($error)echo ' open'; ?>><summary>Mon compte</summary><p class="sub"><?php echo esc_html(self::account($person)['email']); ?></p><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="change_password"><label for="current_password">Mot de passe actuel</label><input type="password" id="current_password" name="current_password" autocomplete="current-password" maxlength="72" required><?php self::password_fields(); ?><button>Modifier mon mot de passe</button></form></details>
-<form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="logout"><button class="secondary">Se déconnecter</button></form>
+<form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="logout"><button class="secondary">Se déconnecter</button></form></div>
 <?php else: ?>
 <section class="panel"><h2>Se connecter</h2><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="credentials"><label for="login_email">Adresse e-mail</label><input id="login_email" name="email" type="email" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" required><label for="login_password">Mot de passe</label><input id="login_password" name="password" type="password" autocomplete="current-password" maxlength="72" required><button>Se connecter</button></form></section>
 <details class="panel"<?php if(($_POST['review_action']??'')==='login')echo ' open'; ?>><summary>J’ai un code d’invitation</summary><form method="post" action="<?php echo esc_url(self::url()); ?>"><input type="hidden" name="review_action" value="login"><label for="code">Code d'invitation</label><input id="code" name="code" placeholder="XXXX-XXXX-XXXX-XXXX" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" required><button>Créer mon compte</button></form></details>
@@ -339,7 +344,7 @@ final class Celestin_Review_App {
    }
    echo '<form method="post" style="margin-top:14px" class="cel-review-avatar-form">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><input type="hidden" name="avatar" value="'.absint(self::profiles()[$person]??0).'"><button type="button" class="button cel-review-pick">Choisir une vignette</button> <button type="button" class="button cel-review-clear">Retirer</button> <button class="button" name="cel_review_action" value="avatar">Enregistrer</button><span class="cel-review-preview" style="display:block;margin-top:8px"></span></form></section>';
   }
-  echo '</div><p>Un téléphone actif par profil. La connexion est renouvelée automatiquement lors de l’utilisation. Un compte créé se reconnecte avec son e-mail et son mot de passe. Désactive le compte pour bloquer toute reconnexion. Les notifications se gèrent dans le menu Notifications. Les textes et audios ne sont pas encore reliés.</p></div>';
+  echo '</div><p>Un téléphone actif par profil. La connexion est renouvelée automatiquement lors de l’utilisation. Un compte créé se reconnecte avec son e-mail et son mot de passe. Désactive le compte pour bloquer toute reconnexion. Les notifications se gèrent dans le menu Notifications et les vérifications dans Demandes et retours.</p></div>';
   ?>
 <script>document.addEventListener('DOMContentLoaded',()=>{document.querySelectorAll('.cel-review-avatar-form').forEach(form=>{const field=form.querySelector('[name=avatar]'),preview=form.querySelector('.cel-review-preview');form.querySelector('.cel-review-pick').addEventListener('click',()=>{const frame=wp.media({title:'Choisir la vignette',library:{type:'image'},multiple:false});frame.on('select',()=>{const a=frame.state().get('selection').first().toJSON();field.value=a.id;const img=document.createElement('img');img.src=a.sizes?.thumbnail?.url||a.url;img.style.cssText='width:56px;height:56px;object-fit:cover;border-radius:50%';preview.replaceChildren(img);});frame.open();});form.querySelector('.cel-review-clear').addEventListener('click',()=>{field.value=0;preview.textContent='Vignette retirée — enregistrer pour confirmer.';});});});</script>
 <?php

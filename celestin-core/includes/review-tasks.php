@@ -104,7 +104,7 @@ final class Celestin_Review_Tasks {
   if(!$snapshot)wp_send_json_error(['message'=>'Enregistre le texte ou choisis un fichier exporté disponible avant l’envoi.'],400);
   $version=hash('sha256',wp_json_encode($snapshot));
   foreach(self::list($person) as $existing){
-   if($existing['story']===$id&&$existing['kind']===$kind&&$existing['version']===$version&&in_array($existing['state'],['todo','working'],true))wp_send_json_error(['message'=>'Cette version est déjà en cours de relecture pour ce profil.'],409);
+   if((int)$existing['story']===$id&&$existing['kind']===$kind&&$existing['version']===$version&&in_array($existing['state'],['todo','working'],true))wp_send_json_error(['message'=>'Cette version est déjà en cours de relecture pour ce profil.'],409);
   }
   $task=['story'=>$id,'title'=>$story->post_title,'person'=>$person,'kind'=>$kind,'state'=>'todo','created'=>time(),'deadline'=>$deadline,'version'=>$version,'snapshot'=>$snapshot,'comments'=>[],'grade'=>null,'verdict'=>'','general'=>'','finished'=>0];
   $tid=wp_insert_post(wp_slash(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>$story->post_title.' — '.self::LABELS[$kind]]),true);
@@ -184,6 +184,7 @@ final class Celestin_Review_Tasks {
   }
   header('Content-Type: '.$m['mime']);header('Accept-Ranges: bytes');header('Content-Length: '.($to-$from+1));header('Content-Disposition: inline; filename="'.str_replace('"','',$m['name']).'"');
   if(($_SERVER['REQUEST_METHOD']??'')==='HEAD')exit;
+  while(ob_get_level()>0)ob_end_clean();
   $fp=fopen($file,'rb');if(!$fp)exit;fseek($fp,$from);$left=$to-$from+1;
   while($left>0&&!feof($fp)&&!connection_aborted()){$buf=fread($fp,min(65536,$left));if($buf===false||$buf==='')break;echo $buf;$left-=strlen($buf);}
   fclose($fp);exit;
@@ -195,7 +196,7 @@ final class Celestin_Review_Tasks {
   $choices=[];foreach(['full','summary_audio','book_audio'] as $k)$choices[$k]=self::audio_choices($d,$k);
   $choices['book']=[];foreach((array)($d['book_workspace']['pdfs']??[]) as $mid)if(get_post_mime_type($mid)==='application/pdf')$choices['book'][$mid]=get_the_title($mid);
   $people=[];foreach(Celestin_Review_App::PEOPLE as $key=>$name)if(!Celestin_Review_App::disabled($key))$people[]=['id'=>$key,'name'=>$name,'avatar'=>wp_get_attachment_image_url(absint(Celestin_Review_App::profiles()[$key]??0),'thumbnail')?:''];
-  $tasks=array_values(array_filter(self::list(),static fn($t)=>$t['story']===$id&&$t['state']!=='cancelled'));
+  $tasks=array_values(array_filter(self::list(),static fn($t)=>(int)$t['story']===$id&&$t['state']!=='cancelled'));
   $recent=[];foreach($tasks as $t)if(!isset($recent[$t['kind']]))$recent[$t['kind']]=['name'=>Celestin_Review_App::PEOPLE[$t['person']],'status'=>self::STATES[$t['state']],'grade'=>$t['grade'],'deadline'=>self::remaining($t['deadline'])];
   $cfg=['id'=>$id,'people'=>$people,'choices'=>$choices,'labels'=>self::LABELS,'recent'=>$recent,'nonce'=>wp_create_nonce('cel_review_send'),'url'=>admin_url('admin-ajax.php','relative'),'history'=>admin_url('admin.php?page=cel-review-tasks&story='.$id)];
   ?>
@@ -226,7 +227,7 @@ let scheduled=false;const queue=()=>{if(scheduled)return;scheduled=true;requestA
    check_admin_referer('cel_review_cancel');$id=absint($_POST['cancel_review']);$t=self::get($id);
    if($t&&in_array($t['state'],['todo','working'],true)){$new=$t;$new['state']='cancelled';$notice=self::store($id,$t,$new)?'Demande annulée.':'La demande a changé.';}
   }
-  $story=absint($_GET['story']??0);$tasks=self::list();if($story)$tasks=array_filter($tasks,static fn($t)=>$t['story']===$story);
+  $story=absint($_GET['story']??0);$tasks=self::list();if($story)$tasks=array_filter($tasks,static fn($t)=>(int)$t['story']===$story);
   echo '<div class="wrap"><h1>Demandes et retours</h1><p>Les retours portent sur la version envoyée. La validation éditoriale et la publication restent manuelles.</p>';
   if($notice)echo '<p>'.esc_html($notice).'</p>';
   if(!$tasks)echo '<p>Aucune demande pour le moment.</p>';

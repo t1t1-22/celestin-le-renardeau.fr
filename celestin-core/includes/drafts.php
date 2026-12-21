@@ -1576,6 +1576,13 @@ final class Celestin_Drafts {
 
   self::proofread_text_response($text,($_POST['mode']??'')==='reformulate');
  }
+ static function chaty_availability(): array {
+  $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
+  $token=trim((string)getenv($bridge!==''?'CELESTIN_CODEX_PROOFREAD_TOKEN':'CELESTIN_OPENAI_API_KEY'));
+  if($token==='')return ['available'=>false,'reason'=>'Chaty indisponible'];
+  $blocked=get_transient('cel_chaty_unavailable');
+  return is_array($blocked)?$blocked:['available'=>true,'reason'=>''];
+ }
  static function proofread_text_response($text,$rewrite): void {
   $bridge=trim((string)getenv('CELESTIN_CODEX_PROOFREAD_URL'));
   $token=trim((string)getenv($bridge!==''?'CELESTIN_CODEX_PROOFREAD_TOKEN':'CELESTIN_OPENAI_API_KEY'));
@@ -1583,6 +1590,7 @@ final class Celestin_Drafts {
    wp_send_json_error('La connexion à Chaty doit être configurée sur le serveur.',503);
   }
 
+  $availability=self::chaty_availability();if(!$availability['available'])wp_send_json_error($availability['reason'],503);
   $payload=$bridge!==''?['text'=>$text,'mode'=>$rewrite?'reformulate':'review']:self::proofread_openai_payload($text,$rewrite);
   $response=wp_remote_post($bridge!==''?$bridge:'https://api.openai.com/v1/responses',[
    'timeout'=>60,
@@ -1592,8 +1600,14 @@ final class Celestin_Drafts {
    'body'=>wp_json_encode($payload),
   ]);
   if(is_wp_error($response)||wp_remote_retrieve_response_code($response)!==200){
-   wp_send_json_error('Chaty est indisponible pour le moment. Réessaie dans un instant.',502);
+   $http=is_wp_error($response)?0:wp_remote_retrieve_response_code($response);
+   $error=is_wp_error($response)?[]:json_decode(wp_remote_retrieve_body($response),true);
+   $detail=strtolower(wp_json_encode($error)?:'');$quota=$http===429||preg_match('/quota|rate.limit|usage.limit|limit.reached|insufficient_quota/',$detail);
+   $reason=$quota?'Chaty indisponible — limite atteinte':'Chaty temporairement indisponible';
+   set_transient('cel_chaty_unavailable',['available'=>false,'reason'=>$reason],$quota?15*MINUTE_IN_SECONDS:MINUTE_IN_SECONDS);
+   wp_send_json_error($reason,$quota?429:502);
   }
+  delete_transient('cel_chaty_unavailable');
   $result=json_decode(wp_remote_retrieve_body($response),true);
   if($rewrite&&$bridge!==''&&($result['mode']??'')!=='reformulate'){
    wp_send_json_error('La reformulation ciblée nécessite une mise à jour du service Codex.',503);

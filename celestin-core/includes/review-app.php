@@ -14,6 +14,7 @@ final class Celestin_Review_App {
  static function init(): void {
   add_action('init',[self::class,'route'],0);
   add_action('admin_menu',[self::class,'menu'],96);
+  add_action('wp_logout',static function($id){$r=Celestin_Review_Push::record('admin');if($r&&(int)$r['user']===(int)$id)Celestin_Review_Push::clear('admin');},10,1);
  }
  static function url($part=''): string { return home_url('/relecture/'.$part,'https'); }
  static function path(): string { return (string)wp_parse_url(self::url(),PHP_URL_PATH); }
@@ -240,14 +241,15 @@ final class Celestin_Review_App {
    $icons=[];foreach([192,512] as $n)$icons[]=['src'=>get_site_icon_url($n,self::url('icon-'.$n.'.png')),'sizes'=>$n.'x'.$n,'type'=>'image/png'];
    echo wp_json_encode(['id'=>$start,'name'=>$adminManifest?'Célestin — Gestion':'Célestin','short_name'=>$adminManifest?'Mes relectures':'Célestin','start_url'=>$start,'scope'=>$start,'display'=>'standalone','background_color'=>'#fff9f1','theme_color'=>'#75421f','lang'=>'fr','icons'=>$icons],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;
   }
-  if($part==='sw.js'){
+  if(in_array($part,['sw.js','gestion/sw.js'],true)){
    header('Content-Type: application/javascript; charset=UTF-8');
    // No cache storage or offline access to any private content.
-   Celestin_Review_Push::worker();exit;
+   Celestin_Review_Push::worker($part==='gestion/sw.js');exit;
   }
   if(preg_match('/^icon-(180|192|512)\.png$/D',$part,$m)){self::icon((int)$m[1]);exit;}
   if($part==='gestion'){wp_safe_redirect(self::url('gestion/'),302);exit;}
   if($part==='gestion/'){add_action('init',[self::class,'management'],50);return;}
+  if($part==='gestion/push'){Celestin_Review_Push::api('admin');exit;}
   if($part==='push'){Celestin_Review_Push::api(self::session());exit;}
   if($part==='task'){Celestin_Review_Tasks::api(self::session());exit;}
   if(in_array($part,['attachment','page-image','media'],true)){add_action('init',static function()use($part){if($part==='attachment')Celestin_Review_Tasks::attachment_route(self::session());if($part==='page-image')Celestin_Review_Tasks::page_route(self::session());header('X-Frame-Options: SAMEORIGIN',true);Celestin_Review_Tasks::media_route(self::session());exit;},50);return;}

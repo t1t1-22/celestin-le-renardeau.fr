@@ -20,14 +20,17 @@ final class Celestin_Review_Versions {
   return array_replace($default,(array)get_option('cel_release_'.$scope,[]));
  }
  static function url(): string {return admin_url('admin.php?page=cel-review-versions');}
+ static function mobile_url(): string {return add_query_arg(['view'=>'profile','settings'=>'versions'],Celestin_Review_App::url('gestion/'));}
+ private static $mobile=false;
  static function redirect($scope,$status,$sent=0,$total=0): void {
-  wp_safe_redirect(add_query_arg(['scope'=>$scope,'release_status'=>$status,'sent'=>$sent,'total'=>$total],self::url()),303);exit;
+  wp_safe_redirect(add_query_arg(['scope'=>$scope,'release_status'=>$status,'sent'=>$sent,'total'=>$total],self::$mobile?self::mobile_url():self::url()),303);exit;
  }
- static function submit(): void {
-  if(!current_user_can('manage_options'))wp_die('Accès réservé à l’administration.',403);
+ static function submit($mobile=false): void {
+  self::$mobile=$mobile;
+  if(!current_user_can('manage_options'))wp_die('Accès réservé à l’administration.','',['response'=>403]);
   check_admin_referer('cel_release_change');
   $scope=sanitize_key($_POST['scope']??'');
-  if(!isset(self::SCOPES[$scope]))wp_die('Module invalide.',400);
+  if(!isset(self::SCOPES[$scope])||($mobile&&$scope!=='reviewer'))wp_die('Module invalide.','',['response'=>400]);
   $mode=sanitize_key($_POST['release_mode']??'');
   if(!in_array($mode,['draft','publish'],true))self::redirect($scope,'invalid');
   $version=trim(sanitize_text_field(wp_unslash($_POST['version']??'')));
@@ -70,6 +73,33 @@ final class Celestin_Review_Versions {
   echo '<p><strong>Version actuelle : '.esc_html($state['current']).'</strong></p>';
   self::history('reviewer');
   if(current_user_can('manage_options'))echo '<p><a href="'.esc_url(self::url()).'">Gérer les versions officielles</a></p>';
+ }
+ static function mobile_admin(): void {
+  if(!current_user_can('manage_options'))return;
+  $state=self::state('reviewer');$status=sanitize_key($_GET['release_status']??'');
+  $messages=['saved'=>'Brouillon enregistré.','published'=>'Version publiée sans notification.','announced'=>'Version publiée. '.absint($_GET['sent']??0).' / '.absint($_GET['total']??0).' notifications push acceptées.','invalid'=>'Vérifie le numéro de version et le contenu des nouveautés.','conflict'=>'Une autre modification a été enregistrée. Vérifie le brouillon avant de réessayer.'];
+  $v=self::parts($state['current']);
+  ?>
+<style>
+.cel-mobile-release{max-width:680px;margin:0 auto;color:inherit}.cel-mobile-release .cel-release-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 18px;border-bottom:1px solid var(--settings-border)}.cel-mobile-release .cel-release-summary small{display:block;color:var(--settings-muted);font-size:13px}.cel-mobile-release .cel-release-summary strong{display:block;color:#e98932;font-size:30px;line-height:1.2}.cel-mobile-release .cel-release-summary span:last-child{font-size:12px;color:var(--settings-muted);text-align:right}.cel-mobile-release .cel-release-choice{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.cel-settings .cel-mobile-release .cel-release-choice button{flex:1;min-width:100px;margin:0;background:transparent;color:inherit;border:1px solid var(--settings-border);font-size:13px;padding:8px}.cel-settings .cel-mobile-release .cel-release-choice button[aria-pressed=true]{border-color:#e98932;color:inherit;background:#e9893222}.cel-settings .cel-mobile-release form input,.cel-settings .cel-mobile-release textarea{width:100%;border:1px solid var(--settings-border);border-radius:8px;padding:11px 12px;font:inherit;color:inherit;background:transparent;box-sizing:border-box}.cel-settings .cel-mobile-release textarea{min-height:145px;resize:vertical;line-height:1.55}.cel-mobile-release label{font-size:14px}.cel-mobile-release .cel-release-policy{display:flex;align-items:center;gap:8px;padding:12px 0;color:var(--settings-muted);font-size:13px}.cel-mobile-release .cel-release-policy svg{flex:none}.cel-mobile-release .cel-release-policy.is-major{color:inherit}.cel-mobile-release .cel-release-actions{display:flex;gap:10px}.cel-settings .cel-mobile-release .cel-release-actions button{flex:1;min-height:46px;margin:0;font-size:14px;padding:10px 12px}.cel-settings .cel-mobile-release .cel-release-actions .cel-release-secondary{background:transparent;color:inherit;border:1px solid var(--settings-border)}.cel-mobile-release .cel-release-status{padding:10px 0;border-bottom:1px solid var(--settings-border);font-size:14px}.cel-mobile-release .cel-release-history{margin-top:24px}.cel-mobile-release .cel-release-history h3{margin:0 0 8px;font-size:16px}.cel-mobile-release .cel-release-history p{font-size:14px}.cel-mobile-release .cel-release-history details{border-color:var(--settings-border)!important}.cel-mobile-release .cel-release-history summary{overflow-wrap:anywhere}.cel-mobile-release .cel-release-hint{font-size:12px;color:var(--settings-muted);margin:7px 0}.cel-mobile-release #cel-release-count{text-align:right;font-size:12px;color:var(--settings-muted)}@media(max-width:420px){.cel-mobile-release .cel-release-actions{flex-direction:column}.cel-mobile-release .cel-release-actions button{width:100%}}
+</style>
+<div class="cel-mobile-release">
+ <div class="cel-release-summary"><span><small>Version officielle</small><strong>V<?php echo esc_html($state['current']); ?></strong></span><span>Espace relecteur<br>Version en ligne</span></div>
+ <?php if(isset($messages[$status])): ?><p class="cel-release-status" role="status"><?php echo esc_html($messages[$status]); ?></p><?php endif; ?>
+ <form method="post" action="<?php echo esc_url(self::mobile_url()); ?>" id="cel-mobile-release-form">
+ <?php wp_nonce_field('cel_release_change'); ?>
+ <input type="hidden" name="cel_release_mobile" value="1"><input type="hidden" name="scope" value="reviewer"><input type="hidden" name="expected_current" value="<?php echo esc_attr($state['current']); ?>">
+ <label for="cel-release-version">Prochaine version</label><input id="cel-release-version" name="version" type="text" required maxlength="14" value="<?php echo esc_attr($state['draft_version']); ?>" placeholder="1.1 ou 2.0">
+ <div class="cel-release-choice" role="group" aria-label="Type de version"><button type="button" data-version="<?php echo esc_attr($v[0].'.'.($v[1]+1)); ?>">Mineure · V<?php echo esc_html($v[0].'.'.($v[1]+1)); ?></button><button type="button" data-version="<?php echo esc_attr(($v[0]+1).'.0'); ?>">Majeure · V<?php echo esc_html(($v[0]+1).'.0'); ?></button></div>
+ <label for="cel-release-notes">Nouveautés et corrections</label><textarea id="cel-release-notes" name="notes" rows="5" maxlength="1500" placeholder="Une nouveauté par ligne"><?php echo esc_textarea($state['draft_notes']); ?></textarea><div id="cel-release-count"></div>
+ <div class="cel-release-policy" id="cel-release-policy" aria-live="polite"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span></span></div>
+ <div class="cel-release-actions"><button class="cel-release-secondary" type="submit" name="release_mode" value="draft">Enregistrer le brouillon</button><button type="submit" name="release_mode" value="publish" id="cel-release-publish">Publier la version</button></div>
+ <p class="cel-release-hint">Les modifications techniques ne publient pas de version automatiquement.</p>
+ </form>
+ <?php self::history('reviewer'); ?>
+</div>
+<script>(()=>{const form=document.getElementById('cel-mobile-release-form'),field=document.getElementById('cel-release-version'),notes=document.getElementById('cel-release-notes'),policy=document.getElementById('cel-release-policy'),count=document.getElementById('cel-release-count'),publish=document.getElementById('cel-release-publish'),buttons=form.querySelectorAll('[data-version]'),current=<?php echo wp_json_encode($state['current']); ?>;function major(){return Number(field.value.split('.')[0])>Number(current.split('.')[0]);}function sync(){buttons.forEach(b=>b.setAttribute('aria-pressed',String(field.value===b.dataset.version)));policy.classList.toggle('is-major',major());policy.querySelector('span').textContent=major()?'Notification aux relecteurs lors de la publication.':'Aucune notification ne sera envoyée.';publish.textContent=major()?'Publier et notifier':'Publier la version';const bytes=new TextEncoder().encode(notes.value.trim()).length;count.textContent=bytes+' / 1 500 octets';notes.setCustomValidity(bytes>1500?'Le texte est trop long.':'');}buttons.forEach(b=>b.addEventListener('click',()=>{field.value=b.dataset.version;sync();}));field.addEventListener('input',sync);notes.addEventListener('input',sync);sync();form.addEventListener('submit',e=>{if(e.submitter===publish&&!confirm(major()?'Publier cette version et envoyer les nouveautés aux relecteurs ?':'Publier cette version sans notification ?'))e.preventDefault();});})();</script>
+<?php
  }
  static function admin(): void {
   if(!current_user_can('manage_options'))return;

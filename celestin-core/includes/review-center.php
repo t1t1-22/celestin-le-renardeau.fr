@@ -34,7 +34,9 @@ final class Celestin_Review_Center {
  }
  static function management(): void {
   if(!Celestin_Review_App::can_manage())return;
-  $base=Celestin_Review_App::url('gestion/');$view=sanitize_key($_GET['view']??'home');$storyId=absint($_GET['story']??0);if(!$storyId&&!empty($_GET['return_task'])){$returnedTask=Celestin_Review_Tasks::get(absint($_GET['return_task']));if($returnedTask&&Celestin_Review_App::can_story($returnedTask['story']))$storyId=(int)$returnedTask['story'];}$accountNotice=$view==='readers'?Celestin_Review_App::admin_action():'';if($view==='profile'&&($_GET['settings']??'')==='avatar')Celestin_Review_App::save_admin_avatar();
+  $base=Celestin_Review_App::url('gestion/');$view=sanitize_key($_GET['view']??'home');
+  if($view==='profile'&&($_GET['settings']??'')==='versions'&&($_SERVER['REQUEST_METHOD']??'GET')==='POST'&&isset($_POST['cel_release_mobile']))Celestin_Review_Versions::submit(true);
+  $storyId=absint($_GET['story']??0);if(!$storyId&&!empty($_GET['return_task'])){$returnedTask=Celestin_Review_Tasks::get(absint($_GET['return_task']));if($returnedTask&&Celestin_Review_App::can_story($returnedTask['story']))$storyId=(int)$returnedTask['story'];}$accountNotice=$view==='readers'?Celestin_Review_App::admin_action():'';if($view==='profile'&&($_GET['settings']??'')==='avatar')Celestin_Review_App::save_admin_avatar();
   $story=$storyId?Celestin_Drafts::get($storyId):null;if($story&&!Celestin_Review_App::can_story($storyId))$story=null;
   $tasks=array_values(array_filter(Celestin_Review_Tasks::list(),static fn($t)=>Celestin_Review_App::can_story($t['story'])));
   $groups=Celestin_Review_Tasks::groups($tasks);$stories=[];

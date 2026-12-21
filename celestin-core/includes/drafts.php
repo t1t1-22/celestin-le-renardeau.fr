@@ -5426,6 +5426,8 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  }
  function archiveOtherAudioVersions(row){
   const role=row.querySelector('select[name$="[role]"]').value;if(!['full','summary'].includes(role))return;
+  const archive=row.closest('.draft-audio-role-group')?.querySelector('.draft-audio-archive');
+  if(archive)archive.open=false;
   row.querySelector('.draft-audio-archived').value='0';
   for(const other of audio.querySelectorAll('.draft-audio-compact')){
    if(other===row||other.querySelector('select[name$="[role]"]').value!==role||!Number(other.querySelector('.media-id')?.value))continue;

@@ -317,7 +317,7 @@ final class Celestin_Review_App {
   body :is(.rv-nav,.rm-nav) a[aria-current=page],body[data-theme] :is(.rv-nav,.rm-nav) a[aria-current=page]{color:#493126;background:#fff9f155;font-weight:700}
   body :is(.rv-nav,.rm-nav) a:focus-visible{outline:2px solid #75421f;outline-offset:-2px}
   </style>
-  <footer class="cel-review-fox-footer" aria-hidden="true"><svg viewBox="0 0 1532 476" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path fill="currentColor" d="M0 390 Q48 372 86 345 C40 260 27 72 67 48 Q82 36 123 58 C245 104 369 179 483 250 L529 238 Q453 177 532 197 L606 219 Q527 132 600 169 L697 208 Q634 99 695 142 C757 178 810 217 866 238 C960 146 1094 73 1214 46 Q1252 35 1270 65 C1328 171 1297 282 1248 345 Q1313 393 1388 410 L1532 410 V476 H0Z"/></svg></footer>
+  <footer class="cel-review-fox-footer" aria-hidden="true"><svg viewBox="0 0 800 200" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><path fill="currentColor" d="M0 200 C45 197 85 185 112 164 C98 135 84 75 92 26 Q96 3 116 8 C181 26 253 74 320 114 L344 108 Q312 83 332 85 Q353 84 384 98 Q350 60 372 67 Q397 72 432 92 Q404 43 424 53 C455 67 478 90 520 108 C584 43 655 12 704 7 Q727 3 735 24 C759 82 745 130 720 164 Q757 190 800 200 Z"/></svg></footer>
   <script>(()=>{const attach=()=>{const nav=document.querySelector('.rv-nav,.rm-nav'),footer=document.querySelector('.cel-review-fox-footer');if(nav&&footer&&footer.parentNode!==nav)nav.append(footer);};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach,{once:true});else attach();})();</script>
   <?php
  }

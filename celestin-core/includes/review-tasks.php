@@ -16,6 +16,7 @@ final class Celestin_Review_Tasks {
   add_action('wp_ajax_cel_review_feedback',[self::class,'feedback']);
   add_action('wp_ajax_cel_review_versions',[self::class,'versions']);
   add_action('wp_ajax_cel_review_options',[self::class,'options']);
+  add_action('wp_ajax_cel_review_correct_text',[self::class,'correct_text']);
   add_action('admin_footer',[self::class,'admin_editor']);
   add_action('cel_review_reminders',[self::class,'remind']);
   add_action('init',static function(){if(!wp_next_scheduled('cel_review_reminders'))wp_schedule_event(time()+60,'hourly','cel_review_reminders');},20);
@@ -133,10 +134,11 @@ final class Celestin_Review_Tasks {
    case 'social':
     $r=self::social_choices($story,$d)[$selected]??null;if(!$r)return [];
     return ['text'=>$r['text'],'media'=>[],'pages'=>0,'preview'=>$r['preview'],'publication_title'=>$r['label']];
-   case 'original':$text=self::plain($story->post_content);if($selected){$vs=self::version_list($story,$d,'original');$v=$vs[(int)$selected-1]??null;if(!$v)return [];$text=self::plain($v['content']);$versionLabel='V'.$v['number'].' · '.$v['date'];}break;
+   case 'original':case 'summary':
+    $vs=self::version_list($story,$d,$kind);$v=$selected?($vs[(int)$selected-1]??null):end($vs);if(!$v)return [];
+    $text=self::plain($v['content']);$versionLabel='V'.$v['number'].' · '.$v['date'];$sourceVersion=$v['id'];$sourceHash=hash('sha256',$v['content']);break;
    case 'adapt_audio':$text=self::plain($d['audio']??'');break;
    case 'adapt_book':$text=self::plain($d['book']??'');break;
-   case 'summary':$text=self::plain($d['summary']??'');break;
    case 'book_summary':$text=self::book_summary($d);break;
    case 'categories':
     foreach((array)($d['terms']??[]) as $tax=>$ids){$obj=get_taxonomy($tax);if(!$obj)continue;$names=[];foreach((array)$ids as $id){$term=get_term(absint($id),$tax);if($term&&!is_wp_error($term))$names[]=$term->name;}if($names)$categories[]=($obj->labels->singular_name??$tax).' : '.implode(', ',$names);}
@@ -152,7 +154,7 @@ final class Celestin_Review_Tasks {
     $pages=self::pdf_pages($selected,absint($b['detected']??0)?:absint($b['pages']??0)?:count((array)($b['physical_pages']??[])));break;
   }
   if($text===''&&!$media)return [];
-  $result=['text'=>$text,'media'=>$media,'pages'=>$pages];if(isset($versionLabel))$result['version_label']=$versionLabel;if($kind==='book'&&count((array)($b['physical_pages']??[]))===$pages)$result['page_refs']=array_values(array_map(static fn($p)=>sanitize_key($p['id']??''),(array)$b['physical_pages']));return $result;
+  $result=['text'=>$text,'media'=>$media,'pages'=>$pages];if(isset($versionLabel)){$result['version_label']=$versionLabel;$result['source_version']=$sourceVersion;$result['source_hash']=$sourceHash;}if($kind==='book'&&count((array)($b['physical_pages']??[]))===$pages)$result['page_refs']=array_values(array_map(static fn($p)=>sanitize_key($p['id']??''),(array)$b['physical_pages']));return $result;
  }
  static function request_key($t): string {
   $legacy=!empty($t['request'])?(string)$t['request']:'legacy-'.($t['id']??0);
@@ -210,7 +212,7 @@ final class Celestin_Review_Tasks {
   foreach($people as $person){$deadline=$perPerson[$person];$request='story-'.$id.'-'.$person;$ids=[];$existing=self::list($person);foreach($snapshots as $part){
    foreach($existing as $old)if((int)$old['story']===$id&&$old['kind']===$part['kind']&&in_array($old['state'],['todo','working'],true)&&($old['snapshot']['media']['hash']??'')===($part['snapshot']['media']['hash']??'')&&($old['snapshot']['text']??'')===($part['snapshot']['text']??'')){foreach($created as $createdId)wp_delete_post($createdId,true);wp_send_json_error(['message'=>'Un contenu sélectionné est déjà en cours pour '.Celestin_Review_App::PEOPLE[$person].'.'],409);}
 
-   $task=$part+['story'=>$id,'title'=>$story->post_title,'person'=>$person,'request'=>$request,'request_title'=>$requestTitle,'message'=>$message,'state'=>'todo','created'=>time(),'deadline'=>$deadline,'comments'=>[],'grade'=>null,'verdict'=>'','general'=>'','finished'=>0];
+   $task=$part+['story'=>$id,'title'=>$story->post_title,'person'=>$person,'request'=>$request,'request_title'=>$requestTitle,'message'=>$message,'state'=>'todo','created'=>time(),'deadline'=>$deadline,'reminder'=>isset($_POST['reminder'])?($_POST['reminder']==='1'):true,'comments'=>[],'grade'=>null,'verdict'=>'','general'=>'','finished'=>0];
    $tid=wp_insert_post(wp_slash(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>$story->post_title.' — '.self::LABELS[$part['kind']]]),true);
    if(is_wp_error($tid)||!$tid||!add_post_meta($tid,self::META,wp_slash($task),true)){if(!is_wp_error($tid)&&$tid)wp_delete_post($tid,true);foreach($created as $old)wp_delete_post($old,true);wp_send_json_error(['message'=>'Envoi non enregistré.'],500);}
    $ids[]=(int)$tid;$created[]=(int)$tid;
@@ -254,11 +256,11 @@ final class Celestin_Review_Tasks {
    if(!Celestin_Review_Push::record($person))continue;
    $key=Celestin_Review_App::key('reminder_day',$person);$old=get_option($key,'');
    if($old===$day)continue;
-   $tasks=array_values(array_filter(self::list($person),static fn($t)=>in_array($t['state'],['todo','working'],true)));
+   $tasks=array_values(array_filter(self::list($person),static fn($t)=>in_array($t['state'],['todo','working'],true)&&(!array_key_exists('reminder',$t)||(!empty($t['reminder'])&&!empty($t['deadline'])&&$t['deadline']<=time()+86400&&empty($t['reminded_at'])))));
    if(!$tasks)continue;
    // Atomic per-day claim; at most one reminder attempt per profile and date.
    if($old===''){if(!add_option($key,$day,'',false))continue;}elseif(!Celestin_Review_App::replace_record($key,$old,$day))continue;
-   Celestin_Review_Push::send($person,self::reminder_message($tasks),count(self::groups($tasks))===1?$tasks[0]['id']:0,'🌿 Un petit rappel de Célestin','reminder');
+   $sent=Celestin_Review_Push::send($person,self::reminder_message($tasks),count(self::groups($tasks))===1?$tasks[0]['id']:0,'🌿 Un petit rappel de Célestin','reminder');if(!empty($sent[0]))foreach($tasks as $task)if(array_key_exists('reminder',$task)){$updated=$task;$updated['reminded_at']=time();self::store($task['id'],$task,$updated);}
   }
  }
  static function public_comments($t): array {
@@ -449,8 +451,7 @@ final class Celestin_Review_Tasks {
   $previews['summary']=self::plain($d['summary']??'');$previews['book_summary']=self::book_summary($d);
   if(!Celestin_Drafts::adaptation_enabled($d,'audio'))foreach(['full','summary_audio','cover'] as $k)$choices[$k]=[];
   if(!Celestin_Drafts::adaptation_enabled($d,'book'))foreach(['book','book_audio','book_cover','book_illustration'] as $k)$choices[$k]=[];
-  $textVersions=[];foreach(self::version_list($story,$d,'original') as $v)if(self::plain($v['content'])!=='')$textVersions[$v['number']]='V'.$v['number'].' · '.$v['date'].($v['current']?' · Actuelle':' · Archivée');
-  $choices['original']=$textVersions;
+  foreach(['original','summary'] as $kind){$textVersions=[];foreach(self::version_list($story,$d,$kind) as $v)if(self::plain($v['content'])!=='')$textVersions[$v['number']]='V'.$v['number'].' · '.$v['date'].($v['current']?' · Actuelle':' · Archivée');$choices[$kind]=$textVersions;}
   wp_send_json_success(['choices'=>$choices,'previews'=>$previews,'versions'=>$versions]);
  }
  static function versions(): void {
@@ -459,6 +460,37 @@ final class Celestin_Review_Tasks {
   if(!$story||!current_user_can('manage_options')||!current_user_can('edit_post',$id)||!in_array($tab,['original','audio','book'],true))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
   wp_send_json_success(array_map(static function($v){$v['content']=self::plain($v['content']);return $v;},self::version_list($story,$d,$tab)));
+ }
+ static function correct_text(): void {
+  check_ajax_referer('cel_review_send','nonce');
+  $t=self::get(absint($_POST['id']??0));$id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
+  if(!$t||!$story||(int)$t['story']!==$id||$t['state']!=='done'||!in_array($t['kind'],['original','summary'],true)||!current_user_can('manage_options')||!current_user_can('edit_post',$id))wp_send_json_error(['message'=>'Accès refusé ou texte non disponible.'],403);
+  $kind=$t['kind'];$d=(array)get_post_meta($id,Celestin_Drafts::META,true);$current=$kind==='original'?$story->post_content:(string)($d['summary']??'');
+  $format=static function($story,$d,$kind,$t){$vs=self::version_list($story,$d,$kind);$v=end($vs);return ['kind'=>$kind,'content'=>$kind==='original'?Celestin_Drafts::clean($v['content']):$v['content'],'hash'=>hash('sha256',$v['content']),'version'=>'V'.$v['number'].' · '.$v['date'],'different'=>self::plain($v['content'])!==($t['snapshot']['text']??'')];};
+  if(($_POST['mode']??'')==='load')wp_send_json_success($format($story,$d,$kind,$t));
+  if(($_POST['mode']??'')!=='save'||!is_string($_POST['content']??null)||strlen($_POST['content'])>2000000)wp_send_json_error(['message'=>'Contenu invalide.'],400);
+  $raw=wp_unslash($_POST['content']);$nextText=$kind==='original'?Celestin_Drafts::clean($raw):sanitize_textarea_field($raw);
+  if(self::plain($nextText)==='')wp_send_json_error(['message'=>'Le texte ne peut pas être vide.'],400);
+  global $wpdb;
+  if($wpdb->query('START TRANSACTION')===false)wp_send_json_error(['message'=>'Enregistrement indisponible.'],500);
+  $wpdb->get_var($wpdb->prepare("SELECT ID FROM {$wpdb->posts} WHERE ID=%d FOR UPDATE",$id));
+  $wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s FOR UPDATE",$id,Celestin_Drafts::META));
+  clean_post_cache($id);wp_cache_delete($id,'post_meta');$story=Celestin_Drafts::get($id);$d=(array)get_post_meta($id,Celestin_Drafts::META,true);
+  if(!$story){$wpdb->query('ROLLBACK');wp_send_json_error(['message'=>'Histoire introuvable.'],404);}
+  $current=$kind==='original'?$story->post_content:(string)($d['summary']??'');
+  if(!hash_equals(hash('sha256',$current),(string)($_POST['hash']??''))){$wpdb->query('ROLLBACK');wp_send_json_error(['message'=>'La version de l’atelier a changé. Recharge le texte avant de corriger.'],409);}
+  if($nextText===$current){$wpdb->query('ROLLBACK');wp_send_json_success($format($story,$d,$kind,$t));}
+  $next=$d;$now=current_time('mysql');
+  $next['history'][]=['id'=>wp_generate_uuid4(),'date'=>$now,'tab'=>$kind,'content'=>$current,'review_source'=>$t['id']];
+  $next['history'][]=['id'=>wp_generate_uuid4(),'date'=>$now,'tab'=>$kind,'content'=>$nextText,'manual'=>true,'review_source'=>$t['id']];
+  $next['history']=array_slice($next['history'],-100);$next['last_auto_version'][$kind]=time();
+  if($kind==='summary')$next['summary']=$nextText;
+  $ok=true;if($kind==='original'){$result=wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$nextText]),true);$ok=!is_wp_error($result)&&$result===$id;}
+  if($ok)$ok=(bool)update_post_meta($id,Celestin_Drafts::META,wp_slash($next),$d);
+  if($ok)$ok=$wpdb->query('COMMIT')!==false;
+  if(!$ok){$wpdb->query('ROLLBACK');clean_post_cache($id);wp_cache_delete($id,'post_meta');wp_send_json_error(['message'=>'Impossible d’enregistrer la version. Le texte précédent a été conservé.'],500);}
+  clean_post_cache($id);wp_cache_delete($id,'post_meta');
+  wp_send_json_success($format(Celestin_Drafts::get($id),$next,$kind,$t));
  }
  static function feedback(): void {
   check_ajax_referer('cel_review_send','nonce');
@@ -471,6 +503,7 @@ final class Celestin_Review_Tasks {
    if(!in_array($t['state'],['todo','working'],true))wp_send_json_error(['message'=>'Cette demande ne peut plus être annulée.'],409);
    $new['state']='cancelled';
   }elseif($op==='decision'){
+   if($t['state']!=='done')wp_send_json_error(['message'=>'Les retours ne sont pas encore envoyés.'],409);
    $value=sanitize_key($_POST['value']??'');if(!in_array($value,['approved','correction','pending'],true))wp_send_json_error(['message'=>'Décision invalide.'],400);
    $new['admin_decision']=$value;
   }else{
@@ -562,7 +595,7 @@ function badge(target,entries,title,after=null){if(!target)return;const signatur
 function mountAssetNotes(){
  const retainedRows=rows.filter(r=>r.comments.some(retained)),entries=(test)=>retainedRows.flatMap(r=>r.comments.filter(c=>retained(c)&&test(r,c)).map(c=>({r,c})));
  if(tab==='book'){form.querySelectorAll('.bk-page-tools').forEach(bar=>{const page=bar.querySelector('[data-bk-physical-select]');if(!page)return;const n=Number(page.textContent.match(/\d+/)?.[0]),pid=page.dataset.bkPhysicalSelect;badge(bar,entries((r,c)=>r.kind==='book'&&c.kind==='page'&&(r.snapshot?.page_refs?.[c.page-1]?r.snapshot.page_refs[c.page-1]===pid:c.page===n)),'Commentaires · Page '+n,page);});}
- if(tab==='illustrations'||tab==='activities'){const selector=tab==='illustrations'?'.draft-illustration-row':'.draft-activity-row',kind=tab==='illustrations'?'illustration':'activity';form.querySelectorAll(selector).forEach(row=>{const ids=[...row.querySelectorAll('input[type=hidden]')].map(e=>Number(e.value)).filter(Boolean);badge(row.querySelector('.draft-ill-summary'),entries((r,c)=>r.kind===kind&&ids.includes(Number(r.snapshot?.media?.id))),'Commentaires du visuel');});}
+ if(tab==='illustrations'||tab==='activities'){const selector=tab==='illustrations'?'.draft-illustration-row':'.draft-activity-row',kind=tab==='illustrations'?'illustration':'activity';form.querySelectorAll(selector).forEach(row=>{const ids=[...row.querySelectorAll('input[type=hidden]')].map(e=>Number(e.value)).filter(Boolean);badge(row.querySelector('.draft-ill-summary'),entries((r,c)=>(r.kind===kind||kind==='illustration'&&['book_illustration','book_cover'].includes(r.kind))&&ids.includes(Number(r.snapshot?.media?.id))),'Commentaires du visuel');});}
  if(tab==='original'||tab==='audio'){const summary=form.querySelector('#draft-common-summary');if(summary)badge(summary.parentElement,entries((r,c)=>r.kind==='summary'),'Commentaires du résumé');}
 }
 
@@ -607,7 +640,7 @@ body{--paper:#f6f5ee;--card:#fffefa;--ink:#29352d;--green:#b95c25;--muted:#75817
 
 .rv-audio-detail .rv-comments{padding-top:0!important}.rv-audio-detail .rv-comments h2{display:flex;align-items:center;gap:6px;margin-bottom:8px}.rv-audio-detail .rv-comments h2 small{font-size:13px;font-weight:400}.rv-audio-detail .rv-audio-note-row{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:13px 2px;background:transparent;color:var(--ink);border:0;border-bottom:1px solid var(--edge);border-radius:0;text-align:left;min-height:48px}.rv-audio-detail .rv-audio-note-time{flex:0 0 58px;color:var(--green);font-weight:700;font-variant-numeric:tabular-nums;font-size:13px}.rv-audio-detail .rv-audio-note-summary{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;font-weight:400}.rv-audio-detail .rv-audio-note-more{font-size:23px;line-height:1;color:var(--muted);padding:0 5px}.rv-audio-detail .rv-audio-note-dialog article{border:0;border-bottom:1px solid var(--edge);padding:10px 0;overflow-wrap:anywhere}.rv-audio-detail .rv-audio-note-dialog article:last-child{border-bottom:0}.rv-audio-detail .rv-audio-note-dialog article p{white-space:pre-wrap;margin:8px 0}.rv-audio-detail .rv-audio-note-dialog .rv-tools{margin:12px 0;gap:6px}.rv-audio-detail .rv-audio-note-dialog .rv-tools button{border:1px solid var(--edge);border-radius:7px;min-height:40px;padding:8px 10px}.rv-audio-detail .rv-audio-note-dialog article>button{width:auto;margin:8px 6px 0 0}.rv-audio-detail .rv-audio-note-dialog small{color:var(--muted)}.rv-audio-detail .rv-audio-note-row:focus-visible{outline:2px solid var(--green);outline-offset:2px}
 
-.rv-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:13px;color:var(--muted);margin:8px 0 15px}.rv-crumb a{text-decoration:none;font-weight:600}.rv-flow-title{margin:8px 0;font-size:23px;line-height:1.25}.rv-flow-id{font-size:13px;margin:6px 0}.rv-flow-progress{margin:14px 0 24px;font-size:13px;color:var(--muted)}.rv-flow-progress>div{height:5px;border-radius:4px;background:var(--edge);overflow:hidden;margin-top:7px}.rv-flow-progress i{height:100%;display:block;background:var(--green);border-radius:4px}.rv-flow-list{margin:12px 0 20px}.rv-flow-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--edge);text-decoration:none;color:var(--ink)}.rv-flow-check{flex:0 0 30px;height:30px;border:1px solid var(--edge);border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--muted)}.rv-flow-check.is-done{background:var(--soft);color:var(--green);border-color:var(--green);font-weight:700}.rv-flow-name{min-width:0;flex:1;display:grid;gap:3px}.rv-flow-name b{font-size:15px}.rv-flow-name small{font-size:12px;color:var(--muted)}.rv-flow-row.is-locked{opacity:.55}.rv-flow-primary{display:block;background:var(--green);color:white;text-decoration:none;padding:12px 16px;text-align:center;border-radius:9px;font-weight:650;margin:10px 0}.rv-flow-actions{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:20px 0 10px}.rv-flow-actions button,.rv-flow-actions .rv-flow-primary{width:auto;margin:0;min-width:120px}.rv-flow-actions a:not(.rv-flow-primary){text-decoration:none;font-size:14px}.rv-flow-success{color:#43865a;font-weight:650}.rv-flow-check.is-done{background:#e5f1e5;color:#39774a;border-color:#80a887}.rv-phase{font-size:15px;margin:20px 0 2px;color:var(--ink)}.rv-top .rv-identity{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:0;min-width:0}.rv-identity b{display:block;font-size:19px}.rv-identity small{display:inline-block;background:var(--soft);color:var(--green);border-radius:8px;padding:2px 7px;font-size:11px}.rv-identity img{flex:none}.rv-flow-info{margin-top:20px;font-size:13px;color:var(--muted)}.rv-flow-info summary{cursor:pointer}.rv-flow-info p{line-height:1.6}#rv-request-grade{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}#rv-request-grade button{flex:0 0 34px;width:34px;padding:7px 3px;margin:0}#rv-request-grade button[aria-pressed=true]{background:var(--green);color:#fff}.rv-flow-primary:focus-visible,.rv-flow-row:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.rv-crumb{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:13px;color:var(--muted);margin:8px 0 15px}.rv-crumb a{text-decoration:none;font-weight:600}.rv-flow-title{margin:8px 0;font-size:23px;line-height:1.25}.rv-flow-id{font-size:13px;margin:6px 0}.rv-flow-progress{margin:14px 0 24px;font-size:13px;color:var(--muted)}.rv-flow-progress>div{height:5px;border-radius:4px;background:var(--edge);overflow:hidden;margin-top:7px}.rv-flow-progress i{height:100%;display:block;background:var(--green);border-radius:4px}.rv-flow-list{margin:12px 0 20px}.rv-flow-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--edge);text-decoration:none;color:var(--ink)}.rv-flow-check{flex:0 0 30px;height:30px;border:1px solid var(--edge);border-radius:50%;display:grid;place-items:center;font-size:13px;color:var(--muted)}.rv-flow-check.is-done{background:var(--soft);color:var(--green);border-color:var(--green);font-weight:700}.rv-flow-name{min-width:0;flex:1;display:grid;gap:3px}.rv-flow-name b{font-size:15px}.rv-flow-name small{font-size:12px;color:var(--muted)}.rv-flow-row.is-locked{opacity:.55}.rv-flow-primary{display:block;background:var(--green);color:white;text-decoration:none;padding:12px 16px;text-align:center;border-radius:9px;font-weight:650;margin:10px 0}.rv-flow-actions{display:flex;align-items:center;gap:12px;justify-content:space-between;margin:20px 0 10px}.rv-flow-actions button,.rv-flow-actions .rv-flow-primary{width:auto;margin:0;min-width:120px}.rv-flow-actions a:not(.rv-flow-primary){text-decoration:none;font-size:14px}.rv-flow-success{color:#43865a;font-weight:650}.rv-flow-check.is-done{background:#e5f1e5;color:#39774a;border-color:#80a887}.rv-flow-progress i[style*="100%"]{background:#43865a}.rv-phase{font-size:15px;margin:20px 0 2px;color:var(--ink)}.rv-top .rv-identity{display:flex;align-items:center;gap:10px;border:0;background:transparent;padding:0;min-width:0}.rv-identity b{display:block;font-size:19px}.rv-identity small{display:inline-block;background:var(--soft);color:var(--green);border-radius:8px;padding:2px 7px;font-size:11px}.rv-identity img{flex:none}.rv-flow-info{margin-top:20px;font-size:13px;color:var(--muted)}.rv-flow-info summary{cursor:pointer}.rv-flow-info p{line-height:1.6}#rv-request-grade{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}#rv-request-grade button{flex:0 0 34px;width:34px;padding:7px 3px;margin:0}#rv-request-grade button[aria-pressed=true]{background:var(--green);color:#fff}.rv-flow-primary:focus-visible,.rv-flow-row:focus-visible{outline:2px solid var(--green);outline-offset:3px}
 </style>
 <script>try{document.body.dataset.theme=localStorage.getItem('cel-review-theme')||'light';}catch(e){}</script>
 <div class="rv-top"><a class="rv-identity" href="<?php echo esc_url(add_query_arg('view','profile',$url)); ?>"><?php echo Celestin_Review_App::avatar($person,48); ?><span><b><?php echo esc_html(Celestin_Review_App::name_fields($person)['first']); ?></b><small><?php echo $person==='elyse'?'Relectrice':'Relecteur'; ?></small></span></a><div style="display:flex;gap:7px"><button type="button" id="rv-theme" aria-label="Changer le thème">☾</button><a aria-label="Notifications" href="<?php echo esc_url(add_query_arg('view','notifications',$url)); ?>"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></a> </div></div>

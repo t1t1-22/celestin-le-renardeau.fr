@@ -17,3 +17,5 @@
 #cel-review-center .rvc-comment p{white-space:pre-wrap}
 @media(max-width:600px){#cel-review-center .rvc-split{grid-template-columns:1fr}#cel-review-center .rvc-content-phase .rvc-row{gap:7px}#cel-review-center .rvc-row .rvc-grow{overflow-wrap:anywhere}#cel-review-center .rvc-form-progress{gap:3px}#cel-review-center .rvc-form-progress span{padding:5px}}
 body[data-theme=dark] #cel-review-center .rvc-reviewer{background:#38312b}body[data-theme=dark] #cel-review-center .rvc-reviewer b{color:#f4e8d7}body[data-theme=dark] #cel-review-center .rvc-comment{background:#302c28}body[data-theme=dark] #cel-review-center .rvc-warning{background:#38312b;color:#ffb875}
+
+#cel-review-center .rvc-segments{display:flex;gap:4px;height:7px;margin:9px 0}#cel-review-center .rvc-segments i{flex:1;min-width:0;background:var(--rv-border);border-radius:4px}#cel-review-center .rvc-segments i.is-done{background:#e98932}

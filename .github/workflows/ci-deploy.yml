@@ -26,6 +26,7 @@ jobs:
           find celestin-core -type f -name '*.php' -print0 | xargs -0 -n 1 php -l >/dev/null
           php -l celestin-core/includes/home.php
           php -l celestin-core/includes/front-page.php
+          php scripts/test-review.php
           sh -n scripts/enable-celestin-proxy-uploads.sh
           grep -Fq 'client_max_body_size 80m' scripts/enable-celestin-proxy-uploads.sh
           sh -n scripts/ensure-wordpress-secrets.sh

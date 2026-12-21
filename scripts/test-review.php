@@ -1,0 +1,30 @@
+<?php
+// Pure-function checks; does not need a database or WordPress bootstrap.
+define('ABSPATH',__DIR__.'/');
+function add_action(...$a){}
+function wp_json_encode($v,$flags=0){return json_encode($v,$flags);}
+require __DIR__.'/../celestin-core/includes/review-push.php';
+require __DIR__.'/../celestin-core/includes/review-tasks.php';
+function ensure($ok,$msg){if(!$ok){fwrite(STDERR,$msg."\n");exit(1);}}
+$key=openssl_pkey_new(['private_key_type'=>OPENSSL_KEYTYPE_EC,'curve_name'=>'prime256v1']);
+ensure((bool)$key,'EC key failed');
+$details=openssl_pkey_get_details($key);
+$client="\x04".str_pad($details['ec']['x'],32,"\0",STR_PAD_LEFT).str_pad($details['ec']['y'],32,"\0",STR_PAD_LEFT);
+$auth=random_bytes(16);$message='{"body":"Encore 3 h","task":123}';
+$r=['p256dh'=>Celestin_Review_Push::b64($client),'auth'=>Celestin_Review_Push::b64($auth)];
+$enc=Celestin_Review_Push::encrypt($r,$message);
+ensure(strlen($enc)>102,'No encrypted record');
+$salt=substr($enc,0,16);$rs=unpack('N',substr($enc,16,4))[1];$len=ord($enc[20]);$server=substr($enc,21,$len);
+ensure($rs===4096&&$len===65,'Invalid record header');
+$shared=openssl_pkey_derive(Celestin_Review_Push::peer($server),$key,32);
+$ikm=hash_hkdf('sha256',$shared,32,"WebPush: info\0".$client.$server,$auth);
+$cek=hash_hkdf('sha256',$ikm,16,"Content-Encoding: aes128gcm\0",$salt);
+$nonce=hash_hkdf('sha256',$ikm,12,"Content-Encoding: nonce\0",$salt);
+$plain=openssl_decrypt(substr($enc,86,-16),'aes-128-gcm',$cek,OPENSSL_RAW_DATA,$nonce,substr($enc,-16),'');
+ensure($plain===$message."\x02",'Encrypted payload cannot be decrypted');
+ensure(Celestin_Review_Tasks::deadline('2027-02-30')===-1,'Impossible date accepted');
+ensure(Celestin_Review_Tasks::deadline('')===0,'Optional date invalid');
+ensure(Celestin_Review_Tasks::deadline('2027-01-02')===(new DateTimeImmutable('2027-01-02 23:59:59',new DateTimeZone('Europe/Paris')))->getTimestamp(),'Deadline timezone incorrect');
+ensure(Celestin_Review_Tasks::remaining(time()-1)==='Échéance dépassée','Overdue message incorrect');
+ensure(count(Celestin_Review_Tasks::GRADES)===11,'Grades range incomplete');
+echo "Review notification encryption and deadlines: OK\n";

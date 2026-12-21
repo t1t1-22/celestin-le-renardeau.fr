@@ -48,7 +48,7 @@ final class Celestin_Review_Center {
    wp_safe_redirect(add_query_arg('view','requests',$base),303);exit;
   }
   foreach($groups as $g){if($g['state']==='cancelled')continue;$stories[$g['story']][]=$g;}
-  $returned=array_values(array_filter($tasks,static fn($t)=>$t['state']==='done'&&(($t['admin_decision']??'')!=='approved'||count(array_filter($t['comments'],static fn($c)=>empty($c['admin_action'])||$c['admin_action']==='pending')))));
+  $returned=Celestin_Review_Tasks::pending_returns($tasks);
   $returnCount=count(array_unique(array_map(static fn($r)=>Celestin_Review_Tasks::request_key($r).'|'.(int)($r['request_feedback']['date']??0),$returned)));
   $pending=count(array_filter($groups,static fn($g)=>in_array($g['state'],['todo','working'],true)));
   header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; media-src 'self'; frame-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");

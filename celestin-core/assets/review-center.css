@@ -39,3 +39,5 @@ body[data-theme=dark] #cel-review-center{--rv-accent:#ffb875;--rv-green:#a7dcb2}
 /* Request cards are clickable; retain the explicit keyboard-accessible action. */
 #cel-review-center .rvc-request-card{cursor:pointer}
 #cel-review-center .rvc-request-card .rvc-open-request{display:block;margin-left:auto;max-width:100%}
+
+#cel-review-center .rvc-request-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}#cel-review-center .rvc-request-actions button{margin-top:0;max-width:100%}#cel-review-center .rvc-request-actions .rvc-open-request{margin-left:auto}#cel-review-center .rvc-archive-request{display:inline-flex;align-items:center;gap:5px;color:#386b46;border-color:#94b59c}#cel-review-center .rvc-tag-done{background:#e5f1e5;color:#326642}body[data-theme=dark] #cel-review-center .rvc-archive-request{color:#a7dcb2;border-color:#80a887}body[data-theme=dark] #cel-review-center .rvc-tag-done{background:#354a39;color:#a7dcb2}@media(max-width:450px){#cel-review-center .rvc-request-actions{gap:7px}#cel-review-center .rvc-request-actions button{font-size:13px;padding:8px;min-height:44px}}

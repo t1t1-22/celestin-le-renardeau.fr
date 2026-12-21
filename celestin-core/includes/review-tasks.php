@@ -197,6 +197,13 @@ final class Celestin_Review_Tasks {
  static function pending_deadline($parts): int {
   $due=[];foreach($parts as $p)if(in_array($p['state'],['todo','working'],true)&&!empty($p['deadline']))$due[]=(int)$p['deadline'];return $due?min($due):0;
  }
+ static function request_archived($parts): bool {
+  return !empty($parts)&&!array_filter($parts,static fn($p)=>($p['state']??'')!=='done'||empty($p['admin_archived']));
+ }
+ static function pending_returns($tasks): array {
+  $closed=[];foreach(self::groups($tasks) as $group)if(self::request_archived($group['parts']))$closed[$group['request']]=true;
+  return array_values(array_filter($tasks,static fn($t)=>!isset($closed[self::request_key($t)])&&$t['state']==='done'&&(($t['admin_decision']??'')!=='approved'||count(array_filter($t['comments'],static fn($c)=>empty($c['admin_action'])||$c['admin_action']==='pending')))));
+ }
  static function groups($tasks): array {
   $groups=[];foreach($tasks as $t)$groups[self::request_key($t)][]=$t;
   $out=[];foreach($groups as $items){
@@ -491,7 +498,7 @@ final class Celestin_Review_Tasks {
  }
  static function row_data($t): array {
   $published=$t['state']==='done';$snapshot=$t['snapshot'];if(!empty($snapshot['media']))$snapshot['media']['url']=add_query_arg('task',$t['id'],Celestin_Review_App::url('media'));
-  return ['request'=>self::request_key($t),'phase'=>self::phase($t),'person_id'=>$t['person'],'request_title'=>self::request_title($t),'person_full_name'=>Celestin_Review_App::full_name($t['person']),'person_avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$t['person']]??0)),'snapshot'=>$snapshot,'message'=>$t['message']??'','id'=>$t['id'],'kind'=>$t['kind'],'label'=>self::LABELS[$t['kind']]??$t['kind'],'person'=>Celestin_Review_App::full_name($t['person']),'state'=>$t['state'],'status'=>self::STATES[$t['state']],'grade'=>$published?$t['grade']:null,'verdict'=>$published?$t['verdict']:'','general'=>$published?$t['general']:'','request_feedback'=>$published?($t['request_feedback']??[]):[],'reviewed'=>self::step_done($t),'comments'=>$published?self::public_comments($t):[],'decision'=>$t['admin_decision']??'','deadline'=>$t['deadline']?wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')):'','remaining'=>self::remaining($t['deadline']),'sent'=>wp_date('d/m/Y H:i',$t['created']),'file'=>$t['snapshot']['media']['name']??$t['snapshot']['publication_title']??''];
+  return ['request'=>self::request_key($t),'phase'=>self::phase($t),'person_id'=>$t['person'],'request_title'=>self::request_title($t),'person_full_name'=>Celestin_Review_App::full_name($t['person']),'person_avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$t['person']]??0)),'snapshot'=>$snapshot,'message'=>$t['message']??'','id'=>$t['id'],'kind'=>$t['kind'],'label'=>self::LABELS[$t['kind']]??$t['kind'],'person'=>Celestin_Review_App::full_name($t['person']),'state'=>$t['state'],'status'=>self::STATES[$t['state']],'grade'=>$published?$t['grade']:null,'verdict'=>$published?$t['verdict']:'','general'=>$published?$t['general']:'','request_feedback'=>$published?($t['request_feedback']??[]):[],'reviewed'=>self::step_done($t),'admin_archived'=>!empty($t['admin_archived']),'comments'=>$published?self::public_comments($t):[],'decision'=>$t['admin_decision']??'','deadline'=>$t['deadline']?wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')):'','remaining'=>self::remaining($t['deadline']),'sent'=>wp_date('d/m/Y H:i',$t['created']),'file'=>$t['snapshot']['media']['name']??$t['snapshot']['publication_title']??''];
  }
  static function rows_api(): void {
   check_ajax_referer('cel_review_send','nonce');
@@ -570,7 +577,28 @@ final class Celestin_Review_Tasks {
   $id=absint($_POST['id']??0);$t=self::get($id);
   if(!Celestin_Review_App::can_manage()||!$t||!Celestin_Review_App::can_story($t['story']))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $new=$t;$op=sanitize_key($_POST['op']??'');$cid=sanitize_text_field(wp_unslash($_POST['comment_id']??''));
-  if($op==='delete_request'){
+  if(in_array($op,['archive_request','reopen_request'],true)){
+   global $wpdb;
+   $group=self::request_key($t);
+   if((int)($_POST['story']??0)!==(int)$t['story']||!hash_equals($group,(string)wp_unslash($_POST['request']??'')))wp_send_json_error(['message'=>'La demande a changé. Recharge la page.'],409);
+   $parts=array_values(array_filter(self::list(),static fn($part)=>(int)$part['story']===(int)$t['story']&&$part['person']===$t['person']&&self::request_key($part)===$group));
+   if(!$parts||array_filter($parts,static fn($part)=>$part['state']!=='done'))wp_send_json_error(['message'=>'Tous les retours doivent être transmis avant de terminer cette relecture.'],409);
+   if($wpdb->query('START TRANSACTION')===false)wp_send_json_error(['message'=>'Action indisponible.'],503);
+   $ok=true;$archive=$op==='archive_request';$now=time();
+   foreach($parts as $part){
+    if(!empty($part['admin_archived'])===$archive)continue;
+    $updated=$part;if($archive)$updated['admin_archived']=$now;else unset($updated['admin_archived']);
+    if(!self::store($part['id'],$part,$updated)){$ok=false;break;}
+   }
+   if($ok)$ok=$wpdb->query('COMMIT')!==false;
+   if(!$ok)$wpdb->query('ROLLBACK');
+   foreach($parts as $part)wp_cache_delete($part['id'],'post_meta');
+   if(!$ok)wp_send_json_error(['message'=>'La demande a changé. Actualise la page.'],409);
+   $visible=array_values(array_filter(self::list(),static fn($part)=>Celestin_Review_App::can_story($part['story'])));
+   $pending=self::pending_returns($visible);
+   $count=count(array_unique(array_map(static fn($r)=>self::request_key($r).'|'.(int)($r['request_feedback']['date']??0),$pending)));
+   wp_send_json_success(['archived'=>$archive,'return_count'=>$count]);
+  }elseif($op==='delete_request'){
    global $wpdb;
    $group=self::request_key($t);
    if((int)($_POST['story']??0)!==(int)$t['story']||!hash_equals($group,(string)wp_unslash($_POST['request']??'')))wp_send_json_error(['message'=>'La demande a changé. Recharge la page.'],409);

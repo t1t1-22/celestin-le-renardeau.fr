@@ -112,3 +112,9 @@ ensure(!$releases::announces('reviewer','1.1','1.0'),'Minor release must stay si
 ensure($releases::announces('reviewer','2.0','1.1'),'Major reviewer release must announce');
 ensure(!$releases::announces('platform','2.0','1.1'),'Platform release must stay silent');
 echo "Review release policy: OK\n";
+
+ensure(!Celestin_Review_Tasks::request_archived([]),'Empty request archived');
+ensure(!Celestin_Review_Tasks::request_archived([['state'=>'done']]),'Received returns auto-archived');
+ensure(Celestin_Review_Tasks::request_archived([['state'=>'done','admin_archived'=>123],['state'=>'done','admin_archived'=>123]]),'Closed request missing');
+ensure(!Celestin_Review_Tasks::request_archived([['state'=>'done','admin_archived'=>123],['state'=>'todo']]),'New verification must reopen request');
+echo "Review archive policy: OK\n";

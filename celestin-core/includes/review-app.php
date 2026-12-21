@@ -436,6 +436,10 @@ elseif($page==='password'): if($admin): ?>
     $reset=is_string($_POST['reset']??null)?wp_unslash($_POST['reset']):'';
     $error=self::reset_password($reset);if(!self::reset_record($reset))$reset='';
    }
+   elseif($action==='ask_reading'&&$person&&self::account($person)){
+    $error=Celestin_Review_Tasks::ask_reading($person);
+    if(!$error){wp_safe_redirect(add_query_arg('reading_requested','1',self::url()),303);exit;}
+   }
    elseif($action==='change_password'&&$person)$error=self::change_password($person);
    elseif($action==='avatar'&&$person)self::change_avatar($person);
    elseif($action==='logout'&&$person){

@@ -243,7 +243,7 @@ final class Celestin_Review_Tasks {
    if(is_wp_error($tid)||!$tid||!add_post_meta($tid,self::META,wp_slash($task),true)){if(!is_wp_error($tid)&&$tid)wp_delete_post($tid,true);foreach($created as $old)wp_delete_post($old,true);wp_send_json_error(['message'=>'Envoi non enregistré.'],500);}
    $ids[]=(int)$tid;$created[]=(int)$tid;
   }$requests[]=['person'=>$person,'id'=>$ids[0],'count'=>count($ids),'deadline'=>$deadline];}
-  foreach($requests as &$r){$res=Celestin_Review_Push::send($r['person'],$requestTitle.' · '.$r['count'].' contenu(s) à vérifier.'.($r['deadline']?' ⏳ '.self::remaining($r['deadline']):''),$r['id'],'📖 Une nouvelle relecture !','new');$r['notified']=!empty($res[0]);}unset($r);
+  foreach($requests as &$r){if($r['person']===sanitize_key($_POST['reading_person']??''))self::resolve_reading_request($r['person'],sanitize_text_field(wp_unslash($_POST['reading_request']??'')));$res=Celestin_Review_Push::send($r['person'],$requestTitle.' · '.$r['count'].' contenu(s) à vérifier.'.($r['deadline']?' ⏳ '.self::remaining($r['deadline']):''),$r['id'],'📖 Une nouvelle relecture !','new');$r['notified']=!empty($res[0]);}unset($r);
   wp_send_json_success($requests);
  }
  static function send(): void {
@@ -660,6 +660,31 @@ let scheduled=false;const queue=()=>{if(scheduled)return;scheduled=true;requestA
   $paths=['audio'=>'<path d="M3 14v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="12" width="5" height="8" rx="2"/><rect x="16" y="12" width="5" height="8" rx="2"/>','activities'=>'<path d="M12 3a9 9 0 1 0 0 18h1.5a1.8 1.8 0 0 0 1.4-3c-.9-1 .1-2.5 1.4-2.5H18a3 3 0 0 0 3-3A9 9 0 0 0 12 3z"/><circle cx="7.5" cy="11" r=".7"/><circle cx="10" cy="7.5" r=".7"/><circle cx="14.5" cy="7.5" r=".7"/><circle cx="17.5" cy="11" r=".7"/>','social'=>'<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.5 6.8-4M8.6 13.5l6.8 4"/>','plus'=>'<path d="M12 5v14M5 12h14"/>','avatar'=>'<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m4 18 5-5 3 3 4-5 4 5"/>','lock'=>'<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>','phone'=>'<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>','stories'=>'<path d="M12 7c-3-3-6-3-10-2v15c4-1 7-1 10 2 3-3 6-3 10-2V5c-4-1-7-1-10 2zM12 7v15"/>','returns'=>'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>','readers'=>'<circle cx="9" cy="8" r="3"/><path d="M2 21v-2a7 7 0 0 1 14 0v2M17 5a3 3 0 0 1 0 6m5 10v-2a6 6 0 0 0-4-5"/>','appearance'=>'<circle cx="12" cy="12" r="5"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>','bell'=>'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>','profile'=>'<circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/>','home'=>'<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>','reviews'=>'<path d="m14 5 5 5M4 20l5-1 12-12a2.1 2.1 0 0 0-5-5L4 14z"/>','history'=>'<path d="M3 12a9 9 0 1 0 2.7-6.4L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/>'];
   return '<svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'.($paths[$key]??'').'</svg>';
  }
+ static function reading_request($person): array {
+  if(!isset(Celestin_Review_App::PEOPLE[$person])||!Celestin_Review_App::account($person)||Celestin_Review_App::disabled($person))return [];
+  $r=get_option(Celestin_Review_App::key('reading_request',$person),[]);return is_array($r)?$r:[];
+ }
+ static function pending_reading_requests(): array {
+  $out=[];foreach(Celestin_Review_App::PEOPLE as $person=>$name){$r=self::reading_request($person);if(($r['state']??'')==='pending')$out[$person]=$r;}return $out;
+ }
+ static function ask_reading($person): string {
+  if(Celestin_Review_App::session()!==$person||!Celestin_Review_App::account($person)||Celestin_Review_App::disabled($person))return 'Connexion requise.';
+  $key=Celestin_Review_App::key('reading_request',$person);$old=get_option($key,null);
+  if(is_array($old)&&($old['state']??'')==='pending')return 'Ta demande est déjà en attente.';
+  if(is_array($old)&&time()-(int)($old['date']??0)<60)return 'Une demande vient d’être enregistrée.';
+  $r=['id'=>wp_generate_uuid4(),'state'=>'pending','date'=>time()];
+  $ok=$old===null?add_option($key,$r,'',false):Celestin_Review_App::replace_record($key,$old,$r);
+  if(!$ok)return 'La demande a déjà été enregistrée ou a changé.';
+  Celestin_Review_Push::send('admin',Celestin_Review_App::full_name($person).' aimerait recevoir une nouvelle histoire à relire.',0,'Une nouvelle demande de relecture !','reading_request',$person);
+  return '';
+ }
+ static function resolve_reading_request($person,$id,$state='assigned'): bool {
+  if(!Celestin_Review_App::can_manage()||!in_array($state,['assigned','dismissed'],true))return false;
+  $old=self::reading_request($person);
+  if(($old['state']??'')!=='pending'||!hash_equals((string)($old['id']??''),(string)$id))return false;
+  $new=$old;$new['state']=$state;$new['handled']=time();
+  return Celestin_Review_App::replace_record(Celestin_Review_App::key('reading_request',$person),$old,$new);
+ }
  static function screen($person): void {
   $allTasks=self::list($person);$tasks=self::groups($allTasks);$taskId=absint($_GET['task']??0);$task=$taskId?self::get($taskId,$person):[];
   $view=sanitize_key($_GET['view']??'home');if(!in_array($view,['home','reviews','history','profile','notifications','avatar'],true))$view='home';
@@ -684,6 +709,10 @@ body[data-theme=dark]{color-scheme:dark;--paper:#202020;--card:#2c2c2c;--ink:#f4
 <?php else: $siblings=self::request_parts($task,$person);$stage=sanitize_key($_GET['stage']??'tasks');if(!empty($_GET['note']))$stage='step';if($stage==='step')self::detail($task,$siblings);else self::request_screen($task,$siblings,$stage);endif;elseif($view==='avatar'): $_GET['settings']='avatar';Celestin_Review_App::settings_page($person); elseif($view==='profile'): Celestin_Review_App::settings_page($person); elseif($view==='notifications'): ?><h2>Notifications</h2><?php Celestin_Review_Push::inbox($person); ?>
 <?php else:if($view==='home'): ?>
 <div class="rv-counts"><?php foreach(['todo'=>'À faire','working'=>'En cours','done'=>'Terminées'] as $k=>$label): ?><a href="<?php echo esc_url(add_query_arg(['view'=>$k==='done'?'history':'reviews','state'=>$k],$url)); ?>"><?php echo esc_html($label); ?><b><?php echo $counts[$k]; ?></b></a><?php endforeach; ?></div>
+<?php $readingRequest=self::reading_request($person);$waiting=($readingRequest['state']??'')==='pending'; ?>
+<div class="rv-reading-request" style="border:1px solid var(--edge);border-radius:12px;padding:14px;margin:16px 0;background:var(--card)">
+<div style="display:flex;align-items:center;gap:10px"><?php echo self::nav_icon('reviews'); ?><b>Envie d’une nouvelle relecture ?</b></div>
+<?php if($waiting): ?><p role="status" style="font-size:14px;margin:8px 0 0;color:var(--muted)">Ta demande a été envoyée à Élyse. En attente d’une nouvelle histoire.</p><?php else: ?><p style="font-size:14px;color:var(--muted);margin:7px 0">Fais signe à Élyse quand tu es disponible pour une nouvelle aventure.</p><form method="post" action="<?php echo esc_url($url); ?>" style="margin:0"><input type="hidden" name="review_action" value="ask_reading"><button type="submit" style="margin:4px 0 0">Ouvrir une demande de relecture</button></form><?php endif; ?></div>
 <?php endif;
 $state=sanitize_key($_GET['state']??'');$filtered=array_values(array_filter($tasks,static fn($t)=>$view==='history'?$t['state']==='done':(in_array($t['state'],['todo','working'],true)&&(!in_array($state,['todo','working'],true)||$t['state']===$state))));
 usort($filtered,static fn($a,$b)=>($a['deadline']?:PHP_INT_MAX)<=>($b['deadline']?:PHP_INT_MAX)?:$b['created']<=>$a['created']);

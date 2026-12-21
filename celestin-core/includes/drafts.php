@@ -1715,7 +1715,7 @@ final class Celestin_Drafts {
   if(!current_user_can('manage_options'))return;
   $activityView=($_GET['page']??'')===self::ACTIVITY_SLUG;$characterView=($_GET['page']??'')===self::CHARACTER_SLUG;
   $id=$activityView?0:absint($_GET['id']??0);$p=$id?self::get($id):null;
-  $tabs=['original'=>'Texte original','audio'=>'Adaptation audio','book'=>'Adaptation livre','illustrations'=>'Illustrations','activities'=>'Activités liées','progress'=>'Avancement global'];
+  $tabs=['original'=>'Texte original','audio'=>'Adaptation audio','book'=>'Adaptation livre','illustrations'=>'Illustrations','activities'=>'Activités liées','progress'=>'Relecteurs / Relectrices'];
   $tab=sanitize_key($_GET['tab']??'original');if(!isset($tabs[$tab]))$tab='original';
   $embedded=$activityView&&!empty($_GET['activity_modal']);
   echo '<div class="wrap cel-drafts'.($embedded?' draft-embedded-activity':'').'">';
@@ -2484,11 +2484,12 @@ body:has(.draft-embedded-activity) #wpcontent,body:has(.draft-embedded-activity)
   $projectEntries=array_values(array_filter($projectEntries,static function($e)use($estimateScope){$group=explode('/',$e['id']??'')[0];return match($estimateScope){'writing','audio','book'=>$group===$estimateScope,'illustrations'=>$group==='artwork'||str_starts_with($group,'ill-'),'activities'=>str_starts_with($group,'act-'),default=>true};}));
   echo '<div class="cel-estimate" data-project-estimate data-estimate-scope="'.esc_attr($estimateScope).'" data-entries="'.esc_attr(wp_json_encode($projectEntries)).'"></div>';
   {
-   $tabIcons=['original'=>'edit-page','audio'=>'headphones','book'=>'book-alt','illustrations'=>'format-image','activities'=>'art','info'=>'info-outline','history'=>'backup','progress'=>'chart-bar'];
+   $tabIcons=['original'=>'edit-page','audio'=>'headphones','book'=>'book-alt','illustrations'=>'format-image','activities'=>'art','info'=>'info-outline','history'=>'backup','progress'=>'groups'];
    echo '<nav class="nav-tab-wrapper draft-main-nav" aria-label="Sections de l’histoire">';
    foreach($tabs as $k=>$label)echo '<a class="nav-tab '.($tab===$k?'nav-tab-active':'').'" href="'.esc_url(self::url(['id'=>$id,'tab'=>$k])).'" data-story-tab="'.esc_attr($k).'"'.($tab===$k?' aria-current="page"':'').'><span class="dashicons dashicons-'.esc_attr($tabIcons[$k]??'admin-page').'" aria-hidden="true"></span><span>'.esc_html($label).'</span></a>';
    echo '</nav>';
   }
+  if($tab==='progress'){Celestin_Review_Center::render($p,$d);echo '</div>';return;}
   echo '<div class="draft-panel'.($tab==='audio'?' draft-audio-panel':($tab==='book'?' draft-audio-panel draft-book-panel':'')).'"><form id="cel-story-edit-form" method="post" data-autosave-url="'.esc_url(admin_url('admin-ajax.php','relative')).'" action="'.esc_url(admin_url('admin-post.php')).'">';
   wp_nonce_field('cel_draft_save');echo '<input type="hidden" name="draft_creation_token" value="'.esc_attr(wp_generate_uuid4()).'"><input type="hidden" name="audio_cover_creation_token" value="'.esc_attr(wp_generate_uuid4()).'"><input type="hidden" name="action" value="cel_draft_save"><input type="hidden" name="id" value="'.esc_attr($id).'"><input type="hidden" name="tab" value="'.esc_attr($tab).'"><input type="hidden" name="draft_subsection" value="'.esc_attr(sanitize_key($_GET['section']??'')).'">';
   if($tab==='original')echo '<div class="draft-stable-header is-writing">';

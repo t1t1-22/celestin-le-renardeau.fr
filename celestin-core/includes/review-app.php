@@ -20,6 +20,8 @@ final class Celestin_Review_App {
  static function key($kind,$person): string {return 'cel_review_'.$kind.'_'.$person;}
  static function digest($value): string {return hash_hmac('sha256',$value,wp_salt('auth'));}
  static function profiles(): array {return (array)get_option('cel_review_avatars',[]);}
+ static function name_fields($person): array { $v=get_option(self::key('display_name',$person),[]);$v=is_array($v)?$v:[];return ['first'=>trim((string)($v['first']??self::PEOPLE[$person]??'')),'last'=>trim((string)($v['last']??''))]; }
+ static function full_name($person): string { $n=self::name_fields($person);return trim($n['first'].' '.$n['last']); }
  static function avatar_choices($person): array {
   $out=[];
   $current=absint(self::profiles()[$person]??0);
@@ -355,6 +357,9 @@ final class Celestin_Review_App {
      delete_option(self::key('invite',$target));delete_option(self::key('session',$target));delete_option(self::key('reset',$target));Celestin_Review_Push::clear($target);$notice='Compte désactivé.';
     }elseif($action==='enable'){
      delete_option(self::key('disabled',$target));$notice='Compte réactivé.';
+    }elseif($action==='display_name'){
+     $first=mb_substr(sanitize_text_field(wp_unslash($_POST['first_name']??'')),0,80);$last=mb_substr(sanitize_text_field(wp_unslash($_POST['last_name']??'')),0,80);
+     if($first==='')$first=self::PEOPLE[$target];update_option(self::key('display_name',$target),['first'=>$first,'last'=>$last],false);$notice='Nom du relecteur enregistré.';
     }elseif($action==='avatar'){
      $id=absint($_POST['avatar']??0);$avatars=self::profiles();
      if(!$id||wp_attachment_is_image($id)){$avatars[$target]=$id;update_option('cel_review_avatars',$avatars,false);$notice='Vignette enregistrée.';}
@@ -372,7 +377,7 @@ final class Celestin_Review_App {
    $session=get_option(self::key('session',$person),[]);$invite=get_option(self::key('invite',$person),[]);
    $account=self::account($person);$disabled=self::disabled($person);
    $connected=!$disabled&&is_array($session)&&($session['expires']??0)>time()&&hash_equals((string)($account['version']??''),(string)($session['version']??''));$pending=is_array($invite)&&($invite['expires']??0)>time();
-   echo '<section style="background:white;border:1px solid #e6d9cd;border-radius:12px;padding:18px"><div style="display:flex;gap:12px;align-items:center">'.self::avatar($person).'<div><h2 style="margin:0">'.esc_html($name).'</h2><p style="margin:4px 0">'.($connected?'Téléphone autorisé':'Aucun téléphone autorisé').'</p></div></div><p>'.($pending?'Invitation en cours':'Aucune invitation active').'</p>';
+   echo '<section style="background:white;border:1px solid #e6d9cd;border-radius:12px;padding:18px"><div style="display:flex;gap:12px;align-items:center">'.self::avatar($person).'<div><h2 style="margin:0">'.esc_html(self::full_name($person)).'</h2><p style="margin:4px 0">'.($connected?'Téléphone autorisé':'Aucun téléphone autorisé').'</p></div></div><p>'.($pending?'Invitation en cours':'Aucune invitation active').'</p>';
    echo '<p>'.($disabled?'Compte désactivé':($account?'Compte créé · '.esc_html($account['email']):'Compte à créer')).'</p>';
    $actions=['revoke'=>'Révoquer le téléphone'];
    if(!$account&&!$disabled)$actions=['invite'=>'Générer un code']+$actions;
@@ -380,6 +385,7 @@ final class Celestin_Review_App {
    foreach($actions as $action=>$label){
     echo '<form method="post" style="display:inline-block;margin:4px 5px 4px 0">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><button class="button '.($action==='invite'?'button-primary':'').'" name="cel_review_action" value="'.esc_attr($action).'">'.esc_html($label).'</button></form>';
    }
+   $names=self::name_fields($person);echo '<form method="post" style="margin-top:14px;display:grid;gap:6px">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><label>Prénom <input type="text" name="first_name" maxlength="80" value="'.esc_attr($names['first']).'" required></label><label>Nom <input type="text" name="last_name" maxlength="80" value="'.esc_attr($names['last']).'"></label><button class="button" name="cel_review_action" value="display_name">Enregistrer le nom</button></form>';
    echo '<form method="post" style="margin-top:14px" class="cel-review-avatar-form">'.wp_nonce_field('cel_review_admin','_wpnonce',true,false).'<input type="hidden" name="person" value="'.esc_attr($person).'"><input type="hidden" name="avatar" value="'.absint(self::profiles()[$person]??0).'"><button type="button" class="button cel-review-pick">Choisir une vignette</button> <button type="button" class="button cel-review-clear">Retirer</button> <button class="button" name="cel_review_action" value="avatar">Enregistrer</button><span class="cel-review-preview" style="display:block;margin-top:8px"></span></form></section>';
   }
   echo '</div><p>Un téléphone actif par profil. La connexion est renouvelée automatiquement lors de l’utilisation. Un compte créé se reconnecte avec son e-mail et son mot de passe. Désactive le compte pour bloquer toute reconnexion. Les notifications se gèrent dans le menu Notifications et les vérifications dans Demandes et retours.</p></div>';

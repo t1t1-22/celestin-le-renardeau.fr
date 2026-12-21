@@ -34,3 +34,10 @@ ensure(!Celestin_Review_Tasks::request_sent([['state'=>'working','reviewed_at'=>
 ensure(Celestin_Review_Tasks::all_steps_done([['state'=>'working','reviewed_at'=>123],['state'=>'done']]),'Completed steps not detected');
 ensure(!Celestin_Review_Tasks::all_steps_done([['state'=>'todo']]),'Incomplete request accepted');
 ensure(Celestin_Review_Tasks::request_sent([['state'=>'done'],['state'=>'done']]),'Published request not detected');
+
+function wp_strip_all_tags($s){return strip_tags($s);}
+ensure(Celestin_Review_Tasks::book_summary(['summary'=>'Résumé commun','book_workspace'=>['backtext'=>'Autre texte']])==='Résumé commun','Book review must use shared summary');
+ensure(Celestin_Review_Tasks::book_summary(['book_workspace'=>['backtext'=>'Quatrième']])==='Quatrième','Legacy summary fallback missing');
+ensure(Celestin_Review_Tasks::book_summary([])==='','Empty summary marked available');
+ensure(Celestin_Review_Tasks::request_title(['title'=>'Histoire','request_title'=>'Relecture finale'])==='Relecture finale','Custom request title missing');
+ensure(Celestin_Review_Tasks::request_title(['title'=>'Histoire'])==='Histoire','Legacy title missing');

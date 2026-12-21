@@ -302,7 +302,7 @@ final class Celestin_Audio_Studio {
   :is(#cel-audio-studio,#cel-audio-setup) .cs-title-warning{color:#a02f2f;font-size:10px;font-weight:600}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-title-warning[hidden]{display:none!important}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-list:not([hidden]){margin-top:8px}
-  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-name{flex:0 1 140px;width:140px;min-width:100px;max-width:100%}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-name{flex:0 1 140px;width:140px;min-width:100px;max-width:100%;font-size:inherit;font-weight:600;line-height:1.35;padding:4px 3px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=true]{background:#fff5f2;border-radius:6px}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=true] span{color:#a02f2f;font-weight:600}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-sources-blocked{background:#fffaf4;border:1px dashed #e2c7af;color:var(--cs-ink)}

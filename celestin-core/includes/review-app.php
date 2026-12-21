@@ -234,10 +234,11 @@ final class Celestin_Review_App {
   header('Referrer-Policy: same-origin');
   header('Cache-Control: private, no-store, max-age=0',true);
   if(!is_ssl()){status_header(403);header('Content-Type: text/plain; charset=UTF-8');echo 'Connexion HTTPS requise.';exit;}
-  if($part==='manifest.webmanifest'){
+  if(in_array($part,['manifest.webmanifest','gestion/manifest.webmanifest'],true)){
+   $adminManifest=$part==='gestion/manifest.webmanifest';$start=$adminManifest?$base.'gestion/':$base;
    header('Content-Type: application/manifest+json; charset=UTF-8');
    $icons=[];foreach([192,512] as $n)$icons[]=['src'=>get_site_icon_url($n,self::url('icon-'.$n.'.png')),'sizes'=>$n.'x'.$n,'type'=>'image/png'];
-   echo wp_json_encode(['id'=>$base,'name'=>'Célestin','short_name'=>'Célestin','start_url'=>$base,'scope'=>$base,'display'=>'standalone','background_color'=>'#fff9f1','theme_color'=>'#75421f','lang'=>'fr','icons'=>$icons],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;
+   echo wp_json_encode(['id'=>$start,'name'=>$adminManifest?'Célestin — Gestion':'Célestin','short_name'=>$adminManifest?'Mes relectures':'Célestin','start_url'=>$start,'scope'=>$start,'display'=>'standalone','background_color'=>'#fff9f1','theme_color'=>'#75421f','lang'=>'fr','icons'=>$icons],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;
   }
   if($part==='sw.js'){
    header('Content-Type: application/javascript; charset=UTF-8');
@@ -245,11 +246,11 @@ final class Celestin_Review_App {
    Celestin_Review_Push::worker();exit;
   }
   if(preg_match('/^icon-(180|192|512)\.png$/D',$part,$m)){self::icon((int)$m[1]);exit;}
+  if($part==='gestion'){wp_safe_redirect(self::url('gestion/'),302);exit;}
+  if($part==='gestion/'){add_action('init',[self::class,'management'],50);return;}
   if($part==='push'){Celestin_Review_Push::api(self::session());exit;}
   if($part==='task'){Celestin_Review_Tasks::api(self::session());exit;}
-  if($part==='attachment'){Celestin_Review_Tasks::attachment_route(self::session());exit;}
-  if($part==='page-image'){Celestin_Review_Tasks::page_route(self::session());exit;}
-  if($part==='media'){header('X-Frame-Options: SAMEORIGIN',true);Celestin_Review_Tasks::media_route(self::session());exit;}
+  if(in_array($part,['attachment','page-image','media'],true)){add_action('init',static function()use($part){if($part==='attachment')Celestin_Review_Tasks::attachment_route(self::session());if($part==='page-image')Celestin_Review_Tasks::page_route(self::session());header('X-Frame-Options: SAMEORIGIN',true);Celestin_Review_Tasks::media_route(self::session());exit;},50);return;}
   if($part!==''){status_header(404);header('Content-Type: text/plain; charset=UTF-8');echo 'Page introuvable.';exit;}
   $error='';$notice='';$person=self::session();
   $reset=is_string($_GET['reset']??null)?wp_unslash($_GET['reset']):'';
@@ -279,6 +280,12 @@ final class Celestin_Review_App {
   header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
   header('Content-Type: text/html; charset=UTF-8');self::screen($person,$error,$notice,$reset);exit;
  }
+ static function management(): void {
+  if(!is_user_logged_in()){wp_safe_redirect(wp_login_url(self::url('gestion/')));exit;}
+  if(!current_user_can('manage_options')){status_header(403);echo 'Accès administratrice requis.';exit;}
+  require_once __DIR__.'/review-center.php';
+  Celestin_Review_Center::management();exit;
+ }
  static function icon($size): void {
   // Neutral fallback until an official WordPress site icon is configured.
   $im=imagecreatetruecolor($size,$size);$bg=imagecolorallocate($im,250,234,217);$ink=imagecolorallocate($im,117,66,31);
@@ -302,7 +309,7 @@ final class Celestin_Review_App {
 <style>
 *{box-sizing:border-box}body{margin:0;background:#fff9f1;color:#4e3527;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}main{max-width:520px;margin:auto;padding:calc(30px + env(safe-area-inset-top)) 22px calc(28px + env(safe-area-inset-bottom))}header{display:flex;align-items:center;gap:14px;margin-bottom:34px}header img{width:64px;height:64px;border-radius:17px}h1{font-size:23px;line-height:1.2;margin:0;color:#75421f}h2{font-size:22px;margin:0 0 12px;color:#75421f}p{margin:8px 0 16px}.sub{color:#806957;font-size:14px}.panel{background:#fff;border:1px solid #e8d9c9;border-radius:17px;padding:22px;margin:18px 0}label{display:block;font-weight:600;margin-bottom:8px}input,button{width:100%;font:inherit;border-radius:10px;padding:13px;border:1px solid #d5c1ad}input{font-size:16px;background:#fffcf8;margin-bottom:12px}#code{letter-spacing:1px;text-transform:uppercase}.success{color:#35623c}details summary{cursor:pointer;color:#75421f;font-weight:600}details form{margin-top:12px}button{background:#75421f;color:white;font-weight:600;margin-top:12px;border-color:#75421f;cursor:pointer}.secondary{background:transparent;color:#75421f}.error{color:#a1272b}.profile{display:flex;align-items:center;gap:13px;margin:10px 0}.empty{text-align:center;padding:24px 12px}.empty b{display:block;font-size:19px;color:#75421f}.install{font-size:14px;color:#705542}.install strong{display:block;margin-bottom:6px}#install{position:relative;padding-right:66px}#install[hidden]{display:none!important}#install-dismiss{position:absolute;top:9px;right:9px;width:44px;height:44px;display:grid;place-items:center;margin:0;padding:0;border:0;border-radius:9px;background:transparent;color:var(--ink,#705542);font-size:26px;line-height:1}#install-dismiss:focus-visible{outline:2px solid var(--green,#75421f);outline-offset:1px}#install-dismiss:hover{background:var(--soft,#f4e3d1)}footer{font-size:12px;color:#806957;text-align:center;margin-top:26px}
 </style></head><body><main>
-<header><img alt="" src="<?php echo esc_url($icon); ?>"><div><h1>Célestin le renardeau</h1><div class="sub">Espace privé de relecture</div></div></header>
+<?php if(!$person||!self::account($person)): ?><header><img alt="" src="<?php echo esc_url($icon); ?>"><div><h1>Célestin le renardeau</h1><div class="sub">Espace privé de relecture</div></div></header><?php endif; ?>
 <?php if($error): ?><p role="alert" class="error"><?php echo esc_html($error); ?></p><?php endif; ?>
 <?php if($notice): ?><p role="status" class="success"><?php echo esc_html($notice); ?></p><?php endif; ?>
 <?php if($reset): ?>
@@ -327,7 +334,7 @@ final class Celestin_Review_App {
 <?php if(!$person||!self::account($person)||(!isset($_GET['task'])&&($_GET['view']??'home')==='home')): ?>
 <section id="install" class="panel install"><button type="button" id="install-dismiss" aria-label="Masquer les instructions d’installation" title="Masquer">×</button><strong>Installer sur iPhone</strong>Ouvre cette page dans Safari, touche Partager puis « Sur l'écran d'accueil ». Ouvre ensuite l'icône Célestin. Il est préférable de saisir le code depuis cette icône.</section>
 <?php endif; ?>
-<footer>Accès réservé · Célestin le renardeau</footer></main>
+<?php if(!$person): ?><p><a href="<?php echo esc_url(self::url('gestion/')); ?>">Accès administratrice</a></p><?php endif; ?><footer>Accès réservé</footer></main>
 <script>(()=>{const code=document.getElementById('code');const match=location.hash.match(/^#invite=([A-F0-9]{4}(?:-[A-F0-9]{4}){3})$/i);if(code&&match){code.value=match[1].toUpperCase();const details=code.closest('details');if(details)details.open=true;code.scrollIntoView({block:'center'});history.replaceState(null,'',location.pathname+location.search);}})();</script><script>(()=>{const banner=document.getElementById('install');if(!banner)return;const key='cel-review-install-dismissed';const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;let dismissed=false;try{dismissed=localStorage.getItem(key)==='1';}catch(e){}banner.hidden=!!(standalone||dismissed);document.getElementById('install-dismiss').addEventListener('click',()=>{banner.hidden=true;try{localStorage.setItem(key,'1');}catch(e){}});})();if('serviceWorker'in navigator)navigator.serviceWorker.register(<?php echo wp_json_encode(self::url('sw.js')); ?>).catch(()=>{});</script></body></html>
 <?php
  }

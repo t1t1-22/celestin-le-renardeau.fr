@@ -302,6 +302,20 @@ final class Celestin_Review_App {
   $image=$id&&wp_attachment_is_image($id)?wp_get_attachment_image($id,'thumbnail',false,['alt'=>'','style'=>'width:'.$size.'px;height:'.$size.'px;object-fit:cover;border-radius:50%;']):'';
   return $image?:'<span class="review-avatar" style="display:inline-grid;place-items:center;width:'.$size.'px;height:'.$size.'px;border-radius:50%;background:#f4e3d1;color:#75421f;font-size:24px;font-weight:700">'.esc_html(substr(self::PEOPLE[$person],0,1)).'</span>';
  }
+ static function fox_footer(): void {
+  // Same silhouette and colors as the creative workshop's sidebar footer.
+  ?>
+  <style>
+  .cel-review-fox-footer{display:block;width:min(100%,520px);margin:26px auto 0;padding:0;line-height:0;pointer-events:none}
+  .cel-review-fox-footer svg{display:block;width:100%;height:auto}
+  body :is(.rv-nav,.rm-nav),body[data-theme] :is(.rv-nav,.rm-nav){background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%);border-top:1px solid #d89c50;box-shadow:0 -3px 12px #75421f14}
+  body :is(.rv-nav,.rm-nav) a,body[data-theme] :is(.rv-nav,.rm-nav) a{color:#59391f;border-radius:10px}
+  body :is(.rv-nav,.rm-nav) a[aria-current=page],body[data-theme] :is(.rv-nav,.rm-nav) a[aria-current=page]{color:#493126;background:#fff9f155;font-weight:700}
+  body :is(.rv-nav,.rm-nav) a:focus-visible{outline:2px solid #75421f;outline-offset:-2px}
+  </style>
+  <footer class="cel-review-fox-footer" aria-hidden="true"><svg viewBox="0 0 1532 476" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><defs><linearGradient id="cel-review-fox-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F5C06A"/><stop offset="100%" stop-color="#F4A552"/></linearGradient></defs><path fill="url(#cel-review-fox-gradient)" d="M0 390 Q48 372 86 345 C40 260 27 72 67 48 Q82 36 123 58 C245 104 369 179 483 250 L529 238 Q453 177 532 197 L606 219 Q527 132 600 169 L697 208 Q634 99 695 142 C757 178 810 217 866 238 C960 146 1094 73 1214 46 Q1252 35 1270 65 C1328 171 1297 282 1248 345 Q1313 393 1388 410 L1532 410 V476 H0Z"/></svg></footer>
+  <?php
+ }
  static function screen($person,$error,$notice='',$reset=''): void {
   $icon=get_site_icon_url(180,self::url('icon-180.png'));
   ?>
@@ -336,7 +350,7 @@ final class Celestin_Review_App {
 <?php if(!$person||!self::account($person)||(!isset($_GET['task'])&&($_GET['view']??'home')==='home')): ?>
 <section id="install" class="panel install"><button type="button" id="install-dismiss" aria-label="Masquer les instructions d’installation" title="Masquer">×</button><strong>Installer sur iPhone</strong>Ouvre cette page dans Safari, touche Partager puis « Sur l'écran d'accueil ». Ouvre ensuite l'icône Célestin. Il est préférable de saisir le code depuis cette icône.</section>
 <?php endif; ?>
-<?php if(!$person): ?><p><a href="<?php echo esc_url(self::url('gestion/')); ?>">Accès administratrice</a></p><?php endif; ?><footer>Accès réservé</footer></main>
+<?php if(!$person): ?><p><a href="<?php echo esc_url(self::url('gestion/')); ?>">Accès administratrice</a></p><?php endif; ?><?php self::fox_footer(); ?></main>
 <script>(()=>{const code=document.getElementById('code');const match=location.hash.match(/^#invite=([A-F0-9]{4}(?:-[A-F0-9]{4}){3})$/i);if(code&&match){code.value=match[1].toUpperCase();const details=code.closest('details');if(details)details.open=true;code.scrollIntoView({block:'center'});history.replaceState(null,'',location.pathname+location.search);}})();</script><script>(()=>{const banner=document.getElementById('install');if(!banner)return;const key='cel-review-install-dismissed';const standalone=window.navigator.standalone||matchMedia('(display-mode: standalone)').matches;let dismissed=false;try{dismissed=localStorage.getItem(key)==='1';}catch(e){}banner.hidden=!!(standalone||dismissed);document.getElementById('install-dismiss').addEventListener('click',()=>{banner.hidden=true;try{localStorage.setItem(key,'1');}catch(e){}});})();if('serviceWorker'in navigator)navigator.serviceWorker.register(<?php echo wp_json_encode(self::url('sw.js')); ?>).catch(()=>{});</script></body></html>
 <?php
  }

@@ -976,6 +976,8 @@ require_once __DIR__ . '/includes/town.php';
 require_once __DIR__ . '/includes/organisation.php';
 require_once __DIR__ . '/includes/drafts.php';
 require_once __DIR__ . '/includes/social-studio.php';
+require_once __DIR__ . '/includes/review-app.php';
+Celestin_Review_App::init();
 
 /* Autosave only explicitly supported admin settings forms; never autosubmit publication or deletion. */
 add_action('admin_footer',static function(){

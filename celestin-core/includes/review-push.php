@@ -130,6 +130,34 @@ final class Celestin_Review_Push {
   $encrypted=openssl_encrypt($payload."\x02",'aes-128-gcm',$cek,OPENSSL_RAW_DATA,$nonce,$tag,'',16);
   return is_string($encrypted)?$salt.pack('N',4096).chr(65).$server.$encrypted.$tag:'';
  }
+ static function inbox_key($person,$record=[]): string {
+  if($person==='admin')return 'cel_review_alerts_admin_'.(int)($record['user']??get_current_user_id());
+  $account=Celestin_Review_App::account($person);
+  return 'cel_review_alerts_'.$person.'_'.substr(hash('sha256',(string)($account['version']??'')),0,20);
+ }
+ static function log_alert($person,$record,$message,$task,$title,$event,$note): void {
+  if($message==='')return;
+  $key=self::inbox_key($person,$record);$entry=['title'=>$title,'message'=>$message,'task'=>(int)$task,'event'=>$event,'note'=>$note,'date'=>time()];
+  for($i=0;$i<4;$i++){$old=get_option($key,null);$next=array_slice(array_merge([$entry],is_array($old)?$old:[]),0,50);if($old===null){if(add_option($key,$next,'',false))return;}elseif(Celestin_Review_App::replace_record($key,$old,$next))return;}
+ }
+ static function inbox($person): void {
+  $record=self::record($person);$admin=$person==='admin';if($admin&&((int)($record['user']??0)!==get_current_user_id()))$record=[];
+  $alerts=$record?get_option(self::inbox_key($person,$record),[]):[];
+  $alerts=is_array($alerts)?$alerts:[];
+  echo '<div class="cel-alert-list">';
+  if(!$alerts)echo '<p>Pas de notifications pour le moment.</p>';
+  foreach($alerts as $alert){$url=Celestin_Review_App::url($admin?'gestion/':'');if($admin)$url=add_query_arg('view','returns',$url);elseif(!empty($alert['task']))$url=add_query_arg('task',(int)$alert['task'],$url);if(!$admin&&!empty($alert['note']))$url=add_query_arg('note',$alert['note'],$url);
+   echo '<a class="cel-alert-row" href="'.esc_url($url).'">'.Celestin_Review_Tasks::nav_icon('bell').'<span><strong>'.esc_html($alert['title']).'</strong><span>'.esc_html($alert['message']).'</span><small>'.esc_html(wp_date('d/m/Y H:i',$alert['date'])).'</small></span><span aria-hidden="true">›</span></a>';
+  }echo '</div><style>.cel-alert-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--edge,#ddd);color:inherit;text-decoration:none}.cel-alert-row>span:nth-child(2){flex:1;min-width:0}.cel-alert-row strong,.cel-alert-row small,.cel-alert-row>span:nth-child(2)>span{display:block}.cel-alert-row small{opacity:.8}.cel-alert-row>svg{flex:none;color:#e98932}</style>';
+ }
+ static function appearance($admin=false): void {
+  $key=$admin?'cel-review-admin-theme':'cel-review-theme';
+  ?>
+  <details class="cel-appearance"><summary><?php echo Celestin_Review_Tasks::nav_icon('appearance'); ?> Apparence</summary><div role="group" aria-label="Thème"><?php foreach(['light'=>'Clair','dark'=>'Sombre'] as $value=>$label): ?><button type="button" data-profile-theme="<?php echo esc_attr($value); ?>"><?php echo esc_html($label); ?></button><?php endforeach; ?></div></details>
+  <style>.cel-appearance{margin:12px 0;padding:14px;border:1px solid var(--edge,#eadfd3);border-radius:10px}.cel-appearance summary{display:flex;align-items:center;gap:10px;cursor:pointer;font-weight:600;color:inherit}.cel-appearance>div{display:flex;gap:8px;margin-top:12px}.cel-appearance button{flex:1;width:auto;margin:0;padding:8px 12px;border:1px solid var(--edge,#ddd);border-radius:8px;color:inherit;background:transparent}.cel-appearance button[aria-pressed=true]{background:#e98932;color:#292929;border-color:#e98932}</style>
+  <script>(()=>{const key=<?php echo wp_json_encode($key); ?>,buttons=document.querySelectorAll('[data-profile-theme]');function sync(){let theme='light';try{theme=localStorage.getItem(key)||'light'}catch(e){}buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.profileTheme===theme)))}buttons.forEach(b=>b.onclick=()=>{document.body.dataset.theme=b.dataset.profileTheme;try{localStorage.setItem(key,b.dataset.profileTheme)}catch(e){}sync()});sync()})();</script>
+  <?php
+ }
  static function send($person,$message='',$task=0,$title='🦊 Des nouvelles de Célestin !',$event='review',$note=''): array {
   $r=self::record($person);if(!$r)return [false,'Active d’abord les notifications depuis le téléphone.'];
   if($message===''){
@@ -153,7 +181,7 @@ final class Celestin_Review_Push {
    Celestin_Review_App::consume(Celestin_Review_App::key('push',$person),$r);
    return [false,'Abonnement expiré : réactive les notifications sur le téléphone.'];
   }
-  if($status>=200&&$status<300)return [true,'Notification de test acceptée par le service push. Vérifie le téléphone.'];
+  if($status>=200&&$status<300){self::log_alert($person,$r,$message,$task,$title,$event,$note);return [true,'Notification acceptée par le service push.'];}
   return [false,'Service push : envoi refusé (HTTP '.(int)$status.').'];
  }
  static function worker($admin=false): void {

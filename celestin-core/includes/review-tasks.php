@@ -148,13 +148,13 @@ final class Celestin_Review_Tasks {
   $tid=wp_insert_post(wp_slash(['post_type'=>self::TYPE,'post_status'=>'private','post_title'=>$story->post_title.' — '.self::LABELS[$kind]]),true);
   if(is_wp_error($tid)||!$tid)wp_send_json_error(['message'=>'Création impossible.'],500);
   if(!add_post_meta($tid,self::META,wp_slash($task),true)){wp_delete_post($tid,true);wp_send_json_error(['message'=>'Enregistrement impossible.'],500);}
-  $message='Une nouvelle relecture t’attend'.($deadline?' · '.self::remaining($deadline):'').'.';
-  $result=Celestin_Review_Push::send($person,$message,(int)$tid);
+  $message='Une nouvelle aventure t’attend ! Prêt à donner ton avis ?'.($deadline?' ⏳ '.self::remaining($deadline).'.':'');
+  $result=Celestin_Review_Push::send($person,$message,(int)$tid,'📖 Une nouvelle relecture !','new');
   wp_send_json_success(['id'=>$tid,'message'=>'Envoyé à '.Celestin_Review_App::PEOPLE[$person].'. '.($result[0]?'Notification envoyée.':'Demande enregistrée ; notification non confirmée.')]);
  }
  static function reminder_message($tasks): string {
   $count=count($tasks);$deadlines=array_values(array_filter(array_column($tasks,'deadline')));$deadline=$deadlines?min($deadlines):0;
-  return $count.' relecture'.($count>1?'s':'').' à terminer'.($deadline?' · '.self::remaining($deadline):'').'.';
+  return 'Il te reste '.$count.' relecture'.($count>1?'s':'').' à terminer. Célestin compte sur toi !'.($deadline?' ⏳ '.self::remaining($deadline).'.':'');
  }
  static function remind(): void {
   $local=new DateTimeImmutable('now',new DateTimeZone('Europe/Paris'));
@@ -168,7 +168,7 @@ final class Celestin_Review_Tasks {
    if(!$tasks)continue;
    // Atomic per-day claim; at most one reminder attempt per profile and date.
    if($old===''){if(!add_option($key,$day,'',false))continue;}elseif(!Celestin_Review_App::replace_record($key,$old,$day))continue;
-   Celestin_Review_Push::send($person,self::reminder_message($tasks),count($tasks)===1?$tasks[0]['id']:0);
+   Celestin_Review_Push::send($person,self::reminder_message($tasks),count($tasks)===1?$tasks[0]['id']:0,'🌿 Un petit rappel de Célestin','reminder');
   }
  }
  static function client_task($t): array {
@@ -214,7 +214,7 @@ final class Celestin_Review_Tasks {
    $new['grade']=$grade;$new['verdict']=$verdict;$new['general']=mb_substr(sanitize_textarea_field(wp_unslash($_POST['general']??'')),0,4000);$new['state']='done';$new['finished']=time();
   }elseif($action!=='start')wp_send_json_error(['message'=>'Action invalide.'],400);
   if($new!==$t&&!self::store($id,$t,$new))wp_send_json_error(['message'=>'La relecture a changé. Recharge la page.'],409);
-  if(in_array($action,['finish','reply'],true))Celestin_Review_Push::send('elyse',$action==='finish'?'Une relecture est terminée.':'Un relecteur a répondu à ton commentaire.',0);
+  if(in_array($action,['finish','reply'],true))Celestin_Review_Push::send('elyse',$action==='finish'?Celestin_Review_App::PEOPLE[$person].' a terminé une relecture. Découvre ses retours !':Celestin_Review_App::PEOPLE[$person].' a répondu à ton commentaire.',0,$action==='finish'?'✨ Une relecture est terminée !':'💬 Un nouveau message !',$action==='finish'?'finished':'reply');
   wp_send_json_success(['task'=>self::client_task($new)]);
  }
  static function media_route($person): void {
@@ -302,7 +302,7 @@ final class Celestin_Review_Tasks {
    }unset($c);if(!$found)wp_send_json_error(['message'=>'Commentaire introuvable.'],404);
   }
   if($new!==$t&&!self::store($id,$t,$new))wp_send_json_error(['message'=>'Le retour a changé. Actualise la page.'],409);
-  if($op==='reply')Celestin_Review_Push::send($t['person'],'Une réponse de l’administratrice t’attend.',(int)$id);
+  if($op==='reply')Celestin_Review_Push::send($t['person'],'Elyse a répondu à ton commentaire. Viens découvrir sa réponse !',(int)$id,'💬 Un petit mot d’Elyse','reply');
   wp_send_json_success(self::row_data($new));
  }
  static function admin_editor(): void {

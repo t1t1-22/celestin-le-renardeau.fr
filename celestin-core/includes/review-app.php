@@ -235,7 +235,7 @@ final class Celestin_Review_App {
   if($part==='manifest.webmanifest'){
    header('Content-Type: application/manifest+json; charset=UTF-8');
    $icons=[];foreach([192,512] as $n)$icons[]=['src'=>get_site_icon_url($n,self::url('icon-'.$n.'.png')),'sizes'=>$n.'x'.$n,'type'=>'image/png'];
-   echo wp_json_encode(['id'=>$base,'name'=>'Célestin — Relecture','short_name'=>'Célestin','start_url'=>$base,'scope'=>$base,'display'=>'standalone','background_color'=>'#fff9f1','theme_color'=>'#75421f','lang'=>'fr','icons'=>$icons],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;
+   echo wp_json_encode(['id'=>$base,'name'=>'Célestin','short_name'=>'Célestin','start_url'=>$base,'scope'=>$base,'display'=>'standalone','background_color'=>'#fff9f1','theme_color'=>'#75421f','lang'=>'fr','icons'=>$icons],JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE);exit;
   }
   if($part==='sw.js'){
    header('Content-Type: application/javascript; charset=UTF-8');

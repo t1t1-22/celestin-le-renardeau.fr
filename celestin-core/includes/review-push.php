@@ -122,7 +122,7 @@ final class Celestin_Review_Push {
   $encrypted=openssl_encrypt($payload."\x02",'aes-128-gcm',$cek,OPENSSL_RAW_DATA,$nonce,$tag,'',16);
   return is_string($encrypted)?$salt.pack('N',4096).chr(65).$server.$encrypted.$tag:'';
  }
- static function send($person,$message='',$task=0): array {
+ static function send($person,$message='',$task=0,$title='🦊 Des nouvelles de Célestin !',$event='review'): array {
   $r=self::record($person);if(!$r)return [false,'Active d’abord les notifications depuis le téléphone.'];
   if($message===''){
    $rate='cel_review_push_test_'.$person;
@@ -133,7 +133,7 @@ final class Celestin_Review_Push {
   if(!$auth)return [false,'Clés Web Push indisponibles.'];
   $headers=['Authorization'=>$auth,'TTL'=>$message!==''?'3600':'300','Urgency'=>'high'];$body='';
   if($message!==''){
-   $body=self::encrypt($r,wp_json_encode(['body'=>$message,'task'=>absint($task)],JSON_UNESCAPED_UNICODE));
+   $body=self::encrypt($r,wp_json_encode(['body'=>$message,'task'=>absint($task),'title'=>$title,'event'=>$event],JSON_UNESCAPED_UNICODE));
    if($body==='')return [false,'Rouvre l’application pour actualiser les notifications de cet appareil.'];
    $headers['Content-Encoding']='aes128gcm';$headers['Content-Type']='application/octet-stream';
   }
@@ -154,7 +154,7 @@ final class Celestin_Review_Push {
   echo <<<'JS'
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('push',e=>{let p=null;try{p=e.data?.json()||null;}catch(_){}const id=Number(p?.task)||0;const body=typeof p?.body==='string'?p.body:'Ton espace relecture est bien connecté !';e.waitUntil(self.registration.showNotification(p?'Célestin — Relecture':'Célestin — Test de notification',{body,icon:ICON,tag:p?(id?'celestin-task-'+id:'celestin-reminder'):'celestin-review-test',data:{task:id}}));});
+self.addEventListener('push',e=>{let p=null;try{p=e.data?.json()||null;}catch(_){}const id=Number(p?.task)||0;const title=typeof p?.title==='string'?p.title:(p?'🦊 Des nouvelles de Célestin !':'🦊 Coucou, tout fonctionne !');const body=typeof p?.body==='string'?p.body:'Les notifications sont activées. À très vite pour de nouvelles aventures !';const kind=['new','reminder','finished','reply','review'].includes(p?.event)?p.event:'review';e.waitUntil(self.registration.showNotification(title,{body,icon:ICON,tag:p?(id?'celestin-task-'+id+'-'+kind:'celestin-'+kind):'celestin-review-test',data:{task:id}}));});
 self.addEventListener('notificationclick',e=>{e.notification.close();const target=new URL(APP),id=Number(e.notification.data?.task)||0;if(id>0)target.searchParams.set('task',String(id));e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const w of windows){if(w.url.startsWith(APP)){await w.navigate(target.href);await w.focus();return;}}await self.clients.openWindow(target.href);})());});
 JS;
  }

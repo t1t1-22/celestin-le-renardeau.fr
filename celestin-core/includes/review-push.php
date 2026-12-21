@@ -30,6 +30,7 @@ final class Celestin_Review_Push {
  }
  static function record($person): array {
   $key=Celestin_Review_App::key('push',$person);$r=get_option($key,[]);
+  if($person==='admin')return is_array($r)&&!empty($r['user'])&&user_can((int)$r['user'],'manage_options')&&self::endpoint($r['endpoint']??null)&&!empty($r['p256dh'])&&!empty($r['auth'])?$r:[];
   $s=get_option(Celestin_Review_App::key('session',$person),[]);
   $a=Celestin_Review_App::account($person);
   if(Celestin_Review_App::disabled($person)||!$a||!is_array($s)||empty($s['hash'])||!is_array($r)||!self::endpoint($r['endpoint']??null)||!hash_equals((string)$s['hash'],(string)($r['session']??''))||!hash_equals((string)$a['version'],(string)($r['version']??'')))return [];
@@ -41,6 +42,13 @@ final class Celestin_Review_Push {
   if(!self::endpoint($endpoint)||!wp_http_validate_url($endpoint))return false;
   $pk=self::unb64($public);$ak=self::unb64($auth);
   if(strlen($pk)!==65||$pk[0]!=="\x04"||strlen($ak)!==16||!self::peer($pk))return false;
+  if($person==='admin'){
+   if(!current_user_can('manage_options'))return false;
+   foreach(Celestin_Review_App::PEOPLE as $other=>$name){$existing=self::record($other);if($existing&&hash_equals($existing['endpoint'],$endpoint))return false;}
+   $key=Celestin_Review_App::key('push','admin');$old=get_option($key,[]);$record=['endpoint'=>$endpoint,'user'=>get_current_user_id(),'p256dh'=>$public,'auth'=>$auth,'created'=>time()];
+   if(is_array($old)&&($old['endpoint']??'')===$endpoint&&($old['user']??0)===$record['user']&&($old['p256dh']??'')===$public&&($old['auth']??'')===$auth)return true;
+   return update_option($key,$record,false);
+  }
   $cookie=$_COOKIE[Celestin_Review_App::COOKIE]??'';
   if(!is_string($cookie))return false;
   $token=explode('.',$cookie,2)[1]??'';
@@ -58,7 +66,7 @@ final class Celestin_Review_Push {
   return update_option($key,['endpoint'=>$endpoint,'session'=>$session['hash'],'version'=>$account['version'],'p256dh'=>$public,'auth'=>$auth,'created'=>time()],false);
  }
  static function api($person): void {
-  if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'||!Celestin_Review_App::origin_ok()||!$person||!Celestin_Review_App::account($person))wp_send_json_error(['message'=>'Connexion requise.'],403);
+  if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'||!Celestin_Review_App::origin_ok()||!$person||($person==='admin'?(!current_user_can('manage_options')||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['admin_nonce']??'')),'cel_review_admin_push')):!Celestin_Review_App::account($person)))wp_send_json_error(['message'=>'Connexion requise.'],403);
   $action=$_POST['push_action']??'';
   if($action==='subscribe'){
    $raw=$_POST['endpoint']??'';
@@ -148,32 +156,32 @@ final class Celestin_Review_Push {
   if($status>=200&&$status<300)return [true,'Notification de test acceptée par le service push. Vérifie le téléphone.'];
   return [false,'Service push : envoi refusé (HTTP '.(int)$status.').'];
  }
- static function worker(): void {
-  $url=Celestin_Review_App::url();$icon=get_site_icon_url(192,Celestin_Review_App::url('icon-192.png'));
-  echo 'const APP='.wp_json_encode($url).', ICON='.wp_json_encode($icon).';';
+ static function worker($admin=false): void {
+  $url=Celestin_Review_App::url($admin?'gestion/':'');$icon=get_site_icon_url(192,Celestin_Review_App::url('icon-192.png'));
+  echo 'const APP='.wp_json_encode($url).', ICON='.wp_json_encode($icon).', ADMIN='.($admin?'true':'false').';';
   echo <<<'JS'
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
 self.addEventListener('push',e=>{let p=null;try{p=e.data?.json()||null;}catch(_){}const id=Number(p?.task)||0;const title=typeof p?.title==='string'?p.title:(p?'🦊 Des nouvelles de Célestin !':'🦊 Coucou, tout fonctionne !');const body=typeof p?.body==='string'?p.body:'Les notifications sont activées. À très vite pour de nouvelles aventures !';const kind=['new','reminder','finished','reply','review'].includes(p?.event)?p.event:'review';e.waitUntil(self.registration.showNotification(title,{body,icon:ICON,tag:p?(id?'celestin-task-'+id+'-'+kind:'celestin-'+kind):'celestin-review-test',data:{task:id,note:typeof p?.note==='string'?p.note:''}}));});
-self.addEventListener('notificationclick',e=>{e.notification.close();const target=new URL(APP),id=Number(e.notification.data?.task)||0;if(id>0)target.searchParams.set('task',String(id));if(e.notification.data?.note)target.searchParams.set('note',e.notification.data.note);e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const w of windows){if(w.url.startsWith(APP)){await w.navigate(target.href);await w.focus();return;}}await self.clients.openWindow(target.href);})());});
+self.addEventListener('notificationclick',e=>{e.notification.close();const target=new URL(APP),id=Number(e.notification.data?.task)||0;if(ADMIN)target.searchParams.set('view','returns');else{if(id>0)target.searchParams.set('task',String(id));if(e.notification.data?.note)target.searchParams.set('note',e.notification.data.note);}e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const w of windows){if(w.url.startsWith(APP)&&(ADMIN||!w.url.startsWith(APP+'gestion/'))){await w.navigate(target.href);await w.focus();return;}}await self.clients.openWindow(target.href);})());});
 JS;
  }
- static function panel(): void {
+ static function panel($admin=false): void {
   $keys=self::keys();
   if(empty($keys['public'])){echo '<section class="panel"><h2>Notifications</h2><p class="error">Le serveur ne peut pas initialiser les notifications.</p></section>';return;}
   ?>
 <section class="panel" id="review-push"><h2>Notifications</h2><p class="sub" id="review-push-status" role="status">Vérification de la compatibilité…</p><button id="review-push-on" type="button" disabled>Activer les notifications</button><button id="review-push-off" type="button" class="secondary" hidden>Désactiver les notifications</button></section>
 <script>
 (()=>{const on=document.getElementById('review-push-on'),off=document.getElementById('review-push-off'),status=document.getElementById('review-push-status');
-const url=<?php echo wp_json_encode(Celestin_Review_App::url('push')); ?>, key=<?php echo wp_json_encode($keys['public']); ?>, worker=<?php echo wp_json_encode(Celestin_Review_App::url('sw.js')); ?>;
+const url=<?php echo wp_json_encode(Celestin_Review_App::url($admin?'gestion/push':'push')); ?>, key=<?php echo wp_json_encode($keys['public']); ?>, worker=<?php echo wp_json_encode(Celestin_Review_App::url($admin?'gestion/sw.js':'sw.js')); ?>, adminNonce=<?php echo wp_json_encode($admin?wp_create_nonce('cel_review_admin_push'):''); ?>;
 let reg=null, busy=false;
 function state(msg,active=false,can=true){status.textContent=msg;on.hidden=active;off.hidden=!active;on.disabled=!can||busy;off.disabled=busy;}
-async function api(action,sub=null){const data={push_action:action};if(sub){const j=sub.toJSON();data.endpoint=sub.endpoint;data.p256dh=j.keys?.p256dh||'';data.auth=j.keys?.auth||'';}const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams(data)});const j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||'Enregistrement impossible.');}
+async function api(action,sub=null){const data={push_action:action,admin_nonce:adminNonce};if(sub){const j=sub.toJSON();data.endpoint=sub.endpoint;data.p256dh=j.keys?.p256dh||'';data.auth=j.keys?.auth||'';}const r=await fetch(url,{method:'POST',credentials:'same-origin',cache:'no-store',body:new URLSearchParams(data)});const j=await r.json();if(!r.ok||!j.success)throw Error(j.data?.message||'Enregistrement impossible.');}
 function decode(s){return Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(s.length/4)*4,'=')),c=>c.charCodeAt(0));}
 if(!('serviceWorker'in navigator)||!('PushManager'in window)||!('Notification'in window)){state('Sur iPhone, installe Célestin sur l’écran d’accueil (iOS 16.4 ou ultérieur).',false,false);return;}
 if(/iPhone|iPad|iPod/.test(navigator.userAgent)&&!navigator.standalone&&!matchMedia('(display-mode: standalone)').matches){state('Ouvre Célestin depuis son icône sur l’écran d’accueil pour activer les notifications.',false,false);return;}
 function denied(){return Notification.permission==='denied';}
-async function prepare(){try{await navigator.serviceWorker.register(worker);reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(denied()){await api('unsubscribe');state('Notifications bloquées. Autorise-les dans Réglages > Notifications > Célestin.',false,false);return;}if(sub&&Notification.permission==='granted'){await api('subscribe',sub);state('Notifications activées sur cet appareil.',true);}else{state('Reçois une alerte même quand l’application est fermée.');}}catch(e){state(e.message||'Notifications indisponibles.',false,!!reg);}}
+async function prepare(){try{reg=await navigator.serviceWorker.register(worker);if(!reg.active){const w=reg.installing||reg.waiting;if(w)await new Promise((resolve,reject)=>{const done=()=>{if(w.state==='activated'){w.removeEventListener('statechange',done);resolve();}else if(w.state==='redundant'){w.removeEventListener('statechange',done);reject(Error('Application indisponible.'));}};w.addEventListener('statechange',done);done();});}let sub=await reg.pushManager.getSubscription();if(denied()){await api('unsubscribe');state('Notifications bloquées. Autorise-les dans Réglages > Notifications > Célestin.',false,false);return;}if(sub&&Notification.permission==='granted'){await api('subscribe',sub);state('Notifications activées sur cet appareil.',true);}else{state('Reçois une alerte même quand l’application est fermée.');}}catch(e){state(e.message||'Notifications indisponibles.',false,!!reg);}}
 on.addEventListener('click',async()=>{if(!reg||busy)return;busy=true;on.disabled=true;try{
  // Call subscribe in the direct user gesture, before any await (required on iOS).
  const sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:decode(key)});

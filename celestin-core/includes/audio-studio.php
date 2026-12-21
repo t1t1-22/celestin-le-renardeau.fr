@@ -379,6 +379,11 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-inspector input[type=number]{width:65px;min-height:26px;padding:0 4px}
   #cel-audio-studio .cs-inspector .button{min-height:26px;padding:2px 6px!important}
   #cel-audio-studio .cs-status:empty{display:none;min-height:0}
+  #cel-audio-studio .cs-card>.cs-montage-tabs{display:inline-flex;align-items:center;gap:3px;padding:3px;background:#f6eee4;border:1px solid #e8dccd;border-radius:9px;margin:0 0 7px;width:fit-content;max-width:100%;flex-wrap:wrap}
+  #cel-audio-studio .cs-card>.cs-montage-tabs .button{border:1px solid transparent!important;box-shadow:none!important;border-radius:6px;min-height:30px;padding:4px 11px!important;color:#75421f!important;background:transparent!important;font-size:12px;line-height:20px;transition:background-color .15s ease}
+  #cel-audio-studio .cs-card>.cs-montage-tabs .button:hover{background:#f1dfca!important}
+  #cel-audio-studio .cs-card>.cs-montage-tabs .button.cs-active{background:#fffaf4!important;border-color:#e4b98e!important;color:#75421f!important;font-weight:600;box-shadow:0 1px 3px #6334190d!important}
+  #cel-audio-studio .cs-card>.cs-montage-tabs .button:focus-visible{outline:2px solid #dca16a;outline-offset:1px}
   #cel-audio-setup .cs-project-bar{gap:6px;margin:4px 0}
   #cel-audio-setup .cs-project-description{flex:1 1 230px;min-width:150px}
   #cel-audio-setup .cs-project-description textarea{min-height:32px;height:36px;margin-top:2px}

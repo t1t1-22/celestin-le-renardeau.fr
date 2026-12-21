@@ -590,6 +590,7 @@ elseif($page==='password'): if($admin&&self::linked_reader(get_current_user_id()
   if($part==='interface'){self::switch_interface();exit;}
   if($part==='gestion'){wp_safe_redirect(self::url('gestion/'),302);exit;}
   if($part==='gestion/'){add_action('init',[self::class,'management'],50);return;}
+  if(in_array($part,['badge','gestion/badge'],true)){add_action('init',static function()use($part){Celestin_Review_Push::badge_api($part==='gestion/badge'?'admin':self::session());exit;},50);return;}
   if($part==='gestion/push'){Celestin_Review_Push::api('admin');exit;}
   if($part==='push'){Celestin_Review_Push::api(self::session());exit;}
   if($part==='task'){Celestin_Review_Tasks::api(self::session());exit;}

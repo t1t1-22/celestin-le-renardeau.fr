@@ -144,6 +144,7 @@ final class Celestin_Review_Push {
   $admin=$person==='admin';
   if($admin?!Celestin_Review_App::can_manage():!Celestin_Review_App::account($person)||Celestin_Review_App::disabled($person))return [];
   $alerts=get_option(self::inbox_key($person),[]);$alerts=is_array($alerts)?$alerts:[];
+  $alerts=array_values(array_filter($alerts,static function($alert)use($person,$admin){$id=(int)($alert['task']??0);if(!$id)return true;$task=Celestin_Review_Tasks::get($id,$admin?'':$person);return $task&&(!$admin||Celestin_Review_App::can_story($task['story']));}));
   if(!$admin){
    $logged=[];foreach($alerts as $alert)if(($alert['event']??'')==='new')$logged[(int)($alert['task']??0)]=true;
    foreach(Celestin_Review_Tasks::groups(Celestin_Review_Tasks::list($person)) as $group){
@@ -157,6 +158,19 @@ final class Celestin_Review_Push {
  }
  static function unread_count($person): int {
   $seen=(int)get_option(self::inbox_key($person).'_seen',0);return count(array_filter(self::alerts($person),static fn($a)=>(int)($a['date']??0)>$seen));
+ }
+ static function badge_api($person): void {
+  if(($_SERVER['REQUEST_METHOD']??'GET')!=='GET'||!$person||($person==='admin'?!Celestin_Review_App::can_manage():!Celestin_Review_App::account($person)||Celestin_Review_App::disabled($person)))wp_send_json_error(['message'=>'Connexion requise.'],403);
+  wp_send_json_success(['count'=>self::unread_count($person)]);
+ }
+ static function badge_script($person): void {
+  $admin=$person==='admin';$count=self::unread_count($person);
+  ?>
+<script>(()=>{const endpoint=<?php echo wp_json_encode(Celestin_Review_App::url($admin?'gestion/badge':'badge')); ?>,initial=<?php echo (int)$count; ?>;let busy=false;
+function apply(count){count=Math.max(0,Number(count)||0);const bell=document.querySelector(<?php echo wp_json_encode($admin?'.rm-top a[data-notification-bell]':'.rv-top .rv-bell'); ?>);if(bell){let badge=bell.querySelector('.rv-badge,.rm-notification-badge');if(count){if(!badge){badge=document.createElement('i');badge.className=<?php echo wp_json_encode($admin?'rm-notification-badge':'rv-badge'); ?>;bell.append(badge);}badge.textContent=count>99?'99+':String(count);badge.setAttribute('aria-hidden','true');}else badge?.remove();bell.setAttribute('aria-label','Notifications'+(count?' · '+count+' non lues':''));}try{if(count&&navigator.setAppBadge)navigator.setAppBadge(count).catch(()=>{});else if(!count&&navigator.clearAppBadge)navigator.clearAppBadge().catch(()=>{});}catch(e){}}
+async function refresh(){if(busy||document.visibilityState==='hidden')return;busy=true;try{const r=await fetch(endpoint,{credentials:'same-origin',cache:'no-store'});if(r.status===403){apply(0);return;}const j=await r.json();if(r.ok&&j.success)apply(j.data.count);}catch(e){}finally{busy=false;}}
+apply(initial);window.addEventListener('focus',refresh);window.addEventListener('pageshow',refresh);document.addEventListener('visibilitychange',refresh);navigator.serviceWorker?.addEventListener('message',e=>{if(e.data?.type==='cel-review-badge')refresh();});setInterval(refresh,30000);})();</script>
+<?php
  }
  static function inbox($person): void {
   $admin=$person==='admin';$alerts=self::alerts($person);
@@ -197,7 +211,8 @@ final class Celestin_Review_Push {
   if(!$auth)return [false,'Clés Web Push indisponibles.'];
   $headers=['Authorization'=>$auth,'TTL'=>$message!==''?'3600':'300','Urgency'=>'high'];$body='';
   if($message!==''){
-   $body=self::encrypt($r,wp_json_encode(['body'=>$message,'task'=>absint($task),'title'=>$title,'event'=>$event,'note'=>sanitize_text_field($note)],JSON_UNESCAPED_UNICODE));
+   $inbox=self::inbox_key($person,$r);$seen=(int)get_option($inbox.'_seen',0);$unread=count(array_filter((array)get_option($inbox,[]),static fn($alert)=>(int)($alert['date']??0)>$seen&&(!(int)($alert['task']??0)||Celestin_Review_Tasks::get((int)$alert['task']))));
+   $body=self::encrypt($r,wp_json_encode(['badge'=>$unread,'body'=>$message,'task'=>absint($task),'title'=>$title,'event'=>$event,'note'=>sanitize_text_field($note)],JSON_UNESCAPED_UNICODE));
    if($body==='')return [false,'Rouvre l’application pour actualiser les notifications de cet appareil.'];
    $headers['Content-Encoding']='aes128gcm';$headers['Content-Type']='application/octet-stream';
   }
@@ -218,7 +233,8 @@ final class Celestin_Review_Push {
   echo <<<'JS'
 self.addEventListener('install',()=>self.skipWaiting());
 self.addEventListener('activate',e=>e.waitUntil(self.clients.claim()));
-self.addEventListener('push',e=>{let p=null;try{p=e.data?.json()||null;}catch(_){}const id=Number(p?.task)||0;const title=typeof p?.title==='string'?p.title:(p?'🦊 Des nouvelles de Célestin !':'🦊 Coucou, tout fonctionne !');const body=typeof p?.body==='string'?p.body:'Les notifications sont activées. À très vite pour de nouvelles aventures !';const kind=['new','reminder','finished','reply','review','reading_request','prepared'].includes(p?.event)?p.event:'review';e.waitUntil(self.registration.showNotification(title,{body,icon:ICON,tag:p?(id?'celestin-task-'+id+'-'+kind:'celestin-'+kind):'celestin-review-test',data:{task:id,event:kind,note:typeof p?.note==='string'?p.note:''}}));});
+async function updateBadge(payload){let count=Number.isInteger(payload?.badge)?payload.badge:null;try{const r=await fetch(new URL('badge',APP),{credentials:'same-origin',cache:'no-store'});if(r.ok){const j=await r.json();if(j.success)count=j.data.count;}else if(r.status===403)count=0;}catch(e){}if(Number.isInteger(count)&&count>=0){try{if(count&&navigator.setAppBadge)await navigator.setAppBadge(count);else if(!count&&navigator.clearAppBadge)await navigator.clearAppBadge();}catch(e){}}try{for(const w of await self.clients.matchAll({type:'window',includeUncontrolled:true}))if(w.url.startsWith(APP))w.postMessage({type:'cel-review-badge'});}catch(e){}}
+self.addEventListener('push',e=>{let p=null;try{p=e.data?.json()||null;}catch(_){}const id=Number(p?.task)||0;const title=typeof p?.title==='string'?p.title:(p?'🦊 Des nouvelles de Célestin !':'🦊 Coucou, tout fonctionne !');const body=typeof p?.body==='string'?p.body:'Les notifications sont activées. À très vite pour de nouvelles aventures !';const kind=['new','reminder','finished','reply','review','reading_request','prepared'].includes(p?.event)?p.event:'review';e.waitUntil(Promise.all([self.registration.showNotification(title,{body,icon:ICON,tag:p?(id?'celestin-task-'+id+'-'+kind:'celestin-'+kind):'celestin-review-test',data:{task:id,event:kind,note:typeof p?.note==='string'?p.note:''}}),updateBadge(p)]));});
 self.addEventListener('notificationclick',e=>{e.notification.close();const target=new URL(APP),id=Number(e.notification.data?.task)||0;if(ADMIN){target.searchParams.set('view',['reading_request','prepared'].includes(e.notification.data?.event)?'requests':'returns');if(id>0)target.searchParams.set('return_task',String(id));}else{if(id>0)target.searchParams.set('task',String(id));if(e.notification.data?.note)target.searchParams.set('note',e.notification.data.note);}e.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});for(const w of windows){if(w.url.startsWith(APP)&&(ADMIN||!w.url.startsWith(APP+'gestion/'))){await w.navigate(target.href);await w.focus();return;}}await self.clients.openWindow(target.href);})());});
 JS;
  }

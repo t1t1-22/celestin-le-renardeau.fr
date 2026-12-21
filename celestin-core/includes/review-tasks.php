@@ -37,7 +37,7 @@ final class Celestin_Review_Tasks {
  static function get($id,$person=''): array {
   if(get_post_type($id)!==self::TYPE||get_post_status($id)!=='private')return [];
   $t=get_post_meta($id,self::META,true);
-  if(!is_array($t)||!isset($t['person'],$t['kind'],$t['state'])||($person&&($t['person']!==$person||$t['state']==='cancelled')))return [];
+  if(!is_array($t)||!empty($t['deleted_at'])||!isset($t['person'],$t['kind'],$t['state'])||($person&&($t['person']!==$person||$t['state']==='cancelled')))return [];
   $t['id']=(int)$id;return $t;
  }
  static function list($person=''): array {
@@ -570,7 +570,20 @@ final class Celestin_Review_Tasks {
   $id=absint($_POST['id']??0);$t=self::get($id);
   if(!Celestin_Review_App::can_manage()||!$t||!Celestin_Review_App::can_story($t['story']))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $new=$t;$op=sanitize_key($_POST['op']??'');$cid=sanitize_text_field(wp_unslash($_POST['comment_id']??''));
-  if($op==='cancel_request'){
+  if($op==='delete_request'){
+   global $wpdb;
+   $group=self::request_key($t);
+   if((int)($_POST['story']??0)!==(int)$t['story']||!hash_equals($group,(string)wp_unslash($_POST['request']??'')))wp_send_json_error(['message'=>'La demande a changé. Recharge la page.'],409);
+   $parts=array_values(array_filter(self::list(),static fn($part)=>(int)$part['story']===(int)$t['story']&&$part['person']===$t['person']&&self::request_key($part)===$group));
+   if(!$parts)wp_send_json_error(['message'=>'Demande introuvable.'],404);
+   if($wpdb->query('START TRANSACTION')===false)wp_send_json_error(['message'=>'Suppression indisponible.'],503);
+   $ok=true;foreach($parts as $part){$removed=$part;$removed['deleted_at']=time();if(!self::store($part['id'],$part,$removed)){$ok=false;break;}}
+   if($ok)$ok=$wpdb->query('COMMIT')!==false;
+   if(!$ok)$wpdb->query('ROLLBACK');
+   foreach($parts as $part)wp_cache_delete($part['id'],'post_meta');
+   if(!$ok)wp_send_json_error(['message'=>'La demande a changé. Recharge la page avant de réessayer.'],409);
+   wp_send_json_success(['removed'=>count($parts)]);
+  }elseif($op==='cancel_request'){
    $group=self::request_key($t);foreach(self::list($t['person']) as $part){if(self::request_key($part)!==$group||(int)$part['story']!==(int)$t['story']||!in_array($part['state'],['todo','working'],true))continue;$cancelled=$part;$cancelled['state']='cancelled';self::store($part['id'],$part,$cancelled);}wp_send_json_success(self::row_data(self::get($id)));
   }elseif($op==='cancel'){
    if(!in_array($t['state'],['todo','working'],true))wp_send_json_error(['message'=>'Cette demande ne peut plus être annulée.'],409);
@@ -737,6 +750,7 @@ usort($filtered,static fn($a,$b)=>($a['deadline']?:PHP_INT_MAX)<=>($b['deadline'
 <div class="rv-list"><?php foreach($view==='home'?array_slice($filtered,0,5):$filtered as $t): $parts=array_values(array_filter($t['parts'],static fn($p)=>$p['state']!=='cancelled'));if(!$parts)continue;$done=count(array_filter($parts,[self::class,'step_done']))+(self::request_sent($parts)?1:0);$total=count($parts)+1;$kind=in_array($t['kind'],['full','summary_audio','book_audio'],true)?'audio':(in_array($t['kind'],['book','book_cover','book_illustration'],true)?'stories':'reviews'); ?><a class="rv-item" href="<?php echo esc_url(add_query_arg('task',(int)(array_values(array_filter($parts,static fn($p)=>in_array($p['state'],['todo','working'],true)))[0]['id']??$t['id']),$url)); ?>"><div><b><?php echo esc_html(self::request_title($t)); ?></b><?php echo self::review_format_icons($parts); ?><small><?php echo $done.'/'.$total; ?> étapes terminées</small><div class="rv-flow-progress" style="margin:6px 0 0"><?php echo self::progress_segments($parts); ?></div></div><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a><?php endforeach; ?></div>
 <?php if($view==='home'): ?><div style="display:flex;align-items:center;gap:12px;padding:22px 4px 8px;color:var(--muted);font-size:14px"><span aria-hidden="true" style="font-size:29px">🌿</span><p style="margin:0">Merci de faire partie de cette belle aventure. Chaque relecture aide les histoires de Célestin à grandir.</p></div><?php endif; ?>
 <?php endif; ?>
+<?php Celestin_Review_Push::badge_script($person); ?>
 <nav class="rv-nav" aria-label="Navigation"><?php foreach(['home'=>['▦','Accueil'],'reviews'=>['☷','Relectures'],'history'=>['◷','Historique'],'profile'=>['♙','Profil']] as $k=>$v): ?><a <?php if(!$taskId&&($view===$k||($k==='profile'&&$view==='avatar')))echo 'aria-current="page"'; ?> href="<?php echo esc_url(add_query_arg('view',$k,$url)); ?>"><span><?php echo self::nav_icon($k); ?><?php if($k==='reviews'&&$reviewCount): ?><i class="rv-badge" aria-label="<?php echo (int)$reviewCount; ?> relectures à effectuer"><?php echo $reviewCount>99?'99+':(int)$reviewCount; ?></i><?php endif; ?></span><?php echo esc_html($v[1]); ?></a><?php endforeach; ?></nav>
 <script>document.getElementById('rv-theme').addEventListener('click',()=>{const t=document.body.dataset.theme==='dark'?'light':'dark';document.body.dataset.theme=t;try{localStorage.setItem('cel-review-theme',t);}catch(e){}});</script>
 <?php

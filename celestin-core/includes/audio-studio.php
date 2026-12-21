@@ -256,12 +256,18 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-toolbar button.cs-export.button-primary:hover:not(:disabled){background:#d9813d!important;border-color:#d9813d!important}
   :is(#cel-audio-studio,#cel-audio-setup) button.cs-new-montage.button-primary{background:#E89550!important;border-color:#E89550!important;color:#fff!important;font-weight:600}
   #cel-audio-studio .cs-toolbar-left{grid-column:1;grid-row:1;display:flex;align-items:center;justify-content:flex-start;gap:5px;flex-wrap:wrap;min-width:0}
-  #cel-audio-studio .cs-toolbar-left .cs-icon-button{display:inline-flex;align-items:center;justify-content:center;width:32px;min-width:32px;height:32px;min-height:32px;padding:0!important;line-height:1;border-radius:6px;flex:0 0 32px}
-  #cel-audio-studio .cs-toolbar-left .cs-icon-button svg{width:18px;height:18px;pointer-events:none}
-  #cel-audio-studio .cs-toolbar-left .cs-expand-tool{width:auto;min-width:32px;max-width:100%;flex:0 1 auto;gap:0;justify-content:flex-start;overflow:hidden;padding:0 6px!important}
-  #cel-audio-studio .cs-toolbar-left .cs-expand-tool .cs-expand-label{display:block;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;font-size:12px;line-height:1.2;transition:max-width .18s ease,opacity .12s ease,margin .18s ease}
-  #cel-audio-studio .cs-toolbar-left .cs-expand-tool:is(:hover,:focus-visible) .cs-expand-label{max-width:280px;opacity:1;margin-left:6px}
-  @media(prefers-reduced-motion:reduce){#cel-audio-studio .cs-toolbar-left .cs-expand-tool .cs-expand-label{transition:none}}
+  #cel-audio-studio .cs-toolbar-left .cs-labeled-tool{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:3px 7px!important;font-size:12px;line-height:1.2;white-space:nowrap;border-radius:6px}
+  #cel-audio-studio .cs-labeled-tool svg{flex:0 0 16px;width:16px;height:16px;pointer-events:none}
+  #cel-audio-studio .cs-media-menu{position:relative}
+  #cel-audio-studio .cs-media-menu summary{list-style:none;cursor:pointer}
+  #cel-audio-studio .cs-media-menu summary::-webkit-details-marker{display:none}
+  #cel-audio-studio .cs-media-menu summary::after{content:"▾";margin-left:2px}
+  #cel-audio-studio .cs-media-menu[open] summary::after{content:"▴"}
+  #cel-audio-studio .cs-media-menu summary:focus-visible{outline:2px solid #E89550;outline-offset:1px}
+  #cel-audio-studio .cs-media-menu summary[aria-disabled=true]{opacity:.6;cursor:default}
+  #cel-audio-studio .cs-media-actions{position:absolute;z-index:20;top:calc(100% + 4px);left:0;display:grid;gap:2px;min-width:max-content;padding:4px;background:#fff;border:1px solid var(--cs-border);border-radius:8px;box-shadow:0 4px 12px rgba(81,55,39,.14)}
+  #cel-audio-studio .cs-media-actions .button{justify-content:flex-start;border-color:transparent!important;background:#fff!important}
+  #cel-audio-studio .cs-media-actions .button:hover:not(:disabled){background:#E895501a!important}
 
   #cel-audio-studio .cs-export-stack{display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 auto}
   #cel-audio-studio .cs-export-freshness{font-size:10px;font-weight:600;line-height:1.2;white-space:nowrap;color:#a02f2f}
@@ -385,7 +391,6 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-toolbar .cs-export-box{flex:0 1 auto;margin-left:auto}
   #cel-audio-studio .cs-toolbar :is(.cs-icon-button,.cs-time-current){min-height:28px;height:28px;padding:0 4px!important}
   #cel-audio-studio .cs-toolbar .cs-icon-button{min-width:28px}
-  #cel-audio-studio .cs-toolbar-left .cs-icon-button{flex:0 1 auto}
   #cel-audio-studio .cs-toolbar-controls .cs-icon-button svg{width:16px;height:16px}
   #cel-audio-studio .cs-selection-count{font-size:11px;color:#633419;white-space:nowrap;background:#FBE7CE;padding:3px 6px;border-radius:4px}
   #cel-audio-studio .cs-clip[aria-selected=true]{outline:2px solid #633419!important;outline-offset:0;box-shadow:inset 0 0 0 1px #633419!important}

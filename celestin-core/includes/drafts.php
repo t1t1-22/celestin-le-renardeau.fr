@@ -3832,18 +3832,21 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-role-head strong{display:flex;align-items:center;gap:8px;font-size:15px;color:inherit!important;font-weight:700}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-role-head strong .dashicons{font-size:18px;width:18px;height:18px;color:inherit!important}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-role-head .draft-audio-add-role{background:#fffaf4!important;color:#513727!important;border:1px solid #e6d9cd!important;border-radius:6px;min-height:28px}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-role-rows{padding:12px;gap:12px}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin{margin:0!important;padding:10px!important;border:1px solid #e4c5a5;border-radius:8px;background:#fff7eb;min-width:0}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin[data-origin=studio]{border-left:4px solid #E89550}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin[data-origin=import]{background:#f5f1eb;border:1px solid #ded5c9;border-left:4px solid #9a8069}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin h4{display:flex;align-items:center;gap:6px;margin:0 0 9px!important;color:#513727!important;font-size:13px;font-weight:700}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-role-rows{padding:10px 14px;gap:10px}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin{margin:0!important;padding:0!important;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;min-width:0}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin[data-origin=import]{border-top:1px solid #eee5db!important;padding-top:10px!important}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin-rows,.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive-rows{gap:0}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;margin:0!important;padding:7px 0!important;min-width:0}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact[data-version-expanded=false]{padding:7px 0!important}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-compact+.draft-audio-compact{border-top:1px solid #eee5db!important}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin h4{display:flex;align-items:center;gap:6px;margin:0 0 3px!important;color:#786352!important;font-size:12px;font-weight:600}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin h4 .dashicons{width:16px;height:16px;font-size:16px;color:#94623e!important}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-origin[data-origin=import] h4 .dashicons{color:#786352!important}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-role-group[data-audio-role=summary]>.draft-audio-role-head{background:#f5e1cb!important}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-role-group[data-audio-role=other]>.draft-audio-role-head{background:#f5e1cb!important}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive:not([hidden]){margin:0 12px 12px;padding:10px;border:1px dashed #cbbba9;border-radius:7px;background:#f8f5f0}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive>summary{color:#513727;font-weight:600;cursor:pointer}
-.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive-rows{display:grid;gap:6px;margin-top:8px}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive:not([hidden]){margin:0 14px;padding:9px 0 12px;border:0;border-top:1px solid #eee5db;border-radius:0;background:transparent;box-shadow:none}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive>summary{color:#786352;font-size:12px;font-weight:600;cursor:pointer;padding:2px 0}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-archive-rows{display:grid;gap:0;margin-top:6px}
 .cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-open-montage .dashicons{color:#94623e!important}
 </style>';
   $files=(array)($d['audio_files']??[]);

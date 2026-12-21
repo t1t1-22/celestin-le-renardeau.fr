@@ -1906,6 +1906,11 @@ final class Celestin_Drafts {
 .cel-drafts .draft-audio-library .draft-audio-summary .draft-file-player{grid-column:1/-1;grid-row:2}
 .cel-drafts .draft-audio-library .draft-audio-summary .draft-audio-download{grid-column:3;grid-row:1}.cel-drafts .draft-audio-library .draft-audio-summary .draft-audio-gear{grid-column:4;grid-row:1}
 .cel-drafts .draft-audio-library .draft-audio-title-line{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;min-width:0}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-version-toggle{border-radius:5px;transition:background-color .15s ease;color:#75421f!important}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-version-toggle:hover{background:#f8eee2!important;color:#75421f!important;box-shadow:none!important}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-version-toggle:hover :is(strong,span),.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-title .media-name:hover{background:transparent!important;color:#75421f!important;box-shadow:none!important}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-version-toggle:focus-visible{outline:2px solid #dca16a;outline-offset:2px}
+.cel-drafts .draft-audio-library #cel-audio-rows .draft-audio-title ::selection{background:#f3dcc3;color:#633419}
 .cel-drafts .draft-audio-library .draft-audio-version-toggle{display:inline-flex;align-items:center;gap:4px;min-width:0;max-width:100%;border:0;background:transparent;padding:0;text-align:left;color:#75421f;cursor:pointer}
 .cel-drafts .draft-audio-library .draft-audio-version-toggle .dashicons{font-size:13px;width:13px;height:13px;flex:none;color:#90785f}
 .cel-drafts .draft-audio-library .draft-audio-version-approved{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;white-space:nowrap;margin:0;color:#786354;cursor:pointer}

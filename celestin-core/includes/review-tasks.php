@@ -333,7 +333,7 @@ final class Celestin_Review_Tasks {
   if($ok)$ok=$wpdb->query('COMMIT')!==false;if(!$ok)$wpdb->query('ROLLBACK');
   foreach($parts as $part)wp_cache_delete($part['id'],'post_meta');
   if(!$ok)wp_send_json_error(['message'=>'La relecture a changé. Recharge la page et réessaie.'],409);
-  Celestin_Review_Push::send('elyse',Celestin_Review_App::PEOPLE[$person].' a envoyé tous ses retours. Découvre sa relecture !',0,'✨ Une relecture est terminée !','finished');
+  Celestin_Review_Push::send('admin',Celestin_Review_App::PEOPLE[$person].' a envoyé tous ses retours. Découvre sa relecture !',0,'✨ Une relecture est terminée !','finished');
   wp_send_json_success(['url'=>self::request_url($parts)]);
  }
  static function client_task($t): array {
@@ -393,7 +393,7 @@ final class Celestin_Review_Tasks {
   }elseif($action!=='start')wp_send_json_error(['message'=>'Action invalide.'],400);
   if(self::attachment_bytes($new['comments'])>12000000)wp_send_json_error(['message'=>'Limite de pièces jointes atteinte pour ce contenu.'],400);
   if($new!==$t&&!self::store($id,$t,$new))wp_send_json_error(['message'=>'La relecture a changé. Recharge la page.'],409);
-  if($action==='reply')Celestin_Review_Push::send('elyse',$action==='finish'?Celestin_Review_App::PEOPLE[$person].' a terminé une relecture. Découvre ses retours !':Celestin_Review_App::PEOPLE[$person].' a répondu à ton commentaire.',0,$action==='finish'?'✨ Une relecture est terminée !':'💬 Un nouveau message !',$action==='finish'?'finished':'reply');
+  if($action==='reply')Celestin_Review_Push::send('admin',$action==='finish'?Celestin_Review_App::PEOPLE[$person].' a terminé une relecture. Découvre ses retours !':Celestin_Review_App::PEOPLE[$person].' a répondu à ton commentaire.',0,$action==='finish'?'✨ Une relecture est terminée !':'💬 Un nouveau message !',$action==='finish'?'finished':'reply');
   wp_send_json_success(['task'=>self::client_task($new)]);
  }
  static function media_route($person): void {

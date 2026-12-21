@@ -35,3 +35,7 @@ body[data-theme=dark] #cel-review-center{--rv-accent:#ffb875;--rv-green:#a7dcb2}
   #cel-review-center .rvc-request-head>.rvc-reviewer>span:last-child{min-width:0;overflow-wrap:anywhere}
   #cel-review-center .rvc-request-head>.rvc-tag{max-width:100%;overflow-wrap:break-word;text-align:center}
 }
+
+/* Request cards are clickable; retain the explicit keyboard-accessible action. */
+#cel-review-center .rvc-request-card{cursor:pointer}
+#cel-review-center .rvc-request-card .rvc-open-request{display:block;margin-left:auto;max-width:100%}

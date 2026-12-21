@@ -651,7 +651,6 @@ body{--paper:#f6f5ee;--card:#fffefa;--ink:#29352d;--green:#b95c25;--muted:#75817
 <?php if($view==='profile'&&$person==='elyse'): ?><a class="rv-item" href="<?php echo esc_url(Celestin_Review_App::url('gestion')); ?>"><span>↔</span><div><b>Espace administratrice</b><small>Gestion des demandes et retours · accès administratrice</small></div><span>›</span></a><?php endif; ?>
 <?php if($view==='profile'): ?><a class="rv-item" href="<?php echo esc_url(add_query_arg('view','avatar',$url)); ?>"><span aria-hidden="true"><?php echo self::nav_icon('profile'); ?></span><div><b>Avatar</b><small>Changer mon personnage</small></div><span>›</span></a><?php endif; ?>
 <?php else:if($view==='home'): ?>
-<section class="panel rv-hero"><h2>Bonjour <?php echo esc_html(Celestin_Review_App::PEOPLE[$person]); ?> !</h2><p>Voici ton espace personnel. Retrouve toutes les histoires à vérifier et aide Célestin à grandir.</p></section>
 <div class="rv-counts"><?php foreach(['todo'=>'À faire','working'=>'En cours','done'=>'Terminées'] as $k=>$label): ?><a href="<?php echo esc_url(add_query_arg(['view'=>$k==='done'?'history':'reviews','state'=>$k],$url)); ?>"><?php echo esc_html($label); ?><b><?php echo $counts[$k]; ?></b></a><?php endforeach; ?></div>
 <?php endif;
 $state=sanitize_key($_GET['state']??'');$filtered=array_values(array_filter($tasks,static fn($t)=>$view==='history'?$t['state']==='done':(in_array($t['state'],['todo','working'],true)&&(!in_array($state,['todo','working'],true)||$t['state']===$state))));

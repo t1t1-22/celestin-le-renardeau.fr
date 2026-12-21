@@ -211,7 +211,7 @@ final class Celestin_Review_Tasks {
  }
  static function preview_api(): void {
   check_ajax_referer('cel_review_send','nonce');$id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
-  if(!$story||!current_user_can('manage_options')||!current_user_can('edit_post',$id))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  if(!$story||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);$kind=sanitize_key($_POST['kind']??'');
   $s=self::snapshot($story,$d,$kind,$kind==='social'?sanitize_key($_POST['media']??''):absint($_POST['media']??0));
   if(!$s)wp_send_json_error(['message'=>'Contenu indisponible.'],404);
@@ -220,7 +220,7 @@ final class Celestin_Review_Tasks {
  }
  static function send_batch(): void {
   check_ajax_referer('cel_review_send','nonce');$id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
-  if(!$story||!current_user_can('manage_options')||!current_user_can('edit_post',$id))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  if(!$story||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $people=json_decode(wp_unslash($_POST['people']??''),true);$items=json_decode(wp_unslash($_POST['items']??''),true);
   if(!is_array($people)||!is_array($items)||!$people||!$items||count($people)>2||count($items)>50)wp_send_json_error(['message'=>'Sélection invalide.'],400);
   $people=array_values(array_unique(array_filter($people,'is_string')));if(!$people)wp_send_json_error(['message'=>'Profil manquant.'],400);
@@ -248,10 +248,10 @@ final class Celestin_Review_Tasks {
  }
  static function send(): void {
   check_ajax_referer('cel_review_send','nonce');
-  if(!current_user_can('manage_options'))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  if(!Celestin_Review_App::can_manage())wp_send_json_error(['message'=>'Accès refusé.'],403);
   $id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
   $kind=sanitize_key($_POST['kind']??'');$person=sanitize_key($_POST['person']??'');
-  if(!$story||!current_user_can('edit_post',$id)||!isset(self::LABELS[$kind],Celestin_Review_App::PEOPLE[$person])||Celestin_Review_App::disabled($person))wp_send_json_error(['message'=>'Histoire, contenu ou profil indisponible.'],400);
+  if(!$story||!Celestin_Review_App::can_story($id)||!isset(self::LABELS[$kind],Celestin_Review_App::PEOPLE[$person])||Celestin_Review_App::disabled($person))wp_send_json_error(['message'=>'Histoire, contenu ou profil indisponible.'],400);
   $deadline=self::deadline(wp_unslash($_POST['deadline']??''));
   if($deadline<0||($deadline&&$deadline<time()))wp_send_json_error(['message'=>'Choisis une échéance à venir.'],400);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
@@ -306,7 +306,7 @@ final class Celestin_Review_Tasks {
   }return $files;
  }
  static function authorized_task($id,$person): array {
-  if(current_user_can('manage_options')){$t=self::get($id);if($t&&current_user_can('edit_post',$t['story']))return $t;}
+  if(Celestin_Review_App::can_manage()){$t=self::get($id);if($t&&Celestin_Review_App::can_story($t['story']))return $t;}
   return $person&&Celestin_Review_App::account($person)?self::get($id,$person):[];
  }
  static function attachment_route($person): void {
@@ -456,7 +456,7 @@ final class Celestin_Review_Tasks {
  static function rows_api(): void {
   check_ajax_referer('cel_review_send','nonce');
   $id=absint($_POST['story']??0);
-  if(!current_user_can('manage_options')||!current_user_can('edit_post',$id)||!Celestin_Drafts::get($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  if(!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id)||!Celestin_Drafts::get($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
   wp_send_json_success(array_values(array_map([self::class,'row_data'],array_filter(self::list(),static fn($t)=>(int)$t['story']===$id))));
  }
  static function version_list($story,$d,$tab): array {
@@ -475,7 +475,7 @@ final class Celestin_Review_Tasks {
  static function options(): void {
   check_ajax_referer('cel_review_send','nonce');
   $id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
-  if(!$story||!current_user_can('manage_options')||!current_user_can('edit_post',$id))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  if(!$story||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);$choices=[];$previews=[];$versions=[];
   foreach(['full','summary_audio','book_audio'] as $k)$choices[$k]=self::audio_choices($d,$k);
   $choices['book']=[];foreach((array)($d['book_workspace']['pdfs']??[]) as $mid)if(get_post_mime_type($mid)==='application/pdf')$choices['book'][$mid]=get_the_title($mid);
@@ -490,14 +490,14 @@ final class Celestin_Review_Tasks {
  static function versions(): void {
   check_ajax_referer('cel_review_send','nonce');
   $id=absint($_POST['story']??0);$tab=sanitize_key($_POST['tab']??'');$story=Celestin_Drafts::get($id);
-  if(!$story||!current_user_can('manage_options')||!current_user_can('edit_post',$id)||!in_array($tab,['original','audio','book'],true))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  if(!$story||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id)||!in_array($tab,['original','audio','book'],true))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
   wp_send_json_success(array_map(static function($v){$v['content']=self::plain($v['content']);return $v;},self::version_list($story,$d,$tab)));
  }
  static function correct_text(): void {
   check_ajax_referer('cel_review_send','nonce');
   $t=self::get(absint($_POST['id']??0));$id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
-  if(!$t||!$story||(int)$t['story']!==$id||$t['state']!=='done'||!in_array($t['kind'],['original','summary'],true)||!current_user_can('manage_options')||!current_user_can('edit_post',$id))wp_send_json_error(['message'=>'Accès refusé ou texte non disponible.'],403);
+  if(!$t||!$story||(int)$t['story']!==$id||$t['state']!=='done'||!in_array($t['kind'],['original','summary'],true)||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id))wp_send_json_error(['message'=>'Accès refusé ou texte non disponible.'],403);
   $kind=$t['kind'];$d=(array)get_post_meta($id,Celestin_Drafts::META,true);$current=$kind==='original'?$story->post_content:(string)($d['summary']??'');
   $format=static function($story,$d,$kind,$t){$vs=self::version_list($story,$d,$kind);$v=end($vs);return ['kind'=>$kind,'content'=>$kind==='original'?Celestin_Drafts::clean($v['content']):$v['content'],'hash'=>hash('sha256',$v['content']),'version'=>'V'.$v['number'].' · '.$v['date'],'different'=>self::plain($v['content'])!==($t['snapshot']['text']??'')];};
   if(($_POST['mode']??'')==='load')wp_send_json_success($format($story,$d,$kind,$t));
@@ -528,7 +528,7 @@ final class Celestin_Review_Tasks {
  static function feedback(): void {
   check_ajax_referer('cel_review_send','nonce');
   $id=absint($_POST['id']??0);$t=self::get($id);
-  if(!current_user_can('manage_options')||!$t||!current_user_can('edit_post',$t['story']))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  if(!Celestin_Review_App::can_manage()||!$t||!Celestin_Review_App::can_story($t['story']))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $new=$t;$op=sanitize_key($_POST['op']??'');$cid=sanitize_text_field(wp_unslash($_POST['comment_id']??''));
   if($op==='cancel_request'){
    $group=self::request_key($t);foreach(self::list($t['person']) as $part){if(self::request_key($part)!==$group||(int)$part['story']!==(int)$t['story']||!in_array($part['state'],['todo','working'],true))continue;$cancelled=$part;$cancelled['state']='cancelled';self::store($part['id'],$part,$cancelled);}wp_send_json_success(self::row_data(self::get($id)));

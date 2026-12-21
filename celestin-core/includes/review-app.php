@@ -7,14 +7,70 @@ require_once __DIR__ . '/review-tasks.php';
 final class Celestin_Review_App {
  const SLUG='cel-review-app';
  const COOKIE='celestin_review_session';
+ const MANAGER_ROLE='cel_review_manager';
+ const MANAGER_CAP='cel_manage_reviews';
  const PEOPLE=['pierre'=>'Pierre','elyse'=>'Elyse'];
  const SESSION_TTL=90*DAY_IN_SECONDS;
  const RENEW_AFTER=7*DAY_IN_SECONDS;
 
  static function init(): void {
+  add_action('init',[self::class,'register_manager_role'],-5);
   add_action('init',[self::class,'route'],0);
+  add_action('admin_init',[self::class,'restrict_manager_admin'],0);
+  add_filter('login_redirect',static function($redirect,$requested,$user){return $user instanceof WP_User&&self::restricted_manager($user)?self::url('gestion/'):$redirect;},99,3);
+  add_filter('rest_authentication_errors',static function($result){return self::restricted_manager()?new WP_Error('cel_review_only','Accès réservé à la gestion des relectures.',['status'=>403]):$result;},99);
+  add_filter('show_admin_bar',static fn($show)=>self::restricted_manager()?false:$show);
   add_action('admin_menu',[self::class,'menu'],96);
   add_action('wp_logout',static function($id){$r=Celestin_Review_Push::record('admin');if($r&&(int)$r['user']===(int)$id)Celestin_Review_Push::clear('admin');},10,1);
+ }
+ static function register_manager_role(): void {
+  if(!get_role(self::MANAGER_ROLE))add_role(self::MANAGER_ROLE,'Administratrice relecture',['read'=>true,self::MANAGER_CAP=>true]);
+ }
+ static function restricted_manager($user=null): bool {
+  $user=$user instanceof WP_User?$user:wp_get_current_user();
+  return $user->exists()&&in_array(self::MANAGER_ROLE,(array)$user->roles,true)&&!user_can($user,'manage_options');
+ }
+ static function user_can_review($uid): bool {
+  return user_can($uid,'manage_options')||user_can($uid,self::MANAGER_CAP);
+ }
+ static function can_manage(): bool {return current_user_can('manage_options')||current_user_can(self::MANAGER_CAP);}
+ static function can_story($id,$uid=0): bool {
+  $uid=$uid?:get_current_user_id();$post=get_post((int)$id);
+  if(!$post||$post->post_type!==Celestin_Drafts::TYPE||$post->post_status==='trash')return false;
+  return user_can($uid,'manage_options')?user_can($uid,'edit_post',(int)$id):user_can($uid,self::MANAGER_CAP);
+ }
+ static function can_avatar_media($id): bool {
+  return wp_attachment_is_image((int)$id)&&(current_user_can('manage_options')?current_user_can('edit_post',(int)$id):current_user_can(self::MANAGER_CAP));
+ }
+ static function restrict_manager_admin(): void {
+  if(!self::restricted_manager())return;
+  $actions=['cel_review_send','cel_review_batch','cel_review_preview','cel_review_rows','cel_review_feedback','cel_review_versions','cel_review_options','cel_review_correct_text'];
+  if(wp_doing_ajax()){
+   $action=sanitize_key($_REQUEST['action']??'');
+   if(in_array($action,$actions,true))return;
+   wp_send_json_error(['message'=>'Accès réservé à la gestion des relectures.'],403);
+  }
+  wp_safe_redirect(self::url('gestion/'),302);exit;
+ }
+ static function manager_account_panel(): void {
+  if(!current_user_can('manage_options'))return;
+  $notice='';
+  if(($_SERVER['REQUEST_METHOD']??'')==='POST'&&isset($_POST['cel_create_manager'])){
+   check_admin_referer('cel_create_review_manager');
+   $email=self::email($_POST['manager_email']??'');$first=sanitize_text_field(wp_unslash($_POST['manager_first']??''));$last=sanitize_text_field(wp_unslash($_POST['manager_last']??''));
+   if(!$email||!$first||!$last)$notice='Renseigne le nom, le prénom et une adresse e-mail valide.';
+   elseif(email_exists($email))$notice='Cette adresse est déjà utilisée par un compte WordPress. Utilise une autre adresse pour garder les comptes séparés. Aucun droit existant n’a été modifié.';
+   else{
+    $login='relecture-'.strtolower(wp_generate_password(12,false,false));
+    $id=wp_insert_user(['user_login'=>$login,'user_email'=>$email,'user_pass'=>wp_generate_password(32,true,true),'first_name'=>$first,'last_name'=>$last,'display_name'=>$first.' '.$last,'role'=>self::MANAGER_ROLE]);
+    if(is_wp_error($id))$notice=$id->get_error_message();
+    else{wp_new_user_notification($id,null,'user');$notice='Compte de gestion créé. Le service de messagerie WordPress a été sollicité pour envoyer le lien de création du mot de passe.';}
+   }
+  }
+  echo '<section style="max-width:760px;padding:18px;margin:12px 0 20px;border:1px solid #e8dfd3;border-radius:12px;background:#fffdfa"><h2 style="margin-top:0">Administratrices de relecture</h2><p>Compte indépendant, limité à la gestion des relectures. Aucun accès aux réglages, extensions, utilisateurs ou à l’administration du site.</p>';
+  if($notice)echo '<p role="status">'.esc_html($notice).'</p>';
+  foreach(get_users(['role'=>self::MANAGER_ROLE]) as $user)echo '<p><strong>'.esc_html($user->display_name).'</strong> · '.esc_html($user->user_email).'</p>';
+  echo '<form method="post">'.wp_nonce_field('cel_create_review_manager','_wpnonce',true,false).'<p><label>Prénom <input name="manager_first" required></label> <label>Nom <input name="manager_last" required></label></p><p><label>Adresse e-mail <input type="email" name="manager_email" required></label></p><button class="button button-primary" name="cel_create_manager" value="1">Créer le compte administratrice relecture</button></form><p><a href="'.esc_url(self::url('gestion/')).'">Ouvrir la connexion administratrice</a></p></section>';
  }
  static function url($part=''): string { return home_url('/relecture/'.$part,'https'); }
  static function path(): string { return (string)wp_parse_url(self::url(),PHP_URL_PATH); }
@@ -31,7 +87,7 @@ final class Celestin_Review_App {
   return (string)(self::avatar_crop($id)['url']??wp_get_attachment_image_url($id,'thumbnail')?:'');
  }
  static function crop_avatar_image($id,$zoom,$x,$y): array {
-  if(!wp_attachment_is_image($id)||!current_user_can('edit_post',$id))return [];
+  if(!self::can_avatar_media($id))return [];
   $file=get_attached_file($id);if(!$file||!is_readable($file))return [];
   $editor=wp_get_image_editor($file);if(is_wp_error($editor))return [];
   $s=$editor->get_size();$w=(int)$s['width'];$h=(int)$s['height'];if($w<1||$h<1)return [];
@@ -63,7 +119,7 @@ final class Celestin_Review_App {
   wp_safe_redirect(add_query_arg(['view'=>'profile','settings'=>'avatar'],self::url()),303);exit;
  }
  static function admin_avatar_id(): int {
-  return current_user_can('manage_options')?absint(get_user_meta(get_current_user_id(),'cel_review_admin_avatar',true)):0;
+  return self::can_manage()?absint(get_user_meta(get_current_user_id(),'cel_review_admin_avatar',true)):0;
  }
  static function admin_avatar($size=60): string {
   $src=self::avatar_url(self::admin_avatar_id());$size=max(16,min(160,(int)$size));$user=wp_get_current_user();$name=trim($user->first_name?:$user->display_name);
@@ -71,7 +127,7 @@ final class Celestin_Review_App {
   return '<span class="review-avatar" style="display:inline-grid;place-items:center;width:'.$size.'px;height:'.$size.'px;border-radius:50%;background:#f4e3d1;color:#e98932;font-size:'.max(14,(int)($size*.42)).'px;font-weight:700;flex:none">'.esc_html(mb_strtoupper(mb_substr($name?:'A',0,1))).'</span>';
  }
  static function save_admin_avatar(): void {
-  if(!current_user_can('manage_options')||($_SERVER['REQUEST_METHOD']??'')!=='POST'||($_POST['review_action']??'')!=='admin_avatar')return;
+  if(!self::can_manage()||($_SERVER['REQUEST_METHOD']??'')!=='POST'||($_POST['review_action']??'')!=='admin_avatar')return;
   check_admin_referer('cel_review_admin_avatar');
   $id=absint($_POST['avatar']??0);
   if($id&&(!wp_attachment_is_image($id)||($id!==self::admin_avatar_id()&&!isset(self::avatar_bank()[$id]))))wp_die('Avatar indisponible.', '', ['response'=>400]);
@@ -137,7 +193,7 @@ elseif($page==='password'): if($admin): ?>
 .rv-top,.rm-top{position:relative;z-index:25;clip-path:none!important;box-shadow:none!important;background:transparent!important;isolation:isolate}.rv-top::before,.rm-top::before{content:"";position:absolute;inset:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--rv-header-bg,var(--rm-header-bg,#f9ddbd));z-index:-1;pointer-events:none}body{overflow-x:clip}.cel-accounts{position:relative;min-width:0}.cel-accounts>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;color:inherit;font-weight:400;padding:0;outline-offset:4px}.cel-accounts>summary::-webkit-details-marker{display:none}.cel-accounts>summary b,.cel-accounts>summary small{display:block}.cel-accounts>summary b{font-size:19px;line-height:1.3}.cel-accounts>summary small{display:table;background:var(--card,#fffdfa);color:#292929;border-radius:7px;padding:2px 7px;font-size:11px}.cel-accounts>summary .cel-down{font-size:15px;margin-left:4px}.cel-accounts[open]>summary .cel-down{transform:rotate(180deg)}.cel-account-popup{position:absolute;top:calc(100% + 10px);left:0;z-index:60;width:min(310px,calc(100vw - 44px));background:var(--card,#fffdfa);color:inherit;border:1px solid var(--edge,#e4ddd2);border-radius:12px;padding:6px;box-shadow:0 8px 30px #00000024}.cel-account-popup .cel-account-row{display:flex!important;align-items:center;gap:10px;width:100%;text-decoration:none;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--edge,#e4ddd2);padding:11px 8px;margin:0;border-radius:0;text-align:left;font:inherit}.cel-account-popup .cel-account-row>span:nth-child(2){flex:1;min-width:0}.cel-account-popup .cel-account-row small,.cel-account-popup .cel-account-row b{display:block;overflow-wrap:anywhere}.cel-account-popup .cel-account-row small{font-size:12px;color:var(--muted,#666)}.cel-account-popup .cel-account-row:last-child{border-bottom:0}.cel-account-popup .cel-account-row svg{width:22px;height:22px;flex:none;color:#e98932}.cel-account-popup .cel-account-row svg.cel-chevron,.cel-settings-row>svg.cel-chevron{width:16px;height:16px;color:var(--muted,#777);margin-left:auto;flex:none}.cel-chevron-css{display:block;width:8px;height:8px;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);margin:0 6px 0 auto;opacity:.7}.cel-accounts>summary>.cel-down{width:16px;height:16px;flex:none;opacity:.8}.cel-crumb svg{width:16px;height:16px;flex:none}.cel-settings .cel-crumb>svg{width:12px;height:12px}.cel-account-popup .cel-initial{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fae8d5;color:#292929;flex:none}.cel-account-popup .cel-account-row .cel-initial{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fae8d5;color:#e98932;font-size:17px;font-weight:700;flex:0 0 34px}.cel-account-popup .cel-account-row .review-avatar{flex-shrink:0}.cel-account-popup .cel-account-row{background:transparent!important}.cel-account-popup .cel-account-row>span:last-child{flex:0 0 auto}.cel-account-popup #cel-saved-accounts:empty{display:none}@media(hover:hover) and (pointer:fine){.cel-account-popup a.cel-account-row:hover{background:var(--soft,#fae8d5)!important;border-radius:7px}}body[data-theme=dark] .cel-account-popup{background:#2c2c2c;border-color:#565656}body[data-theme=dark] .cel-accounts>summary small{background:#2c2c2c;color:#f4f4f4}body[data-theme=dark] .cel-account-popup .cel-account-row small{color:#c4c4c4}
 </style>
 <details class="cel-accounts" id="cel-accounts"><summary aria-label="Changer de compte"><?php echo ($admin?self::admin_avatar(48):self::avatar($person,48)); ?><span><b><?php echo esc_html($name); ?></b><small><?php echo esc_html($role); ?></small></span><svg class="cel-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary><div class="cel-account-popup"><div class="cel-account-row"><?php echo ($admin?self::admin_avatar(34):self::avatar($person,34)); ?><span><b><?php echo esc_html($name); ?></b><small><?php echo esc_html($role); ?></small></span><span aria-label="Compte actif">✓</span></div><div id="cel-saved-accounts"></div>
-<?php if(!$admin&&($person==='elyse'||current_user_can('manage_options'))): ?><a class="cel-account-row" href="<?php echo esc_url(self::url('gestion/')); ?>"><?php echo current_user_can('manage_options')?self::admin_avatar(34):Celestin_Review_Tasks::nav_icon('profile'); ?><span><b>Espace administratrice</b><small><?php echo current_user_can('manage_options')?'Compte WordPress':'Connexion administrateur requise'; ?></small></span><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a><?php endif; ?>
+<?php if(!$admin&&($person==='elyse'||self::can_manage())): ?><a class="cel-account-row" href="<?php echo esc_url(self::url('gestion/')); ?>"><?php echo self::can_manage()?self::admin_avatar(34):Celestin_Review_Tasks::nav_icon('profile'); ?><span><b>Espace administratrice</b><small><?php echo self::can_manage()?'Gestion des relectures':'Connexion administratrice requise'; ?></small></span><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a><?php endif; ?>
 <?php if($admin&&$connected&&$connectedAccount): ?><a class="cel-account-row" href="<?php echo esc_url(self::url()); ?>"><?php echo self::avatar($connected,34); ?><span><b><?php echo esc_html(self::full_name($connected)); ?></b><small><?php echo $connected==='elyse'?'Relectrice':'Relecteur'; ?></small></span><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a><?php endif; ?>
 <a class="cel-account-row" href="<?php echo esc_url($switch); ?>"><?php echo Celestin_Review_Tasks::nav_icon('plus'); ?><span>Ajouter un compte</span><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a><a class="cel-account-row" href="<?php echo esc_url($profile); ?>"><?php echo Celestin_Review_Tasks::nav_icon('appearance'); ?><span>Paramètres</span><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg></a></div></details>
 <script>(()=>{const menu=document.getElementById('cel-accounts'),list=document.getElementById('cel-saved-accounts'),current=<?php echo wp_json_encode(['name'=>$name,'role'=>$role,'email'=>$email],JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>,connected=<?php echo wp_json_encode($connectedEmail,JSON_HEX_TAG|JSON_HEX_AMP|JSON_HEX_APOS|JSON_HEX_QUOT); ?>,target=<?php echo wp_json_encode($switch); ?>;let accounts=[];try{const stored=JSON.parse(localStorage.getItem('cel-review-known-accounts')||'[]');if(Array.isArray(stored))accounts=stored.filter(x=>x&&typeof x.email==='string'&&typeof x.name==='string');if(current.email){accounts=[current,...accounts.filter(x=>x.email!==current.email)].slice(0,6);localStorage.setItem('cel-review-known-accounts',JSON.stringify(accounts));}}catch(e){}const seen=new Set([current.email,connected].map(x=>String(x).trim().toLowerCase()));for(const account of accounts){const email=account.email.trim().toLowerCase();if(!email||seen.has(email))continue;seen.add(email);const a=document.createElement('a'),icon=document.createElement('span'),info=document.createElement('span'),name=document.createElement('b'),role=document.createElement('small'),chevron=document.createElement('span');a.className='cel-account-row';a.href=target;icon.className='cel-initial';icon.textContent=account.name.slice(0,1).toUpperCase();name.textContent=account.name;role.textContent=account.role==='Relectrice'||account.role==='Relecteur'?account.role+' · Connexion requise':'Connexion requise';chevron.className='cel-chevron-css';chevron.setAttribute('aria-hidden','true');info.append(name,role);a.append(icon,info,chevron);a.addEventListener('click',()=>{try{sessionStorage.setItem('cel-review-switch-email',account.email)}catch(e){}});list.append(a);}document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){menu.open=false;menu.querySelector('summary').focus()}})})();</script>
@@ -400,14 +456,14 @@ elseif($page==='password'): if($admin): ?>
 <?php if($logged): ?>
 <p>Le compte WordPress actuellement connecté ne dispose pas des droits nécessaires pour gérer les relectures.</p><a class="primary" href="<?php echo esc_url(wp_logout_url($base)); ?>">Changer de compte</a>
 <?php else: ?>
-<p class="sub">Utilise l’adresse e-mail ou l’identifiant et le mot de passe de ton compte administrateur du site.</p>
+<p class="sub">Utilise l’adresse e-mail et le mot de passe de ton compte administratrice relecture.</p>
 <?php wp_login_form(['redirect'=>$base,'remember'=>true,'value_remember'=>true,'label_username'=>'Adresse e-mail ou identifiant','label_password'=>'Mot de passe','label_remember'=>'Rester connectée','label_log_in'=>'Me connecter','id_username'=>'cel-admin-login','id_password'=>'cel-admin-password','id_submit'=>'cel-admin-submit']); ?>
 <a class="secondary-link" href="<?php echo esc_url(wp_lostpassword_url($base)); ?>">Mot de passe oublié ?</a><a class="secondary-link" href="<?php echo esc_url(wp_login_url($base)); ?>">Autre méthode de connexion WordPress</a>
 <?php endif; ?></section><a class="back" href="<?php echo esc_url(self::url()); ?>">← Espace de relecture</a><?php self::fox_footer(); ?></main></body></html>
 <?php
  }
  static function management(): void {
-  if(!current_user_can('manage_options')){self::management_login();exit;}
+  if(!self::can_manage()){self::management_login();exit;}
   require_once __DIR__.'/review-center.php';
   Celestin_Review_Center::management();exit;
  }
@@ -495,7 +551,7 @@ elseif($page==='password'): if($admin): ?>
   $account=self::account($person);return $account['email']??(string)get_option(self::key('invite_email',$person),'');
  }
  static function admin_action(): string {
-  if(!current_user_can('manage_options')||($_SERVER['REQUEST_METHOD']??'')!=='POST'||!isset($_POST['cel_review_action']))return '';
+  if(!self::can_manage()||($_SERVER['REQUEST_METHOD']??'')!=='POST'||!isset($_POST['cel_review_action']))return '';
   check_admin_referer('cel_review_admin');
   $action=sanitize_key($_POST['cel_review_action']);$target=sanitize_key($_POST['person']??'');
   if($action==='bank_crop'){
@@ -507,7 +563,7 @@ elseif($page==='password'): if($admin): ?>
   }
   if(in_array($action,['bank_add','bank_remove','bank_rename'],true)){
    $id=absint($_POST['image']??0);$bank=self::avatar_bank();
-   if($action==='bank_remove'){unset($bank[$id]);}else{if(!$id||!wp_attachment_is_image($id)||!current_user_can('edit_post',$id))return 'Choisis une image valide.';$label=sanitize_text_field(wp_unslash($_POST['label']??''));$bank[$id]=$label?:get_the_title($id);}
+   if($action==='bank_remove'){unset($bank[$id]);}else{if(!self::can_avatar_media($id))return 'Choisis une image valide.';$label=sanitize_text_field(wp_unslash($_POST['label']??''));$bank[$id]=$label?:get_the_title($id);}
    update_option('cel_review_avatar_bank',$bank,false);return 'Banque d’avatars mise à jour.';
   }
   if(!isset(self::PEOPLE[$target]))return 'Profil invalide.';
@@ -535,7 +591,7 @@ elseif($page==='password'): if($admin): ?>
   return '';
  }
  static function admin_accounts($mobile=false,$notice=''): void {
-  if(!current_user_can('manage_options'))return;
+  if(!self::can_manage())return;
   $bank=self::avatar_bank();$tab=sanitize_key($_GET['section']??'accounts');$base=$mobile?add_query_arg('view','readers',self::url('gestion/')):admin_url('admin.php?page='.self::SLUG);
   $nonce=wp_nonce_field('cel_review_admin','_wpnonce',true,false);
   ?>
@@ -551,7 +607,7 @@ elseif($page==='password'): if($admin): ?>
 <?php $search=sanitize_text_field(wp_unslash($_GET['media_search']??''));$page=max(1,absint($_GET['media_page']??1));$media=new WP_Query(['post_type'=>'attachment','post_status'=>'inherit','post_mime_type'=>'image','posts_per_page'=>24,'paged'=>$page,'s'=>$search,'orderby'=>'date','order'=>'DESC']); ?>
 <dialog id="cel-avatar-picker" class="cel-avatar-dialog"><div class="cel-dialog-head"><h2>Ajouter des avatars</h2><button type="button" data-close-avatar="picker" aria-label="Fermer">×</button></div><p>Choisis une illustration ou un personnage de la médiathèque.</p>
 <form class="cel-admin-search" method="get"><?php if($mobile): ?><input type="hidden" name="view" value="readers"><?php else: ?><input type="hidden" name="page" value="cel-review-avatars"><?php endif; ?><input type="hidden" name="section" value="avatars"><input type="hidden" name="choose_avatar" value="1"><input name="media_search" aria-label="Rechercher une image" placeholder="Rechercher une image…" value="<?php echo esc_attr($search); ?>"><button>Rechercher</button></form>
-<div class="cel-admin-bank"><?php foreach($media->posts as $image): if(!current_user_can('edit_post',$image->ID))continue;$id=$image->ID;$crop=self::avatar_crop($id); ?><div class="cel-bank-item"><?php echo wp_get_attachment_image($id,'thumbnail'); ?><strong><?php echo esc_html($image->post_title); ?></strong><button type="button" class="cel-crop-select" data-image="<?php echo (int)$id; ?>" data-src="<?php echo esc_url(wp_get_attachment_image_url($id,'full')); ?>" data-label="<?php echo esc_attr($bank[$id]??$image->post_title); ?>" data-zoom="<?php echo esc_attr($crop['zoom']??1); ?>" data-x="<?php echo esc_attr($crop['x']??0.5); ?>" data-y="<?php echo esc_attr($crop['y']??0.5); ?>"><?php echo isset($bank[$id])?'Recadrer':'Choisir'; ?></button></div><?php endforeach; ?></div>
+<div class="cel-admin-bank"><?php foreach($media->posts as $image): if(!self::can_avatar_media($image->ID))continue;$id=$image->ID;$crop=self::avatar_crop($id); ?><div class="cel-bank-item"><?php echo wp_get_attachment_image($id,'thumbnail'); ?><strong><?php echo esc_html($image->post_title); ?></strong><button type="button" class="cel-crop-select" data-image="<?php echo (int)$id; ?>" data-src="<?php echo esc_url(wp_get_attachment_image_url($id,'full')); ?>" data-label="<?php echo esc_attr($bank[$id]??$image->post_title); ?>" data-zoom="<?php echo esc_attr($crop['zoom']??1); ?>" data-x="<?php echo esc_attr($crop['x']??0.5); ?>" data-y="<?php echo esc_attr($crop['y']??0.5); ?>"><?php echo isset($bank[$id])?'Recadrer':'Choisir'; ?></button></div><?php endforeach; ?></div>
 <div class="cel-admin-pages"><?php if($page>1): ?><a href="<?php echo esc_url(add_query_arg(['choose_avatar'=>1,'media_search'=>$search,'media_page'=>$page-1],$avatarBase)); ?>">← Précédent</a><?php endif; ?><span><?php echo $page; ?> / <?php echo max(1,$media->max_num_pages); ?></span><?php if($page<$media->max_num_pages): ?><a href="<?php echo esc_url(add_query_arg(['choose_avatar'=>1,'media_search'=>$search,'media_page'=>$page+1],$avatarBase)); ?>">Suivant →</a><?php endif; ?></div></dialog>
 <dialog id="cel-avatar-crop" class="cel-avatar-dialog cel-crop-dialog"><div class="cel-dialog-head"><h2>Recadrer l’avatar</h2><button type="button" data-close-avatar="crop" aria-label="Fermer">×</button></div><p>Zoome et déplace l’image pour cadrer le visage dans le cercle.</p><form method="post" action="<?php echo esc_url($avatarBase); ?>"><?php echo $nonce; ?><input type="hidden" name="image" id="cel-crop-id"><input type="hidden" name="cel_review_action" value="bank_crop"><label>Nom de l’avatar<input name="label" id="cel-crop-name" required maxlength="120"></label><div class="cel-crop-frame" id="cel-crop-frame"><img id="cel-crop-image" alt="Image à recadrer" draggable="false"><span aria-hidden="true" class="cel-crop-guide"></span></div><label for="cel-crop-zoom">Zoom</label><input id="cel-crop-zoom" type="range" name="crop_zoom" min="1" max="8" step=".05" value="1"><label for="cel-crop-x">Position horizontale</label><input id="cel-crop-x" type="range" name="crop_x" min="0" max="1" step=".005" value=".5"><label for="cel-crop-y">Position verticale</label><input id="cel-crop-y" type="range" name="crop_y" min="0" max="1" step=".005" value=".5"><div class="cel-crop-actions"><button type="button" id="cel-reset-crop">Réinitialiser</button><button type="button" data-close-avatar="crop">Annuler</button><button type="submit" class="cel-primary" id="cel-save-crop" disabled>Enregistrer l’avatar</button></div><p class="cel-crop-status" id="cel-crop-status" role="status"></p></form></dialog>
 <style>
@@ -575,6 +631,6 @@ elseif($page==='password'): if($admin): ?>
  }
  static function admin(): void {
   if(!current_user_can('manage_options'))return;
-  $notice=self::admin_action();echo '<div class="wrap"><h1>Comptes et accès</h1>';self::admin_accounts(false,$notice);echo '</div>';
+  $notice=self::admin_action();echo '<div class="wrap"><h1>Comptes et accès</h1>';self::manager_account_panel();self::admin_accounts(false,$notice);echo '</div>';
  }
 }

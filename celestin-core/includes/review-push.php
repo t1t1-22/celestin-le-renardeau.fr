@@ -30,7 +30,7 @@ final class Celestin_Review_Push {
  }
  static function record($person): array {
   $key=Celestin_Review_App::key('push',$person);$r=get_option($key,[]);
-  if($person==='admin')return is_array($r)&&!empty($r['user'])&&user_can((int)$r['user'],'manage_options')&&self::endpoint($r['endpoint']??null)&&!empty($r['p256dh'])&&!empty($r['auth'])?$r:[];
+  if($person==='admin')return is_array($r)&&!empty($r['user'])&&Celestin_Review_App::user_can_review((int)$r['user'])&&self::endpoint($r['endpoint']??null)&&!empty($r['p256dh'])&&!empty($r['auth'])?$r:[];
   $s=get_option(Celestin_Review_App::key('session',$person),[]);
   $a=Celestin_Review_App::account($person);
   if(Celestin_Review_App::disabled($person)||!$a||!is_array($s)||empty($s['hash'])||!is_array($r)||!self::endpoint($r['endpoint']??null)||!hash_equals((string)$s['hash'],(string)($r['session']??''))||!hash_equals((string)$a['version'],(string)($r['version']??'')))return [];
@@ -43,7 +43,7 @@ final class Celestin_Review_Push {
   $pk=self::unb64($public);$ak=self::unb64($auth);
   if(strlen($pk)!==65||$pk[0]!=="\x04"||strlen($ak)!==16||!self::peer($pk))return false;
   if($person==='admin'){
-   if(!current_user_can('manage_options'))return false;
+   if(!Celestin_Review_App::can_manage())return false;
    foreach(Celestin_Review_App::PEOPLE as $other=>$name){$existing=self::record($other);if($existing&&hash_equals($existing['endpoint'],$endpoint))return false;}
    $key=Celestin_Review_App::key('push','admin');$old=get_option($key,[]);$record=['endpoint'=>$endpoint,'user'=>get_current_user_id(),'p256dh'=>$public,'auth'=>$auth,'created'=>time()];
    if(is_array($old)&&($old['endpoint']??'')===$endpoint&&($old['user']??0)===$record['user']&&($old['p256dh']??'')===$public&&($old['auth']??'')===$auth)return true;
@@ -66,7 +66,7 @@ final class Celestin_Review_Push {
   return update_option($key,['endpoint'=>$endpoint,'session'=>$session['hash'],'version'=>$account['version'],'p256dh'=>$public,'auth'=>$auth,'created'=>time()],false);
  }
  static function api($person): void {
-  if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'||!Celestin_Review_App::origin_ok()||!$person||($person==='admin'?(!current_user_can('manage_options')||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['admin_nonce']??'')),'cel_review_admin_push')):!Celestin_Review_App::account($person)))wp_send_json_error(['message'=>'Connexion requise.'],403);
+  if(($_SERVER['REQUEST_METHOD']??'GET')!=='POST'||!Celestin_Review_App::origin_ok()||!$person||($person==='admin'?(!Celestin_Review_App::can_manage()||!wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['admin_nonce']??'')),'cel_review_admin_push')):!Celestin_Review_App::account($person)))wp_send_json_error(['message'=>'Connexion requise.'],403);
   $action=$_POST['push_action']??'';
   if($action==='subscribe'){
    $raw=$_POST['endpoint']??'';
@@ -75,7 +75,7 @@ final class Celestin_Review_Push {
   }
   if($action==='unsubscribe'){
    $r=self::record($person);
-   if($r)Celestin_Review_App::consume(Celestin_Review_App::key('push',$person),$r);
+   if($r&&($person!=='admin'||(int)($r['user']??0)===get_current_user_id()))Celestin_Review_App::consume(Celestin_Review_App::key('push',$person),$r);
    wp_send_json_success(['active'=>false]);
   }
   wp_send_json_error(['message'=>'Action invalide.'],400);
@@ -142,11 +142,11 @@ final class Celestin_Review_Push {
  }
  static function inbox($person): void {
   $record=self::record($person);$admin=$person==='admin';if($admin&&((int)($record['user']??0)!==get_current_user_id()))$record=[];
-  $alerts=$admin&&current_user_can('manage_options')?get_option(self::inbox_key('admin'),[]):($record?get_option(self::inbox_key($person,$record),[]):[]);
+  $alerts=$admin&&Celestin_Review_App::can_manage()?get_option(self::inbox_key('admin'),[]):($record?get_option(self::inbox_key($person,$record),[]):[]);
   $alerts=is_array($alerts)?$alerts:[];
   echo '<div class="cel-alert-list">';
   if(!$alerts)echo '<p>Pas de notifications pour le moment.</p>';
-  foreach($alerts as $alert){$url=Celestin_Review_App::url($admin?'gestion/':'');if($admin){$task=!empty($alert['task'])?Celestin_Review_Tasks::get((int)$alert['task']):[];if($task&&!current_user_can('edit_post',$task['story']))continue;$url=$task?add_query_arg('story',(int)$task['story'],$url):add_query_arg('view','returns',$url);}elseif(!empty($alert['task']))$url=add_query_arg('task',(int)$alert['task'],$url);if(!$admin&&!empty($alert['note']))$url=add_query_arg('note',$alert['note'],$url);
+  foreach($alerts as $alert){$url=Celestin_Review_App::url($admin?'gestion/':'');if($admin){$task=!empty($alert['task'])?Celestin_Review_Tasks::get((int)$alert['task']):[];if($task&&!Celestin_Review_App::can_story($task['story']))continue;$url=$task?add_query_arg('story',(int)$task['story'],$url):add_query_arg('view','returns',$url);}elseif(!empty($alert['task']))$url=add_query_arg('task',(int)$alert['task'],$url);if(!$admin&&!empty($alert['note']))$url=add_query_arg('note',$alert['note'],$url);
    echo '<a class="cel-alert-row" href="'.esc_url($url).'">'.Celestin_Review_Tasks::nav_icon('bell').'<span><strong>'.esc_html($alert['title']).'</strong><span>'.esc_html($alert['message']).'</span><small>'.esc_html(wp_date('d/m/Y H:i',$alert['date'])).'</small></span><span aria-hidden="true">›</span></a>';
   }echo '</div><style>.cel-alert-row{display:flex;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--edge,#ddd);color:inherit;text-decoration:none}.cel-alert-row>span:nth-child(2){flex:1;min-width:0}.cel-alert-row strong,.cel-alert-row small,.cel-alert-row>span:nth-child(2)>span{display:block}.cel-alert-row small{opacity:.8}.cel-alert-row>svg{flex:none;color:#e98932}</style>';
  }
@@ -161,11 +161,11 @@ final class Celestin_Review_Push {
  static function send($person,$message='',$task=0,$title='🦊 Des nouvelles de Célestin !',$event='review',$note=''): array {
   $r=self::record($person);
   if($person==='admin'&&$message!==''){
-   $recipients=get_users(['capability'=>'manage_options','fields'=>'ID']);
+   $recipients=array_merge(get_users(['capability'=>'manage_options','fields'=>'ID']),get_users(['role'=>Celestin_Review_App::MANAGER_ROLE,'fields'=>'ID']));
    if(!empty($r['user']))$recipients[]=(int)$r['user'];
    $source=$task?Celestin_Review_Tasks::get((int)$task):[];
    foreach(array_unique(array_map('intval',$recipients)) as $uid){
-    if(!user_can($uid,'manage_options')||($source&&!user_can($uid,'edit_post',(int)$source['story'])))continue;
+    if(!Celestin_Review_App::user_can_review($uid)||($source&&!Celestin_Review_App::can_story((int)$source['story'],$uid)))continue;
     self::log_alert('admin',['user'=>$uid],$message,$task,$title,$event,$note);
    }
   }
@@ -231,7 +231,7 @@ prepare();})();
 <?php
  }
  static function admin(): void {
-  if(!current_user_can('manage_options'))return;
+  if(!Celestin_Review_App::can_manage())return;
   $result=null;
   if(($_SERVER['REQUEST_METHOD']??'')==='POST'&&isset($_POST['cel_review_push_test'])){
    check_admin_referer('cel_review_push_test');

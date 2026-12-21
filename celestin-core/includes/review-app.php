@@ -2,6 +2,7 @@
 if (!defined('ABSPATH')) exit;
 require_once __DIR__ . '/review-push.php';
 require_once __DIR__ . '/review-tasks.php';
+require_once __DIR__ . '/review-versions.php';
 
 /** Private, content-free first release of the reviewer PWA. */
 final class Celestin_Review_App {
@@ -293,6 +294,7 @@ final class Celestin_Review_App {
   $base=self::url($admin?'gestion/':'');$home=add_query_arg('view','profile',$base);
   $page=sanitize_key($_GET['settings']??'');
   $items=['account'=>['Mon compte','Adresse e-mail et informations du compte','profile'],'avatar'=>['Avatar','Choisir mon personnage','avatar'],'appearance'=>['Apparence','Thème clair ou sombre','appearance'],'notifications'=>['Notifications','Gérer les autorisations','bell'],'password'=>['Mot de passe','Modifier ou réinitialiser','lock'],'install'=>['Installation','Installer l’application sur iPhone','phone']];
+  $items['versions']=['Version de l’application','Version '.Celestin_Review_Versions::state('reviewer')['current'],'reviews'];
   if(!isset($items[$page]))$page='';
   $link=static fn($key)=>add_query_arg(['view'=>'profile','settings'=>$key],$base);
   ?>
@@ -312,6 +314,7 @@ final class Celestin_Review_App {
 <?php elseif($page==='appearance'): Celestin_Review_Push::appearance($admin,true);
 elseif($page==='avatar'): self::avatar_page($person,true,$admin);
 elseif($page==='notifications'): Celestin_Review_Push::panel($admin);
+elseif($page==='versions'): Celestin_Review_Versions::reader_history();
 elseif($page==='password'): if($admin&&self::linked_reader(get_current_user_id())): ?><p>Ton mot de passe est celui de ton compte relectrice.</p><a class="cel-primary" href="<?php echo esc_url(add_query_arg(['view'=>'profile','settings'=>'password'],self::url())); ?>">Modifier mon mot de passe</a><?php elseif($admin): ?>
 <p>Le mot de passe de ton compte administrateur est géré par WordPress.</p><a class="cel-primary" href="<?php echo esc_url(wp_lostpassword_url($link('password'))); ?>">Réinitialiser mon mot de passe</a>
 <?php else: ?>
@@ -352,6 +355,7 @@ elseif($page==='password'): if($admin&&self::linked_reader(get_current_user_id()
   add_submenu_page(self::SLUG,'Avatars','Avatars','manage_options','cel-review-avatars',[self::class,'admin_avatar_page']);
   add_submenu_page(self::SLUG,'Application iPhone','Application iPhone','manage_options','cel-review-install',[self::class,'install_page']);
   add_submenu_page(self::SLUG,'Notifications','Notifications','manage_options','cel-review-notifications',['Celestin_Review_Push','admin']);
+  add_submenu_page(self::SLUG,'Gestion des versions','Gestion des versions','manage_options','cel-review-versions',['Celestin_Review_Versions','admin']);
   add_submenu_page(self::SLUG,'Demandes et retours','Demandes et retours','manage_options','cel-review-tasks',['Celestin_Review_Tasks','admin']);
   if($hook){
    add_action('load-'.$hook,static function(){nocache_headers();wp_enqueue_media();});

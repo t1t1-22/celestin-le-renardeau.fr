@@ -102,3 +102,13 @@ ensure(Celestin_Review_Tasks::request_feedback([['request_feedback'=>['date'=>1,
  $app::capture_auth_cookie(['token'=>'native'],$review_users[11]);
  ensure($app::validate_linked_auth(11)===11,'Native site admin session changed');
  echo "Review account association and isolation: OK\n";
+
+$releases=Celestin_Review_Versions::class;
+ensure($releases::newer('1.1','1.0'),'Minor release rejected');
+ensure(!$releases::newer('1.0.0','1.0'),'Equivalent release accepted');
+ensure(!$releases::newer('1.0','2.0'),'Downgrade accepted');
+ensure(!$releases::newer('2.0 beta','1.0'),'Invalid release accepted');
+ensure(!$releases::announces('reviewer','1.1','1.0'),'Minor release must stay silent');
+ensure($releases::announces('reviewer','2.0','1.1'),'Major reviewer release must announce');
+ensure(!$releases::announces('platform','2.0','1.1'),'Platform release must stay silent');
+echo "Review release policy: OK\n";

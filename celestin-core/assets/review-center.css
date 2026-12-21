@@ -25,3 +25,13 @@ body[data-theme=dark] #cel-review-center{--rv-accent:#ffb875;--rv-green:#a7dcb2}
 #cel-review-center .rvc-format-icons{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;color:#e98932}#cel-review-center .rvc-format-icons span{display:inline-flex}#cel-review-center .rvc-format-icons svg,#cel-review-center .rvc-section-heading svg,#cel-review-center .rvc-content-phase summary svg{width:20px;height:20px;vertical-align:middle;flex:none}#cel-review-center .rvc-grade{display:block;text-align:center;font-size:clamp(22px,6vw,30px);font-weight:750;line-height:1.3;margin:10px 0 16px}#cel-review-center .rvc-grade[data-tone=good]{color:#26723c}#cel-review-center .rvc-grade[data-tone=medium]{color:#a65108}#cel-review-center .rvc-grade[data-tone=poor]{color:#b52f35}body[data-theme=dark] #cel-review-center .rvc-grade[data-tone=good]{color:#9fe0ad}body[data-theme=dark] #cel-review-center .rvc-grade[data-tone=medium]{color:#ffb875}body[data-theme=dark] #cel-review-center .rvc-grade[data-tone=poor]{color:#ffabae}
 
 #cel-review-center .rvc-review-actions{flex-wrap:wrap;margin:12px 0}#cel-review-center button.rvc-danger{color:#b92f36;border-color:#d6a5a2;background:transparent}body[data-theme=dark] #cel-review-center button.rvc-danger{color:#ffb5ab;border-color:#a76560}#cel-review-center .rvc-danger .dashicons{vertical-align:middle}
+
+/* Mobile: keep the request heading independent of reviewer and status. */
+@media(max-width:800px){
+  #cel-review-center .rvc-request-head{justify-content:center;gap:8px 10px}
+  #cel-review-center .rvc-request-head>.rvc-grow{flex:0 0 100%;width:100%;min-width:0;text-align:center;overflow-wrap:normal}
+  #cel-review-center .rvc-request-head .rvc-request-title{word-break:normal;overflow-wrap:break-word}
+  #cel-review-center .rvc-request-head>.rvc-reviewer{max-width:100%;min-width:0}
+  #cel-review-center .rvc-request-head>.rvc-reviewer>span:last-child{min-width:0;overflow-wrap:anywhere}
+  #cel-review-center .rvc-request-head>.rvc-tag{max-width:100%;overflow-wrap:break-word;text-align:center}
+}

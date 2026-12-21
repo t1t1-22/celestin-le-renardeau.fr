@@ -306,7 +306,11 @@ final class Celestin_Review_App {
   // Same silhouette and colors as the creative workshop's sidebar footer.
   ?>
   <style>
-  .cel-review-fox-footer{display:block;width:min(100%,520px);margin:26px auto 0;padding:0;line-height:0;pointer-events:none}
+  .cel-review-fox-footer{display:block;width:min(100%,120px);margin:20px auto 0;padding:0;line-height:0;pointer-events:none}
+  .rv-nav>.cel-review-fox-footer,.rm-nav>.cel-review-fox-footer{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);width:120px;max-width:30vw;margin:0 0 -1px;padding:0;z-index:0}
+  body:has(.rv-nav) main,body:has(.rm-nav) main{padding-bottom:calc(120px + env(safe-area-inset-bottom))}
+  body:not(:has(.rv-nav,.rm-nav)) main{min-height:100dvh;display:flex;flex-direction:column}
+  body:not(:has(.rv-nav,.rm-nav)) .cel-review-fox-footer{margin:auto auto 0}
   .cel-review-fox-footer svg{display:block;width:100%;height:auto}
   body :is(.rv-nav,.rm-nav),body[data-theme] :is(.rv-nav,.rm-nav){background:linear-gradient(135deg,#F5C06A 0%,#F4A552 100%);border-top:1px solid #d89c50;box-shadow:0 -3px 12px #75421f14}
   body :is(.rv-nav,.rm-nav) a,body[data-theme] :is(.rv-nav,.rm-nav) a{color:#59391f;border-radius:10px}
@@ -314,6 +318,7 @@ final class Celestin_Review_App {
   body :is(.rv-nav,.rm-nav) a:focus-visible{outline:2px solid #75421f;outline-offset:-2px}
   </style>
   <footer class="cel-review-fox-footer" aria-hidden="true"><svg viewBox="0 0 1532 476" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none"><defs><linearGradient id="cel-review-fox-gradient" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#F5C06A"/><stop offset="100%" stop-color="#F4A552"/></linearGradient></defs><path fill="url(#cel-review-fox-gradient)" d="M0 390 Q48 372 86 345 C40 260 27 72 67 48 Q82 36 123 58 C245 104 369 179 483 250 L529 238 Q453 177 532 197 L606 219 Q527 132 600 169 L697 208 Q634 99 695 142 C757 178 810 217 866 238 C960 146 1094 73 1214 46 Q1252 35 1270 65 C1328 171 1297 282 1248 345 Q1313 393 1388 410 L1532 410 V476 H0Z"/></svg></footer>
+  <script>(()=>{const attach=()=>{const nav=document.querySelector('.rv-nav,.rm-nav'),footer=document.querySelector('.cel-review-fox-footer');if(nav&&footer&&footer.parentNode!==nav)nav.append(footer);};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',attach,{once:true});else attach();})();</script>
   <?php
  }
  static function screen($person,$error,$notice='',$reset=''): void {

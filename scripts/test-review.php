@@ -47,3 +47,58 @@ ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre
 ensure(Celestin_Review_Tasks::phase(['kind'=>'cover'])==='Adaptation audio'&&Celestin_Review_Tasks::phase(['kind'=>'book_illustration'])==='Adaptation livre','Review phases incorrect');
 ensure(Celestin_Review_Tasks::pending_deadline([['state'=>'done','deadline'=>1],['state'=>'todo','deadline'=>20]])===20,'Old deadline leaked into new cycle');
 ensure(Celestin_Review_Tasks::request_feedback([['request_feedback'=>['date'=>1,'grade'=>2]],['request_feedback'=>['date'=>2,'grade'=>9]]])['grade']===9,'Newest feedback not used');
+
+ // The account bridge must never grant full WordPress privileges or survive reader revocation.
+ define('DAY_IN_SECONDS',86400);
+ define('MINUTE_IN_SECONDS',60);
+ class WP_User {
+  public $ID,$roles,$allcaps;
+  function __construct($id,$roles,$caps){$this->ID=$id;$this->roles=$roles;$this->allcaps=$caps;}
+  function exists(){return true;}
+ }
+ class WP_Session_Tokens {
+  static $records=[];
+  static function get_instance($uid){return new self();}
+  function get($token){return self::$records[$token]??null;}
+ }
+ $review_users=[
+  10=>new WP_User(10,['cel_review_manager'],['read'=>true,'cel_review_manager'=>true,'cel_manage_reviews'=>true]),
+  11=>new WP_User(11,['administrator'],['read'=>true,'manage_options'=>true]),
+  12=>new WP_User(12,['cel_review_manager'],['read'=>true,'cel_manage_reviews'=>true,'edit_posts'=>true]),
+ ];
+ $review_options=[];
+ function get_option($k,$default=false){global $review_options;return $review_options[$k]??$default;}
+ function get_user_by($field,$id){global $review_users;return $review_users[$id]??false;}
+ function user_can($user,$cap){return !empty($user->allcaps[$cap]);}
+ function wp_salt($scheme){return 'test-only-salt';}
+ function wp_parse_url($url,$component=-1){return parse_url($url,$component);}
+ function home_url($path,$scheme){return 'https://example.test'.$path;}
+ require __DIR__.'/../celestin-core/includes/review-app.php';
+ $app=Celestin_Review_App::class;
+ ensure($app::eligible_manager(10),'Restricted manager rejected');
+ ensure(!$app::eligible_manager(11),'Full administrator must not be bridged');
+ ensure(!$app::eligible_manager(12),'Extra editorial privileges must not be bridged');
+ $review_options[$app::key('account','elyse')]=['email'=>'reader@example.test','version'=>'test-version'];
+ ensure(!$app::linked_manager('elyse'),'Reader implicitly elevated without association');
+ $review_options[$app::LINKS]=['elyse'=>10];
+ ensure($app::linked_manager('elyse')===10&&$app::linked_reader(10)==='elyse','Explicit association failed');
+ $raw=str_repeat('a',64);$hash=$app::digest($raw);
+ $review_options[$app::key('session','elyse')]=['hash'=>$hash,'expires'=>time()+3600,'version'=>'test-version'];
+ WP_Session_Tokens::$records['bridge']=['cel_review_bridge'=>['person'=>'elyse','hash'=>$hash]];
+ WP_Session_Tokens::$records['native']=['expiration'=>time()+3600];
+ $_SERVER['REQUEST_URI']='/relecture/gestion/';
+ $_COOKIE[$app::COOKIE]='elyse.'.$raw;
+ $app::capture_auth_cookie(['token'=>'bridge'],$review_users[10]);
+ ensure($app::validate_linked_auth(10)===10,'Valid linked session refused');
+ $_COOKIE[$app::COOKIE]='pierre.'.$raw;
+ ensure($app::validate_linked_auth(10)===0,'Another reader can inherit manager session');
+ $_COOKIE[$app::COOKIE]='elyse.'.$raw;
+ $_SERVER['REQUEST_URI']='/wp-admin/admin-ajax.php';
+ ensure($app::validate_linked_auth(10)===10,'Linked admin AJAX rejected');
+ $review_options[$app::key('disabled','elyse')]=true;
+ ensure($app::validate_linked_auth(10)===0,'Disabled reader retains manager access');
+ unset($review_options[$app::key('disabled','elyse')],$review_options[$app::LINKS]);
+ ensure($app::validate_linked_auth(10)===0,'Unlinked reader retains manager access');
+ $app::capture_auth_cookie(['token'=>'native'],$review_users[11]);
+ ensure($app::validate_linked_auth(11)===11,'Native site admin session changed');
+ echo "Review account association and isolation: OK\n";

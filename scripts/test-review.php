@@ -41,3 +41,9 @@ ensure(Celestin_Review_Tasks::book_summary(['book_workspace'=>['backtext'=>'Quat
 ensure(Celestin_Review_Tasks::book_summary([])==='','Empty summary marked available');
 ensure(Celestin_Review_Tasks::request_title(['title'=>'Histoire','request_title'=>'Relecture finale'])==='Relecture finale','Custom request title missing');
 ensure(Celestin_Review_Tasks::request_title(['title'=>'Histoire'])==='Histoire','Legacy title missing');
+
+ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','request'=>'old','state'=>'done'])===Celestin_Review_Tasks::request_key(['id'=>2,'story'=>12,'person'=>'pierre','request'=>'new','state'=>'todo']),'Evolving story group lost');
+ensure(Celestin_Review_Tasks::request_key(['id'=>1,'story'=>12,'person'=>'pierre','state'=>'done'])!==Celestin_Review_Tasks::request_key(['id'=>2,'story'=>12,'person'=>'elyse','state'=>'todo']),'Reviewer isolation lost');
+ensure(Celestin_Review_Tasks::phase(['kind'=>'cover'])==='Adaptation audio'&&Celestin_Review_Tasks::phase(['kind'=>'book_illustration'])==='Adaptation livre','Review phases incorrect');
+ensure(Celestin_Review_Tasks::pending_deadline([['state'=>'done','deadline'=>1],['state'=>'todo','deadline'=>20]])===20,'Old deadline leaked into new cycle');
+ensure(Celestin_Review_Tasks::request_feedback([['request_feedback'=>['date'=>1,'grade'=>2]],['request_feedback'=>['date'=>2,'grade'=>9]]])['grade']===9,'Newest feedback not used');

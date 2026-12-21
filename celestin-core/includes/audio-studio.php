@@ -321,6 +321,11 @@ final class Celestin_Audio_Studio {
   :is(#cel-audio-studio,#cel-audio-setup) .cs-source .cs-source-state{display:inline-flex;align-items:center;justify-content:center;flex:0 0 17px;width:17px;height:17px;border-radius:50%;font-weight:700;font-size:11px;color:#a02f2f;background:#fbe9e7}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=false] .cs-source-state{color:#26723c;background:#e2efdf}
   :is(#cel-audio-studio,#cel-audio-setup) .cs-source[data-missing=false]{background:#f4f9f2;border-radius:6px}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-tool{position:relative;display:inline-flex;flex:0 0 auto;color:inherit;font-weight:400}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-tool>.button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;width:29px;height:29px;min-width:29px;min-height:29px;padding:0!important;border-radius:7px;line-height:1}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-tool>.button svg{display:block;width:16px;height:16px;pointer-events:none}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-tool[data-tip]:is(:hover,:focus-within)::after{content:attr(data-tip);position:absolute;z-index:40;right:0;bottom:calc(100% + 6px);max-width:210px;width:max-content;padding:6px 9px;border:1px solid #e6d9cd;border-radius:8px;background:#fff;color:#513727;font-size:11px;font-weight:500;line-height:1.35;white-space:normal;box-shadow:0 3px 10px #51372720;pointer-events:none}
+  :is(#cel-audio-studio,#cel-audio-setup) .cs-source-tool>.button[aria-pressed=true]{color:#75421f!important;background:#f5e1cb!important}
   #cel-audio-studio .cs-scroll{overflow:auto;max-width:100%;border:1px solid var(--cs-border);border-radius:8px;background:#fffaf4}
   #cel-audio-studio .cs-timeline{position:relative;min-width:100%;user-select:none;touch-action:pan-x pan-y}
   #cel-audio-studio .cs-track{height:48px;position:relative;border-bottom:1px solid #e8ded3;background:repeating-linear-gradient(90deg,transparent 0,transparent calc(var(--tick) - 1px),#eddfd3 calc(var(--tick) - 1px),#eddfd3 var(--tick));background-position:112px 0}

@@ -16,6 +16,9 @@ final class Celestin_Review_App {
  static function init(): void {
   add_action('auth_cookie_valid',[self::class,'capture_auth_cookie'],10,2);
   add_filter('determine_current_user',[self::class,'validate_linked_auth'],99);
+  add_filter('authenticate',static function($user){return $user instanceof WP_User&&get_user_meta($user->ID,'cel_review_internal_reader',true)?new WP_Error('cel_review_link_only','Connecte-toi depuis ton compte de relecture.'): $user;},100);
+  add_filter('allow_password_reset',static function($allow,$uid){return get_user_meta($uid,'cel_review_internal_reader',true)?false:$allow;},99,2);
+  add_filter('wp_is_application_passwords_available_for_user',static function($available,$user){return get_user_meta($user->ID,'cel_review_internal_reader',true)?false:$available;},99,2);
   add_action('init',[self::class,'register_manager_role'],-5);
   add_action('init',[self::class,'route'],0);
   add_action('admin_init',[self::class,'restrict_manager_admin'],0);
@@ -75,6 +78,29 @@ final class Celestin_Review_App {
    if(!is_string($cookie)||!preg_match('/^(pierre|elyse|r_[a-f0-9]{16})\.([a-f0-9]{64})$/D',$cookie,$m)||$m[1]!==$link['person']||!hash_equals((string)$link['hash'],self::digest($m[2])))return 0;
   }
   return $uid;
+ }
+ static function activate_manager_access($person): string {
+  if(!current_user_can('manage_options')||!isset(self::people()[$person])||!self::account($person)||self::disabled($person))return 'Profil actif requis. Seul l’administrateur du site peut attribuer cet accès.';
+  if(self::linked_manager($person))return 'Accès administratrice déjà actif.';
+  self::register_manager_role();
+  $key=self::key('manager_provision_lock',$person);$lock=['id'=>wp_generate_uuid4(),'expires'=>time()+120];$old=get_option($key,null);
+  $locked=$old===null?add_option($key,$lock,'',false):(is_array($old)&&($old['expires']??0)<time()&&self::replace_record($key,$old,$lock));
+  if(!$locked)return 'Une activation est déjà en cours. Réessaie.';
+  try {
+   if(self::linked_manager($person))return 'Accès administratrice déjà actif.';
+   $login='cel-review-'.substr(self::digest('internal-manager:'.$person),0,24);
+   $user=get_user_by('login',$login);
+   if($user){
+    $uid=(int)$user->ID;
+    if(get_user_meta($uid,'cel_review_internal_reader',true)!==$person||!self::eligible_manager($uid))return 'Identité interne indisponible. Aucun droit n’a été modifié.';
+   }else{
+    $names=self::name_fields($person);
+    $uid=wp_insert_user(['user_login'=>$login,'user_pass'=>wp_generate_password(64,true,true),'user_email'=>$login.'@example.invalid','first_name'=>$names['first'],'last_name'=>$names['last'],'display_name'=>self::full_name($person),'role'=>self::MANAGER_ROLE,'meta_input'=>['cel_review_internal_reader'=>$person]]);
+    if(is_wp_error($uid))return 'Impossible d’activer l’accès : '.$uid->get_error_message();
+    if(!self::eligible_manager($uid))return 'Les droits internes ne sont pas conformes. Aucun accès n’a été associé.';
+   }
+   return self::save_manager_link($person,(int)$uid);
+  }finally{self::consume($key,$lock);}
  }
  static function save_manager_link($person,$uid): string {
   if(!current_user_can('manage_options')||!self::account($person))return 'Accès refusé ou compte relecteur indisponible.';
@@ -167,7 +193,7 @@ final class Celestin_Review_App {
   $owner=wp_get_current_user();
   echo '<section style="max-width:760px;padding:18px;margin:12px 0 20px;border:1px solid #e8dfd3;border-radius:12px;background:#fffdfa"><h2 style="margin-top:0">Mon compte administrateur</h2><p><strong>'.esc_html($owner->display_name).'</strong> · '.esc_html($owner->user_email).'</p><p>Ton compte actuel dispose des deux accès, avec les mêmes identifiants. Il n’est pas nécessaire de créer un second compte.</p><p style="display:flex;flex-wrap:wrap;gap:8px"><a class="button button-primary" href="'.esc_url(self::url('gestion/')).'">Administration relecture</a><a class="button" href="'.esc_url(admin_url('admin.php?page=cel-organisation-drafts')).'">Administration du site</a></p><hr><h2>Autres administrateurs de relecture</h2><p>Facultatif : créer un compte indépendant pour une autre personne, limité aux relectures, sans accès aux paramètres du site.</p>';
   if($notice)echo '<p role="status">'.esc_html($notice).'</p>';
-  foreach(get_users(['role'=>self::MANAGER_ROLE]) as $user)echo '<p><strong>'.esc_html($user->display_name).'</strong> · '.esc_html($user->user_email).'</p>';
+  foreach(get_users(['role'=>self::MANAGER_ROLE]) as $user)if(!get_user_meta($user->ID,'cel_review_internal_reader',true))echo '<p><strong>'.esc_html($user->display_name).'</strong> · '.esc_html($user->user_email).'</p>';
   echo '<form method="post">'.wp_nonce_field('cel_create_review_manager','_wpnonce',true,false).'<p><label>Prénom <input name="manager_first" required></label> <label>Nom <input name="manager_last" required></label></p><p><label>Adresse e-mail <input type="email" name="manager_email" required></label></p><button class="button" name="cel_create_manager" value="1">Ajouter un autre administrateur de relecture</button></form><p><a href="'.esc_url(self::url('gestion/')).'">Ouvrir la connexion administratrice</a></p></section>';
  }
  static function url($part=''): string { return home_url('/relecture/'.$part,'https'); }
@@ -226,6 +252,7 @@ final class Celestin_Review_App {
   return self::can_manage()?absint(get_user_meta(get_current_user_id(),'cel_review_admin_avatar',true)):0;
  }
  static function admin_avatar($size=60): string {
+  $linked=self::linked_reader(get_current_user_id());if($linked)return self::avatar($linked,$size);
   $src=self::avatar_url(self::admin_avatar_id());$size=max(16,min(160,(int)$size));$user=wp_get_current_user();$name=trim($user->first_name?:$user->display_name);
   if($src)return '<img class="review-avatar" src="'.esc_url($src).'" alt="" style="width:'.$size.'px;height:'.$size.'px;object-fit:cover;border-radius:50%;flex:none">';
   return '<span class="review-avatar" style="display:inline-grid;place-items:center;width:'.$size.'px;height:'.$size.'px;border-radius:50%;background:#f4e3d1;color:#e98932;font-size:'.max(14,(int)($size*.42)).'px;font-weight:700;flex:none">'.esc_html(mb_strtoupper(mb_substr($name?:'A',0,1))).'</span>';
@@ -234,13 +261,15 @@ final class Celestin_Review_App {
   if(!self::can_manage()||($_SERVER['REQUEST_METHOD']??'')!=='POST'||($_POST['review_action']??'')!=='admin_avatar')return;
   check_admin_referer('cel_review_admin_avatar');
   $id=absint($_POST['avatar']??0);
+  if($linked=self::linked_reader(get_current_user_id())){if($id&&!isset(self::avatar_choices($linked)[$id]))wp_die('Avatar indisponible.','',['response'=>400]);$avatars=self::profiles();$avatars[$linked]=$id;update_option('cel_review_avatars',$avatars,false);wp_safe_redirect(add_query_arg(['view'=>'profile','settings'=>'avatar'],self::url('gestion/')),303);exit;}
   if($id&&(!wp_attachment_is_image($id)||($id!==self::admin_avatar_id()&&!isset(self::avatar_bank()[$id]))))wp_die('Avatar indisponible.', '', ['response'=>400]);
   if($id)update_user_meta(get_current_user_id(),'cel_review_admin_avatar',$id);else delete_user_meta(get_current_user_id(),'cel_review_admin_avatar');
   wp_safe_redirect(add_query_arg(['view'=>'profile','settings'=>'avatar'],self::url('gestion/')),303);exit;
  }
  static function avatar_page($person,$embedded=false,$admin=false): void {
-  $current=$admin?self::admin_avatar_id():absint(self::profiles()[$person]??0);
-  $choices=$admin?self::avatar_bank():self::avatar_choices($person);
+  $linked=$admin?self::linked_reader(get_current_user_id()):'';
+  $current=$linked?absint(self::profiles()[$linked]??0):($admin?self::admin_avatar_id():absint(self::profiles()[$person]??0));
+  $choices=$linked?self::avatar_choices($linked):($admin?self::avatar_bank():self::avatar_choices($person));
   if($current&&wp_attachment_is_image($current)&&!isset($choices[$current]))$choices[$current]='Avatar actuel';
   $user=$admin?wp_get_current_user():null;
   $initial=$admin?mb_strtoupper(mb_substr(trim($user->first_name?:$user->display_name)?:'A',0,1)):mb_strtoupper(mb_substr(self::name_fields($person)['first']?:'R',0,1));
@@ -269,13 +298,13 @@ final class Celestin_Review_App {
 <?php else: ?>
 <nav class="cel-crumb" aria-label="Fil d’Ariane"><a id="cel-settings-back" href="<?php echo esc_url($home); ?>"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Profil</a><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m9 6 6 6-6 6"/></svg><span><?php echo esc_html($items[$page][0]); ?></span></nav>
 <h2><?php echo esc_html($items[$page][0]); ?></h2>
-<?php if($page==='account'): $user=$admin?wp_get_current_user():null;$email=$admin?$user->user_email:(self::account($person)['email']??'');$name=$admin?$user->display_name:self::full_name($person); ?>
+<?php if($page==='account'): $user=$admin?wp_get_current_user():null;$linked=$admin?self::linked_reader(get_current_user_id()):'';$email=$linked?(self::account($linked)['email']??''):($admin?$user->user_email:(self::account($person)['email']??''));$name=$linked?self::full_name($linked):($admin?$user->display_name:self::full_name($person)); ?>
 <dl><div><dt>Nom</dt><dd><?php echo esc_html($name); ?></dd></div><div><dt>Adresse e-mail</dt><dd><?php echo esc_html($email); ?></dd></div><div><dt>Type de compte</dt><dd><?php echo $admin?'Administratrice relecture':($person==='elyse'?'Relectrice':'Relecteur'); ?></dd></div></dl>
 <?php if($admin&&current_user_can('manage_options')): ?><h3>Mes accès</h3><div class="cel-settings-list"><a class="cel-settings-row" href="<?php echo esc_url(self::url('gestion/')); ?>"><?php echo Celestin_Review_Tasks::nav_icon('reviews'); ?><span><b>Administration relecture</b><small>Gestion des demandes, retours et relecteurs</small></span><span aria-label="Accès disponible">✓</span></a><a class="cel-settings-row" href="<?php echo esc_url(admin_url('admin.php?page=cel-organisation-drafts')); ?>" target="_blank" rel="noopener"><?php echo Celestin_Review_Tasks::nav_icon('home'); ?><span><b>Administration du site</b><small>Atelier et paramètres WordPress</small></span><svg class="cel-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></div><p class="sub">Ces deux accès utilisent ton compte administrateur actuel.</p><?php endif; ?>
 <?php elseif($page==='appearance'): Celestin_Review_Push::appearance($admin,true);
 elseif($page==='avatar'): self::avatar_page($person,true,$admin);
 elseif($page==='notifications'): Celestin_Review_Push::panel($admin);
-elseif($page==='password'): if($admin): ?>
+elseif($page==='password'): if($admin&&self::linked_reader(get_current_user_id())): ?><p>Ton mot de passe est celui de ton compte relectrice.</p><a class="cel-primary" href="<?php echo esc_url(add_query_arg(['view'=>'profile','settings'=>'password'],self::url())); ?>">Modifier mon mot de passe</a><?php elseif($admin): ?>
 <p>Le mot de passe de ton compte administrateur est géré par WordPress.</p><a class="cel-primary" href="<?php echo esc_url(wp_lostpassword_url($link('password'))); ?>">Réinitialiser mon mot de passe</a>
 <?php else: ?>
 <?php if(isset($_GET['updated'])): ?><p class="success">Mot de passe modifié.</p><?php endif; ?>
@@ -299,7 +328,7 @@ elseif($page==='password'): if($admin): ?>
 .rv-top,.rm-top{position:relative;z-index:25;clip-path:none!important;box-shadow:none!important;background:transparent!important;isolation:isolate}.rv-top::before,.rm-top::before{content:"";position:absolute;inset:0;left:50%;width:100vw;transform:translateX(-50%);background:var(--rv-header-bg,var(--rm-header-bg,#f9ddbd));z-index:-1;pointer-events:none}body{overflow-x:clip}.cel-accounts{position:relative;min-width:0}.cel-accounts>summary{list-style:none;display:flex;align-items:center;gap:10px;cursor:pointer;color:inherit;font-weight:400;padding:0;outline-offset:4px}.cel-accounts>summary::-webkit-details-marker{display:none}.cel-accounts>summary b,.cel-accounts>summary small{display:block}.cel-accounts>summary b{font-size:19px;line-height:1.3}.cel-accounts>summary small{display:table;background:var(--card,#fffdfa);color:#292929;border-radius:7px;padding:2px 7px;font-size:11px}.cel-accounts>summary .cel-down{font-size:15px;margin-left:4px}.cel-accounts[open]>summary .cel-down{transform:rotate(180deg)}.cel-account-popup{position:absolute;top:calc(100% + 10px);left:0;z-index:60;width:min(310px,calc(100vw - 44px));background:var(--card,#fffdfa);color:inherit;border:1px solid var(--edge,#e4ddd2);border-radius:12px;padding:6px;box-shadow:0 8px 30px #00000024}.cel-account-popup .cel-account-row{display:flex!important;align-items:center;gap:10px;width:100%;text-decoration:none;color:inherit;background:transparent;border:0;border-bottom:1px solid var(--edge,#e4ddd2);padding:11px 8px;margin:0;border-radius:0;text-align:left;font:inherit}.cel-account-popup .cel-account-row>span:nth-child(2){flex:1;min-width:0}.cel-account-popup .cel-account-row small,.cel-account-popup .cel-account-row b{display:block;overflow-wrap:anywhere}.cel-account-popup .cel-account-row small{font-size:12px;color:var(--muted,#666)}.cel-account-popup .cel-account-row:last-child{border-bottom:0}.cel-account-popup .cel-account-row svg{width:22px;height:22px;flex:none;color:#e98932}.cel-account-popup .cel-account-row svg.cel-chevron,.cel-settings-row>svg.cel-chevron{width:16px;height:16px;color:var(--muted,#777);margin-left:auto;flex:none}.cel-chevron-css{display:block;width:8px;height:8px;border-top:1.6px solid currentColor;border-right:1.6px solid currentColor;transform:rotate(45deg);margin:0 6px 0 auto;opacity:.7}.cel-accounts>summary>.cel-down{width:16px;height:16px;flex:none;opacity:.8}.cel-crumb svg{width:16px;height:16px;flex:none}.cel-settings .cel-crumb>svg{width:12px;height:12px}.cel-account-popup .cel-initial{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fae8d5;color:#292929;flex:none}.cel-account-popup .cel-account-row .cel-initial{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#fae8d5;color:#e98932;font-size:17px;font-weight:700;flex:0 0 34px}.cel-account-popup .cel-account-row .review-avatar{flex-shrink:0}.cel-account-popup .cel-account-row{background:transparent!important}.cel-account-popup .cel-account-row>span:last-child{flex:0 0 auto}.cel-account-popup #cel-saved-accounts:empty{display:none}@media(hover:hover) and (pointer:fine){.cel-account-popup a.cel-account-row:hover{background:var(--soft,#fae8d5)!important;border-radius:7px}}body[data-theme=dark] .cel-account-popup{background:#2c2c2c;border-color:#565656}body[data-theme=dark] .cel-accounts>summary small{background:#2c2c2c;color:#f4f4f4}body[data-theme=dark] .cel-account-popup .cel-account-row small{color:#c4c4c4}
 </style>
 <details class="cel-accounts" id="cel-accounts"><summary aria-label="Changer de compte"><?php echo ($admin?self::admin_avatar(48):self::avatar($person,48)); ?><span><b><?php echo esc_html($name); ?></b><small><?php echo esc_html($role); ?></small></span><svg class="cel-down" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m6 9 6 6 6-6"/></svg></summary><div class="cel-account-popup"><div class="cel-account-row"><?php echo ($admin?self::admin_avatar(34):self::avatar($person,34)); ?><span><b><?php echo esc_html($name); ?></b><small><?php echo esc_html($role); ?></small></span><span aria-label="Compte actif">✓</span></div><div id="cel-saved-accounts"></div>
-<?php if(!$admin&&self::can_manage()): ?><a class="cel-account-row" href="<?php echo esc_url(self::url('gestion/')); ?>"><?php echo self::admin_avatar(34); ?><span><b>Administration relecture</b><small>Changer d’interface</small></span><span class="cel-chevron-css" aria-hidden="true"></span></a>
+<?php if(!$admin&&self::can_manage()&&($linkedUid||current_user_can('manage_options'))): ?><a class="cel-account-row" href="<?php echo esc_url(self::url('gestion/')); ?>"><?php echo self::admin_avatar(34); ?><span><b>Administration relecture</b><small>Changer d’interface</small></span><span class="cel-chevron-css" aria-hidden="true"></span></a>
 <?php elseif(!$admin&&$linkedUid&&!is_user_logged_in()): ?><form method="post" action="<?php echo esc_url(self::url('interface')); ?>" style="margin:0"><input type="hidden" name="interface" value="manager"><input type="hidden" name="interface_nonce" value="<?php echo esc_attr(self::switch_nonce()); ?>"><button type="submit" class="cel-account-row"><?php echo self::avatar($person,34); ?><span><b>Administration relecture</b><small>Changer d’interface</small></span><span class="cel-chevron-css" aria-hidden="true"></span></button></form><?php endif; ?>
 <?php if($admin&&current_user_can('manage_options')): ?><a class="cel-account-row" href="<?php echo esc_url(admin_url('admin.php?page=cel-organisation-drafts')); ?>"><?php echo Celestin_Review_Tasks::nav_icon('appearance'); ?><span><b>Administration du site</b><small>Atelier WordPress</small></span><span class="cel-chevron-css" aria-hidden="true"></span></a><?php endif; ?>
 
@@ -752,7 +781,10 @@ elseif($page==='password'): if($admin): ?>
    $action='invite';
   }
   if(!isset(self::people()[$target]))return 'Profil invalide.';
-  if($action==='link_manager')return self::save_manager_link($target,absint($_POST['manager_user']??0));
+  if($action==='set_manager_access'){
+   if(!current_user_can('manage_options'))return 'Accès refusé.';
+   return ($_POST['manager_enabled']??'')==='1'?self::activate_manager_access($target):self::save_manager_link($target,0);
+  }
   if(in_array($action,['invite','contact'],true)){
    $first=mb_substr(sanitize_text_field(wp_unslash($_POST['first_name']??'')),0,80);$last=mb_substr(sanitize_text_field(wp_unslash($_POST['last_name']??'')),0,80);$account=self::account($target);
    $email=$account['email']??self::email($_POST['email']??'');if(!$first||!$email)return 'Renseigne le prénom et une adresse e-mail valide.';
@@ -810,7 +842,7 @@ elseif($page==='password'): if($admin): ?>
 <article class="cel-admin-reader"><details><summary class="cel-admin-reader-head"><?php echo self::avatar($person,44); ?><div class="cel-reader-identity"><h2><?php echo esc_html(self::full_name($person)); ?></h2><small><?php echo esc_html(self::invite_contact($person)); ?></small></div><small class="cel-reader-state"><?php echo $disabled?'Désactivé':($account?($connected?'Actif · connecté':'Actif'):($pending?'Invitation envoyée':'Invitation à renouveler')); ?></small><span class="cel-reader-edit">Modifier le profil <span aria-hidden="true">›</span></span></summary>
 <form method="post"><?php echo $nonce; ?><input type="hidden" name="person" value="<?php echo esc_attr($person); ?>"><label>Prénom<input name="first_name" required maxlength="80" value="<?php echo esc_attr($names['first']); ?>"></label><label>Nom<input name="last_name" maxlength="80" value="<?php echo esc_attr($names['last']); ?>"></label><label>Adresse e-mail<input name="email" type="email" required value="<?php echo esc_attr(self::invite_contact($person)); ?>" <?php if($account)echo 'readonly'; ?>></label><div class="cel-admin-actions"><button name="cel_review_action" value="contact">Enregistrer</button><?php if(!$account&&!$disabled): ?><button class="cel-primary" name="cel_review_action" value="invite"><?php echo $pending?'Renvoyer un code':'Générer et envoyer le code'; ?></button><?php endif; ?></div></form>
 <?php if(current_user_can('manage_options')&&$account): ?>
-<form method="post"><?php echo $nonce; ?><input type="hidden" name="person" value="<?php echo esc_attr($person); ?>"><label>Accès administratrice de relecture<select name="manager_user"><option value="0">Aucun · relecture uniquement</option><?php foreach(get_users(['role'=>self::MANAGER_ROLE]) as $manager): if(!self::eligible_manager($manager->ID))continue; ?><option value="<?php echo (int)$manager->ID; ?>" <?php selected((int)(self::manager_links()[$person]??0),(int)$manager->ID); ?>><?php echo esc_html($manager->display_name.' · '.$manager->user_email); ?></option><?php endforeach; ?></select></label><p>Associe un compte WordPress limité aux relectures. Le profil conserve ses identifiants et peut changer d’interface depuis son avatar. Aucun accès à l’administration complète du site n’est attribué.</p><button name="cel_review_action" value="link_manager">Enregistrer l’association</button></form>
+<form method="post"><?php echo $nonce; ?><input type="hidden" name="person" value="<?php echo esc_attr($person); ?>"><label style="display:flex;align-items:center;gap:10px;font-weight:600"><input style="width:auto;flex:none" type="checkbox" name="manager_enabled" value="1" <?php checked((bool)self::linked_manager($person)); ?>> Administratrice de relecture</label><p>Ce profil peut gérer les relectures et basculer en mode relectrice depuis son avatar, avec ses identifiants actuels. Aucun accès aux réglages WordPress n’est accordé.</p><button class="cel-primary" name="cel_review_action" value="set_manager_access">Enregistrer les droits</button></form>
 <?php endif; ?>
 <?php if($pending): ?><small>Invitation valable jusqu’à <?php echo esc_html(wp_date('H:i:s',$invite['expires'])); ?>.</small><?php elseif(!$account): ?><small>Aucune invitation active.</small><?php else: ?><small><?php echo !empty($account['email_verified_at'])?'E-mail vérifié':'Compte existant'; ?> · <?php echo get_option(self::key('welcome_sent',$person))?'Bienvenue envoyée':'Bienvenue non envoyée'; ?></small><?php endif; ?>
 <form class="cel-admin-actions" method="post"><?php echo $nonce; ?><input type="hidden" name="person" value="<?php echo esc_attr($person); ?>"><button name="cel_review_action" value="revoke">Révoquer l’accès</button><button name="cel_review_action" value="<?php echo $disabled?'enable':'disable'; ?>"><?php echo $disabled?'Réactiver':'Désactiver'; ?></button><?php if($account&&!$disabled): ?><button name="cel_review_action" value="welcome"><?php echo get_option(self::key('welcome_sent',$person))?'Renvoyer la bienvenue':'Envoyer la bienvenue'; ?></button><?php endif; ?></form>

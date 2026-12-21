@@ -176,11 +176,11 @@ function init(){
   name.oninput=()=>{if(!editing){checkpoint();editing=true;}source.name=name.value;persist();};
   name.onblur=()=>{editing=false;};
   if(hasFile)row.dataset.missing='false';
-  row.append(name);
-  if(hasFile)row.append(elem('span','cs-source-state','✓'));
+  const state=elem('span',hasFile?'cs-source-state':'cs-source-state cs-source-state-empty',hasFile?'✓':'');
+  if(!hasFile)state.setAttribute('aria-hidden','true');
+  row.append(sourcePlay(ready),name,state);
   row.append(
    elem('span','cs-source-filename',hasFile?(assets[ready[0].id]?.name||'Source')+(ready.length>1?' · '+ready.length+' extraits':''):'À importer'),
-   sourcePlay(ready),
    sourceTool(hasFile?'redo':'soundplus',hasFile?'Remplacer le fichier audio':'Choisir un fichier audio',()=>task(()=>chooseExtraSource(source))),
    sourceSave(ready),
    sourceTool('trash','Supprimer la source audio',()=>{
@@ -591,7 +591,7 @@ function init(){
    const filenames=cs.map(c=>assets[c.id]?.name||'Source');
    const filename=elem('span','cs-source-filename',cs.length?filenames[0]+(cs.length>1?' · '+cs.length+' extraits':'')+(cs.every(c=>c.common)?' · Commun':''):'À importer');
    if(cs.length>1)filename.title=[...new Set(filenames)].join(' · ');
-   row.append(elem('strong','',label),elem('span','cs-source-state',cs.length?'✓':'!'),filename,sourcePlay(cs),sourceTool(cs.length?'redo':'soundplus',cs.length?'Remplacer le fichier audio':'Choisir un fichier audio',()=>task(async()=>{const a=await mediaPick();if(a)await setSource(role,a);})),sourceSave(cs));
+   row.append(sourcePlay(cs),elem('strong','',label),elem('span','cs-source-state',cs.length?'✓':'!'),filename,sourceTool(cs.length?'redo':'soundplus',cs.length?'Remplacer le fichier audio':'Choisir un fichier audio',()=>task(async()=>{const a=await mediaPick();if(a)await setSource(role,a);})),sourceSave(cs));
    if(['intro','outro','music'].includes(role)&&defaults[role])row.append(sourceTool('undo','Revenir au fichier commun',()=>task(()=>setSource(role,defaults[role],true))));
    sources.append(row);
   }

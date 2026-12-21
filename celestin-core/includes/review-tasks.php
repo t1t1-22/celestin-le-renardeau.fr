@@ -7,7 +7,7 @@ final class Celestin_Review_Tasks {
  const STATES=['todo'=>'À faire','working'=>'En cours','done'=>'Terminée','cancelled'=>'Annulée'];
  const GRADES=['À reprendre entièrement','Très insuffisant','Insuffisant','Nombreuses corrections','À retravailler','Moyen','Assez bien','Bien','Très bien','Presque parfait','Excellent — rien à revoir'];
  static function init(): void {
-  add_action('init',[self::class,'register'],1);
+  add_action('init',[self::class,'register'],-1);
   add_action('wp_ajax_cel_review_send',[self::class,'send']);
   add_action('admin_footer',[self::class,'admin_editor']);
   add_action('cel_review_reminders',[self::class,'remind']);

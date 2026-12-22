@@ -622,12 +622,26 @@ final class Celestin_Review_Tasks {
   foreach($versions as $i=>&$v)$v['number']=$i+1;unset($v);
   return $versions;
  }
+ // Explicit ordering avoids JavaScript's ascending enumeration of numeric attachment IDs.
+ static function audio_version_order($items): array {
+  usort($items,static fn($a,$b)=>(int)($b['timestamp']??0)<=>(int)($a['timestamp']??0)?: (int)$b['id']<=>(int)$a['id']);
+  return array_map(static fn($v)=>(string)$v['id'],$items);
+ }
  static function options(): void {
   check_ajax_referer('cel_review_send','nonce');
   $id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
   if(!$story||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);$choices=[];$previews=[];$versions=[];
-  foreach(['full','summary_audio','book_audio'] as $k)$choices[$k]=self::audio_choices($d,$k);
+  $audioOrder=[];$audioLatest=[];$fullRoles=[];
+  foreach((array)($d['audio_files']??[]) as $file)$fullRoles[absint($file['id']??0)]=Celestin_Drafts::audio_role($file);
+  foreach(['full','summary_audio','book_audio'] as $k){
+   $choices[$k]=self::audio_choices($d,$k);$items=[];
+   foreach($choices[$k] as $mid=>$label)$items[]=['id'=>$mid,'timestamp'=>(int)get_post_time('U',true,$mid)];
+   $audioOrder[$k]=self::audio_version_order($items);
+   $audioLatest[$k]=$audioOrder[$k][0]??'';
+   // An auxiliary recording must not displace the newest complete story.
+   if($k==='full')foreach($audioOrder[$k] as $mid)if(($fullRoles[(int)$mid]??'')==='full'){$audioLatest[$k]=$mid;break;}
+  }
   $choices['book']=[];foreach((array)($d['book_workspace']['pdfs']??[]) as $mid)if(get_post_mime_type($mid)==='application/pdf')$choices['book'][$mid]=get_the_title($mid);
   $choices['cover']=self::cover_choices($d);$choices['social']=array_map(static fn($r)=>$r['label'].' · aperçu + légende',self::social_choices($story,$d));foreach(['illustration','activity','book_cover','book_illustration'] as $k)$choices[$k]=self::visual_choices($d,$k);
   foreach(['original'=>'original','adapt_audio'=>'audio','adapt_book'=>'book'] as $kind=>$format){$vs=self::version_list($story,$d,$format);$v=end($vs);$versions[$kind]='V'.$v['number'].' · '.$v['date'];$previews[$kind]=self::plain($v['content']);}
@@ -635,7 +649,7 @@ final class Celestin_Review_Tasks {
   if(!Celestin_Drafts::adaptation_enabled($d,'audio'))$choices['cover']=[];
   if(!Celestin_Drafts::adaptation_enabled($d,'book')){foreach(['book','book_cover','book_illustration'] as $k)$choices[$k]=[];$previews['adapt_book']='';}
   foreach(['original','summary'] as $kind){$textVersions=[];foreach(self::version_list($story,$d,$kind) as $v)if(self::plain($v['content'])!=='')$textVersions[$v['number']]='V'.$v['number'].' · '.$v['date'].($v['current']?' · Actuelle':' · Archivée');$choices[$kind]=$textVersions;}
-  wp_send_json_success(['choices'=>$choices,'previews'=>$previews,'versions'=>$versions]);
+  wp_send_json_success(['choices'=>$choices,'previews'=>$previews,'versions'=>$versions,'audio_order'=>$audioOrder,'audio_latest'=>$audioLatest]);
  }
  static function review_tokens($text): array {return preg_split('~(\s+|[^\p{L}\p{N}\p{M}\s])~u',(string)$text,-1,PREG_SPLIT_DELIM_CAPTURE|PREG_SPLIT_NO_EMPTY)?:[];}
  static function version_diff_html($old,$new): string {

@@ -145,3 +145,6 @@ ensure(!Celestin_Review_Tasks::audio_review_eligible(['id'=>123,'archived'=>true
 ensure(!Celestin_Review_Tasks::audio_review_eligible(['id'=>0],'full','full'),'Missing audio selectable');
 ensure(Celestin_Review_Tasks::audio_review_status('review')==='À valider','Incorrect review status label');
 echo "Audio review independent of editorial approval: OK\n";
+
+ensure(Celestin_Review_Tasks::audio_version_order([['id'=>90,'timestamp'=>10],['id'=>2,'timestamp'=>30],['id'=>15,'timestamp'=>30]])===['15','2','90'],'Audio exports must be ordered by creation date, not attachment enumeration');
+echo "Audio export ordering: OK\n";

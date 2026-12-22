@@ -77,6 +77,12 @@
       "scope": "platform",
       "date": "2026-12-22",
       "notes": "• Bibliothèque : durée et lecture sur les pochettes audio, sélection des anciennes versions, mockups livres, visionneuse PDF ou chemin de fer et coloriages moitié couleur / moitié tracé."
+    },
+    {
+      "id": "2026-12-22-reviewer-warm-background",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Fond crème harmonisé entre l’espace relecteur et l’espace administratrice en mode clair."
     }
   ]
 }

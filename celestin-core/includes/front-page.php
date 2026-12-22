@@ -368,8 +368,8 @@ body.cel-page .cel-feature-slider .cel-news-theme-list>span.cel-news-activity-ty
         'cel_livre' => 'Livre',
         'cel_histoire' => 'Mini-histoire audio',
       ][$item->post_type] ?? 'Découverte';
-      // Illustration de la fiche uniquement : ne pas présenter une autre illustration à sa place.
-      $img = get_the_post_thumbnail_url($item->ID, 'medium_large');
+      // Couverture finale ou croquis du même livre ; les autres contenus gardent leur illustration.
+      $img = Celestin_Public::illustration_url($item->ID, 'medium_large');
       $preview=$item->post_type==='cel_histoire'?(Celestin_Fields::value($item->ID,'resume_audio')?:Celestin_Fields::value($item->ID,'audio')):($item->post_type==='cel_personnage'?Celestin_Fields::value($item->ID,'audio'):'');
       $title=get_the_title($item);
       $new_label=['cel_coloriage'=>'Nouvelle activité','cel_personnage'=>'Nouveau personnage','cel_livre'=>'Nouveau livre','cel_histoire'=>'Nouvelle mini-histoire audio'][$item->post_type]??'Nouvelle découverte';

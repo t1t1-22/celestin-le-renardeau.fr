@@ -35,8 +35,31 @@ final class Celestin_Public {
     static function title(string $type): string {
         return ['cel_personnage'=>'Les personnages','cel_livre'=>'Les livres','cel_histoire'=>'Mini-histoires audio','cel_coloriage'=>'Mes petites activités','cel_lieu'=>'Les lieux de Fleuriville'][$type]??'Découvertes';
     }
+    // La couverture du livre lié à l’atelier évolue sans republier sa fiche.
+    static function illustration_id(int $id): int {
+        if(get_post_type($id)==='cel_livre'){
+            $source=absint(get_post_meta($id,'_cel_test_book_source',true));
+            if($source&&get_post_type($source)==='cel_ebauche'&&get_post_status($source)!=='trash'){
+                $workspace=get_post_meta($source,'_cel_draft_workspace',true);
+                $cover=$workspace['book_workspace']['items']['front']??[];
+                foreach(['image','reference','line'] as $field){
+                    $attachment=absint($cover[$field]??0);
+                    if($attachment&&wp_attachment_is_image($attachment))return $attachment;
+                }
+            }
+        }
+        return absint(get_post_thumbnail_id($id));
+    }
+    static function illustration_url(int $id,string $size='large'): string {
+        $attachment=self::illustration_id($id);
+        return $attachment?(wp_get_attachment_image_url($attachment,$size)?:''):'';
+    }
     static function illustration(int $id,string $size='large'): string {
-        if(has_post_thumbnail($id))return get_the_post_thumbnail($id,$size,['loading'=>'lazy']);
+        $attachment=self::illustration_id($id);
+        if($attachment){
+            $image=wp_get_attachment_image($attachment,$size,false,['loading'=>'lazy']);
+            if($image)return $image;
+        }
         return '<div class="cel-content-placeholder" aria-label="Illustration bientôt disponible">✦<small>Illustration à découvrir bientôt</small></div>';
     }
     static function section_illustration(int $id,string $section): string {

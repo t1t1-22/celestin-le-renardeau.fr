@@ -7,6 +7,48 @@ function soundPreview(){
   try{const A=window.AudioContext||window.webkitAudioContext;if(!A||!item.asset?.url)throw Error('Source audio indisponible.');ac=ac||new A();await ac.resume();const r=await fetch(item.asset.url,{credentials:'same-origin'});if(!r.ok)throw Error('Lecture impossible.');const b=await ac.decodeAudioData(await r.arrayBuffer());if(token!==serial)return;const c=item.clip,offset=c.loop?c.offset%b.duration:c.offset,len=c.loop?c.length:Math.min(c.length,b.duration-offset);if(!(len>0))throw Error('Extrait vide.');const at=ac.currentTime+.02,level=t=>c.gain*(c.fadeIn>0?Math.max(0,Math.min(1,t/c.fadeIn)):1)*(c.fadeOut>0?Math.max(0,Math.min(1,(c.length-t)/c.fadeOut)):1);node=ac.createBufferSource();amp=ac.createGain();node.buffer=b;node.loop=!!c.loop;node.connect(amp);amp.connect(ac.destination);amp.gain.setValueAtTime(level(0),at);for(const t of [c.fadeIn,c.length-c.fadeOut,len].filter(t=>t>0&&t<=len).sort((a,b)=>a-b))amp.gain.linearRampToValueAtTime(level(t),at+t);node.onended=()=>{if(token===serial)stop();};node.start(at,offset);node.stop(at+len);btn.textContent='Arrêter';}catch(e){if(token===serial){stop();report(e.message);}}
  }return {play,stop};
 }
+// Add the workshop's audio library to the standard WordPress media router.
+function attachAudioLibrary(frame,onPick,{nonce='',presets=false}={}){
+ if(!frame||!window.wp?.media?.View||typeof onPick!=='function')return;
+ if(!nonce){try{nonce=JSON.parse(document.getElementById('cel-audio-studio')?.dataset.config||'{}').nonce||window.celestinAudioLibraryNonce||'';}catch(e){nonce=window.celestinAudioLibraryNonce||'';}}
+ if(!nonce)return;
+ const mode='celestin-audio-library',preview=soundPreview();
+ let serial=0,active=false;
+ const el=(tag,cls,text)=>{const node=document.createElement(tag);if(cls)node.className=cls;if(text!==undefined)node.textContent=text;return node;};
+ const btn=(text,fn,cls='button')=>{const node=el('button',cls,text);node.type='button';node.onclick=fn;return node;};
+ if(!document.getElementById('cel-audio-media-tab-style')){
+  const css=el('style');css.id='cel-audio-media-tab-style';css.textContent='.media-frame.cel-audio-library-active .media-frame-toolbar{display:none}.media-frame.cel-audio-library-active .media-frame-content{bottom:0}.cel-audio-media-panel{height:100%;overflow:auto;box-sizing:border-box;padding:16px;background:#fff}.cel-audio-media-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}.cel-audio-media-tools input{flex:1;min-width:160px}.cel-audio-media-row{display:flex;gap:9px;align-items:center;border-bottom:1px solid #e5e0d8;padding:11px 0}.cel-audio-media-info{flex:1;min-width:0;overflow-wrap:anywhere}.cel-audio-media-info small{display:block;color:#646970;margin-top:3px}.cel-audio-media-row .button{flex:none}.cel-audio-media-status{color:#646970}.cel-audio-media-status[role=alert]{color:#a1262d}@media(max-width:600px){.cel-audio-media-panel{padding:10px}.cel-audio-media-row{gap:5px;flex-wrap:wrap}.cel-audio-media-info{flex-basis:100%}}';document.head.append(css);
+ }
+ function leave(){active=false;serial++;preview.stop();frame.$el?.removeClass('cel-audio-library-active');}
+ frame.on('router:render:browse',router=>{router.set(mode,{text:'Bibliothèque audio',priority:60});});
+ frame.on('content:render:'+mode,()=>{
+  active=true;const token=++serial;frame.$el?.addClass('cel-audio-library-active');
+  const panel=el('div','cel-audio-media-panel'),tools=el('div','cel-audio-media-tools'),search=el('input'),list=el('div'),msg=el('p','cel-audio-media-status','Chargement de la bibliothèque…');
+  search.type='search';search.placeholder='Rechercher un audio ou une catégorie…';search.setAttribute('aria-label','Rechercher un audio');msg.setAttribute('role','status');
+  let rows=[],favorites=false,choosing=false;
+  const filter=btn('☆ Favoris',()=>{favorites=!favorites;filter.textContent=(favorites?'★':'☆')+' Favoris';filter.setAttribute('aria-pressed',String(favorites));draw();});filter.setAttribute('aria-pressed','false');
+  tools.append(search,filter);panel.append(tools);
+  if(!presets)panel.append(el('p','description','La sélection utilise le fichier audio complet. Les réglages d’extrait restent réservés au montage audio.'));
+  panel.append(msg,list);
+  function draw(){
+   preview.stop();list.replaceChildren();const q=search.value.trim().toLocaleLowerCase();
+   const visible=rows.filter(x=>(!favorites||x.favorite)&&(x.name+' '+(x.category||'')).toLocaleLowerCase().includes(q)).sort((a,b)=>Number(b.favorite)-Number(a.favorite)||a.name.localeCompare(b.name,'fr'));
+   for(const item of visible){
+    const row=el('div','cel-audio-media-row'),info=el('div','cel-audio-media-info');info.append(el('strong','',(item.favorite?'★ ':'')+item.name),el('small','',(item.category||'Sans catégorie')+' · '+Number(item.clip?.length||0).toLocaleString('fr-FR',{maximumFractionDigits:2})+' s'));
+    const listen=btn('Écouter',()=>preview.play(item,listen,t=>{msg.textContent=t;msg.setAttribute('role','alert');}));
+    const choose=btn('Choisir',async()=>{if(choosing||!item.asset)return;choosing=true;choose.disabled=true;preview.stop();try{await onPick(item);frame.close();}catch(e){msg.textContent=e.message||String(e);msg.setAttribute('role','alert');choosing=false;choose.disabled=false;}},'button button-primary');
+    listen.disabled=choose.disabled=!item.asset?.url;row.append(info,listen,choose);list.append(row);
+   }
+   if(!visible.length)list.append(el('p','','Aucun audio trouvé.'));
+  }
+  search.oninput=draw;frame.content.set(new wp.media.View({controller:frame,el:panel}));
+  const body=new URLSearchParams({action:'cel_studio_library',nonce});
+  fetch(window.ajaxurl,{method:'POST',credentials:'same-origin',body}).then(r=>r.json()).then(j=>{if(!active||token!==serial)return;if(!j.success)throw Error(j.data?.message||'Bibliothèque indisponible.');rows=Array.isArray(j.data)?j.data:[];msg.textContent='';draw();}).catch(e=>{if(active&&token===serial){msg.textContent=e.message;msg.setAttribute('role','alert');}});
+ });
+ frame.on('content:deactivate:'+mode,leave);
+ frame.on('content:render:browse',leave);frame.on('content:render:upload',leave);frame.on('close',leave);
+}
+window.celestinAttachAudioLibrary=attachAudioLibrary;
 function initLibraryPage(){
  const root=document.getElementById('cel-audio-library-page');if(!root)return;
  const list=root.querySelector('.cel-sound-list'),search=root.querySelector('.cel-sound-search'),msg=root.querySelector('.cel-sound-status'),preview=soundPreview();let rows=[],onlyFavorites=false;
@@ -114,7 +156,7 @@ function init(){
  function fmt(n){const sec=Math.max(0,n);return String(Math.floor(sec/60)).padStart(2,'0')+':'+String(Math.floor(sec%60)).padStart(2,'0')+'.'+String(Math.floor(sec%1*10));}
  function context(){if(!ctx){const A=window.AudioContext||window.webkitAudioContext;if(!A)throw Error('Navigateur audio incompatible.');ctx=new A();}return ctx;}
  async function buffer(id){if(!buffers.has(id)){const a=assets[id];if(!a?.url)throw Error('Fichier source introuvable ('+id+').');buffers.set(id,(async()=>{const r=await fetch(a.url,{credentials:'same-origin'});if(!r.ok)throw Error('Lecture impossible : '+a.name);const b=await context().decodeAudioData(await r.arrayBuffer());lengths.set(id,b.duration);return b;})().catch(e=>{buffers.delete(id);throw e;}));}return buffers.get(id);}
- function mediaPick(){return new Promise(resolve=>{if(!window.wp?.media){status('Médiathèque WordPress indisponible.');resolve(null);return;}const f=wp.media({title:'Choisir un fichier audio',library:{type:'audio'},multiple:false});let done=false;f.on('select',()=>{done=true;const a=f.state().get('selection').first().toJSON();const out={id:Number(a.id),url:a.url,name:a.title||a.filename};assets[out.id]=out;resolve(out);});f.on('close',()=>{if(!done)setTimeout(()=>resolve(null),0);});f.open();});}
+ function mediaPick(){return new Promise(resolve=>{if(!window.wp?.media){status('Médiathèque WordPress indisponible.');resolve(null);return;}const f=wp.media({title:'Choisir un fichier audio',library:{type:'audio'},multiple:false});let done=false;function finish(a,preset=null){if(done||!a?.id||!a.url)return;done=true;const out={id:Number(a.id),url:a.url,name:a.name||a.title||a.filename};assets[out.id]=out;resolve({...out,preset});}f.on('select',()=>{const a=f.state().get('selection').first()?.toJSON();finish(a);});attachAudioLibrary(f,item=>finish(item.asset,item),{nonce:cfg.nonce,presets:true});f.on('close',()=>{if(!done)setTimeout(()=>{if(!done){done=true;resolve(null);}},0);});f.open();});}
  async function request(action,data){const f=new FormData();f.append('action',action);f.append('nonce',cfg.nonce);Object.entries(data).forEach(([k,v])=>f.append(k,v));const r=await fetch(window.ajaxurl,{method:'POST',credentials:'same-origin',body:f});let j;try{j=await r.json();}catch(e){throw Error(r.status===413?'Le serveur a refusé la taille de l’envoi (HTTP 413).':'Réponse serveur invalide (HTTP '+r.status+').');}if(!j.success)throw Error(j.data?.message||'Erreur serveur.');return j.data;}
  async function task(fn){if(busy)return;busy=true;render();try{await fn();}catch(e){status(e.message||String(e));}finally{busy=false;render();}}
  function make(a,role,length,common=false,layer=1){return {key:uid(),id:a.id,role,track:role==='effect'?layer:0,start:0,offset:0,length:round(Math.min(length,1200)),gain:role==='music'?.15:1,fadeIn:0,fadeOut:0,mute:false,loop:role==='music',common};}
@@ -122,15 +164,24 @@ function init(){
  const narrationStart=p=>{const starts=p.clips.filter(c=>c.role==='voice').map(c=>c.start);return starts.length?Math.min(...starts):null;};
  const musicLeadStart=p=>Math.max(0,round((narrationStart(p)??0)-2));
  function arrange(p,k,previousLead=musicLeadStart(p)){let cursor=0;for(const r of order){const cs=p.clips.filter(c=>c.role===r).sort((a,b)=>a.start-b.start);for(const c of cs){c.start=round(cursor);cursor+=c.length;}}if(k==='full'&&narrationStart(p)!==null){const music=p.clips.filter(c=>c.role==='music'&&c.loop);if(music.length===1&&Math.abs(music[0].start-previousLead)<.011)music[0].start=musicLeadStart(p);}fitMusic(p);}
- async function setSource(role,a,common=false){const p=project();if(p.clips.filter(c=>c.role===role).length>1&&!confirm('Remplacer tous les extraits de cette source ? Le fichier original reste intact.'))return;if(!a){mutate(p=>{const lead=musicLeadStart(p);p.clips=p.clips.filter(c=>c.role!==role);if(voice({role}))arrange(p,kind,lead);});return;}assets[a.id]=a;const b=await buffer(a.id);mutate(p=>{const lead=musicLeadStart(p),old=p.clips.filter(c=>c.role===role);const c=make(a,role,b.duration,common);p.clips=p.clips.filter(c=>c.role!==role);p.clips.push(c);p.initialized=true;if(voice(c))arrange(p,kind,lead);else{c.start=old[0]?.start??(kind==='full'&&role==='music'?musicLeadStart(p):0);fitMusic(p);}selectOnly(c.key);});}
+ function applySourcePreset(c,preset,duration){
+  if(!preset)return c;const v=preset.clip||{},offset=clamp(Number(v.offset)||0,0,Math.max(0,duration-.001)),loop=!!v.loop&&['music','effect'].includes(c.role);
+  const length=Math.min(1200,Number(v.length)||0,loop?1200:duration-offset);
+  if(length<=0)throw Error('Extrait audio vide.');
+  c.offset=round(offset);c.length=round(length);c.loop=loop;c.label=preset.name;
+  c.gain=clamp(Number.isFinite(Number(v.gain))?Number(v.gain):c.gain,0,2);
+  c.fadeIn=round(clamp(Number(v.fadeIn)||0,0,c.length));c.fadeOut=round(clamp(Number(v.fadeOut)||0,0,c.length));
+  return c;
+ }
+ async function setSource(role,a,common=false){const p=project();if(p.clips.filter(c=>c.role===role).length>1&&!confirm('Remplacer tous les extraits de cette source ? Le fichier original reste intact.'))return;if(!a){mutate(p=>{const lead=musicLeadStart(p);p.clips=p.clips.filter(c=>c.role!==role);if(voice({role}))arrange(p,kind,lead);});return;}assets[a.id]={id:a.id,url:a.url,name:a.name};const b=await buffer(a.id),c=applySourcePreset(make(a,role,b.duration,common),a.preset,b.duration);mutate(p=>{const lead=musicLeadStart(p),old=p.clips.filter(c=>c.role===role);p.clips=p.clips.filter(c=>c.role!==role);p.clips.push(c);p.initialized=true;if(voice(c))arrange(p,kind,lead);else{c.start=old[0]?.start??(kind==='full'&&role==='music'?musicLeadStart(p):0);fitMusic(p);}selectOnly(c.key);});}
  async function chooseExtraSource(source){
   const p=project(),existing=p.clips.filter(c=>c.sourceRow===source.key);
   if(p.clips.length>=200&&!existing.length)throw Error('Limite de 200 extraits atteinte.');
   if(existing.length>1&&!confirm('Remplacer tous les extraits de cette source audio ?'))return;
   const a=await mediaPick();if(!a)return;
-  const b=await buffer(a.id),old=existing[0],clip=make(a,'effect',b.duration);
+  const b=await buffer(a.id),old=existing[0],clip=applySourcePreset(make(a,'effect',b.duration),a.preset,b.duration);
   if(clip.length<=0)throw Error('Fichier audio vide.');
-  clip.sourceRow=source.key;clip.label=a.name;
+  clip.sourceRow=source.key;clip.label=a.preset?.name||a.name;
   clip.start=round(clamp(old?.start??position,0,1200-clip.length));
   assignLane(clip,old?track(old):'effect1');
   mutate(p=>{
@@ -191,7 +242,7 @@ function init(){
   if(!hasFile)state.setAttribute('aria-hidden','true');
   row.append(sourcePlay(ready),name,state);
   row.append(
-   elem('span','cs-source-filename',hasFile?(assets[ready[0].id]?.name||'Source')+(ready.length>1?' · '+ready.length+' extraits':''):'À importer'),
+   elem('span','cs-source-filename',hasFile?(ready[0].label||assets[ready[0].id]?.name||'Source')+(ready.length>1?' · '+ready.length+' extraits':''):'À importer'),
    sourceTool(hasFile?'redo':'soundplus',hasFile?'Remplacer le fichier audio':'Choisir un fichier audio',()=>task(()=>chooseExtraSource(source))),
    sourceSave(ready),
    sourceTool('trash','Supprimer la source audio',()=>{
@@ -267,7 +318,7 @@ function init(){
    if(!p.tracks)p.tracks=1;
    const clip=selectedClip(),lane=clip?track(clip):'';
    const effectIndex=lane.startsWith('effect')?clamp(Number(lane.slice(6)),1,p.tracks):1;
-   const c=make(a,'effect',b.duration,false,effectIndex);
+   const c=applySourcePreset(make(a,'effect',b.duration,false,effectIndex),a.preset,b.duration);
    c.start=round(clamp(position,0,1200-c.length));p.clips.push(c);selectOnly(c.key);
   });
  }
@@ -631,7 +682,7 @@ function init(){
   openSources(view.open);
   for(const role of requiredSources(kind)){
    const cs=p.clips.filter(c=>c.role===role&&sourceReady(c)),row=elem('div','cs-source'),label=role==='voice'&&kind==='summary'?'Narration du résumé':names[role];row.dataset.missing=String(!cs.length);
-   const filenames=cs.map(c=>assets[c.id]?.name||'Source');
+   const filenames=cs.map(c=>c.label||assets[c.id]?.name||'Source');
    const filename=elem('span','cs-source-filename',cs.length?filenames[0]+(cs.length>1?' · '+cs.length+' extraits':'')+(cs.every(c=>c.common)?' · Commun':''):'À importer');
    if(cs.length>1)filename.title=[...new Set(filenames)].join(' · ');
    row.append(sourcePlay(cs),elem('strong','',label),elem('span','cs-source-state',cs.length?'✓':'!'),filename,sourceTool(cs.length?'redo':'soundplus',cs.length?'Remplacer le fichier audio':'Choisir un fichier audio',()=>task(async()=>{const a=await mediaPick();if(a)await setSource(role,a);})),sourceSave(cs));

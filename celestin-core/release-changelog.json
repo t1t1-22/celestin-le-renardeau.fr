@@ -71,6 +71,12 @@
       "scope": "platform",
       "date": "2026-12-22",
       "notes": "• Journal permanent des nouveautés, actualisation des brouillons sans notification et gestion des deux espaces sur mobile."
+    },
+    {
+      "id": "2026-12-22-library-reader-polish",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Bibliothèque : durée et lecture sur les pochettes audio, sélection des anciennes versions, mockups livres, visionneuse PDF ou chemin de fer et coloriages moitié couleur / moitié tracé."
     }
   ]
 }

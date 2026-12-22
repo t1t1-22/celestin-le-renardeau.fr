@@ -8,6 +8,9 @@ final class Celestin_Audio_Studio {
  static function init(){
   add_action('wp_ajax_cel_studio_identity',[self::class,'identity']);
   add_action('wp_ajax_cel_studio_export',[self::class,'upload']);
+  add_action('wp_ajax_cel_studio_export_chunk',[self::class,'upload_chunk']);
+  add_action('wp_ajax_cel_studio_export_progress',[self::class,'upload_progress']);
+  add_action('wp_ajax_cel_studio_export_discard',[self::class,'upload_discard']);
   add_action('wp_ajax_cel_studio_open_version',[self::class,'open_version']);
   add_action('init',[self::class,'register_library']);
   add_action('wp_ajax_cel_studio_library',[self::class,'library']);
@@ -167,11 +170,68 @@ final class Celestin_Audio_Studio {
   $assets=[];foreach((array)($saved['project']['clips']??[]) as $clip){$asset=self::asset($clip['id']??0);if(!$asset)wp_send_json_error(['message'=>'Une source audio de cette version est introuvable. Le montage actuel est conservé.'],409);$assets[$asset['id']]=$asset;}
   wp_send_json_success(['kind'=>$saved['kind'],'project'=>$saved['project'],'assets'=>$assets]);
  }
+ // Staging stays outside the web root, isolated by user and random export ID.
+ static function upload_prefix(){
+  return rtrim(sys_get_temp_dir(),DIRECTORY_SEPARATOR).DIRECTORY_SEPARATOR.'celestin-export-'.substr(hash_hmac('sha256',(string)get_current_user_id(),wp_salt('nonce')),0,24).'-';
+ }
+ static function upload_dir(){
+  $token=$_POST['job']??'';
+  if(!is_string($token)||!preg_match('/^[a-f0-9]{32}$/D',$token))wp_send_json_error(['message'=>'Identifiant d’export invalide.'],400);
+  return self::upload_prefix().$token;
+ }
+ static function remove_upload_dir($dir){
+  foreach(['source.part','source.wav','progress.txt'] as $name)if(is_file($dir.'/'.$name))@unlink($dir.'/'.$name);
+  @rmdir($dir);
+ }
+ static function upload_chunk(){
+  self::authorize();
+  $id=absint($_POST['story']??0);
+  if(!$id||!Celestin_Drafts::get($id)||!current_user_can('edit_post',$id))wp_send_json_error(['message'=>'Histoire inaccessible.'],403);
+  $dir=self::upload_dir();$offset=filter_var($_POST['offset']??null,FILTER_VALIDATE_INT);$total=filter_var($_POST['total']??null,FILTER_VALIDATE_INT);
+  $f=$_FILES['audio']??[];$n=(int)($f['size']??0);
+  if($offset===false||$total===false||$offset<0||$total<48||$total>44+1200*176400||$n<1||$n>4*1048576||$offset+$n>$total||($f['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name']))wp_send_json_error(['message'=>'Morceau audio invalide.'],400);
+  if($offset===0&&!is_dir($dir)){
+   $dirs=glob(self::upload_prefix().'*',GLOB_ONLYDIR)?:[];
+   foreach($dirs as $old)if(filemtime($old)<time()-7200)self::remove_upload_dir($old);
+   if(count(glob(self::upload_prefix().'*',GLOB_ONLYDIR)?:[])>=4)wp_send_json_error(['message'=>'Trop d’exports temporaires. Ferme les autres conversions.'],429);
+   if(!@mkdir($dir,0700))wp_send_json_error(['message'=>'Impossible de préparer le fichier temporaire.'],500);
+  }
+  if(!is_dir($dir)||is_file($dir.'/source.wav'))wp_send_json_error(['message'=>'Export temporaire indisponible. Relance l’export.'],409);
+  $path=$dir.'/source.part';$out=@fopen($path,'c+b');
+  if(!$out)wp_send_json_error(['message'=>'Impossible d’écrire le fichier temporaire.'],500);
+  if(!flock($out,LOCK_EX)){fclose($out);wp_send_json_error(['message'=>'Fichier temporaire occupé.'],409);}
+  $size=fstat($out)['size'];$written=false;
+  if($size===$offset&&fseek($out,$offset)===0){
+   $in=@fopen($f['tmp_name'],'rb');
+   if($in){$written=stream_copy_to_stream($in,$out,$n);fclose($in);}
+   if($written!==$n)ftruncate($out,$offset);
+  }
+  fflush($out);flock($out,LOCK_UN);fclose($out);
+  if($written!==$n)wp_send_json_error(['message'=>'Envoi incomplet. Relance l’export.'],409);
+  @touch($dir);
+  wp_send_json_success(['received'=>$offset+$n]);
+ }
+ static function upload_progress(){
+  self::authorize();$dir=self::upload_dir();$path=$dir.'/progress.txt';
+  $seconds=0;
+  if(is_file($path)){
+   $content=@file_get_contents($path);
+   if(is_string($content)&&preg_match_all('/^out_time_us=(\d+)$/m',$content,$matches))$seconds=(float)end($matches[1])/1000000;
+  }
+  wp_send_json_success(['seconds'=>$seconds]);
+ }
+ static function upload_discard(){
+  self::authorize();$dir=self::upload_dir();
+  // Never remove files of an encoding request already in progress.
+  if(is_dir($dir)&&!is_file($dir.'/source.wav'))self::remove_upload_dir($dir);
+  wp_send_json_success([]);
+ }
  static function upload(){
   self::authorize();$id=absint($_POST['story']??0);
   if(!$id||!Celestin_Drafts::get($id)||!current_user_can('edit_post',$id))wp_send_json_error(['message'=>'Enregistre d’abord l’histoire.'],400);
   $kind=sanitize_key($_POST['kind']??'');
-  if(!in_array($kind,['full','summary'],true)||empty($_FILES['audio']['tmp_name']))wp_send_json_error(['message'=>'Export invalide.'],400);
+  $chunked=isset($_POST['job']);$dir=null;
+  if(!in_array($kind,['full','summary'],true)||(!$chunked&&empty($_FILES['audio']['tmp_name'])))wp_send_json_error(['message'=>'Export invalide.'],400);
   $raw=isset($_POST['montage'])&&is_string($_POST['montage'])?wp_unslash($_POST['montage']):'';
   if(strlen($raw)>4000000)wp_send_json_error(['message'=>'Montage trop volumineux.'],400);
   $submitted=json_decode($raw,true);
@@ -183,8 +243,23 @@ final class Celestin_Audio_Studio {
   $required=$kind==='full'?['intro','title','voice','outro','music']:['voice','music'];
   $roles=[];foreach($snapshot['clips'] as $c)if($c['length']>0)$roles[]=$c['role'];
   if(array_diff($required,$roles))wp_send_json_error(['message'=>'Des sources obligatoires sont manquantes.'],400);
-  $f=$_FILES['audio'];
-  if(($f['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name'])||(int)$f['size']>wp_max_upload_size()||(int)$f['size']<48)wp_send_json_error(['message'=>'Fichier source invalide ou trop volumineux.'],400);
+  if($chunked){
+   $dir=self::upload_dir();$part=$dir.'/source.part';$source=$dir.'/source.wav';
+   $total=filter_var($_POST['total']??null,FILTER_VALIDATE_INT);
+   $lock=is_file($part)?@fopen($part,'r+b'):false;
+   if(!$lock)wp_send_json_error(['message'=>'Mixage temporaire introuvable. Relance l’export.'],400);
+   if(!flock($lock,LOCK_EX)){fclose($lock);wp_send_json_error(['message'=>'Mixage temporaire occupé.'],409);}
+   $size=fstat($lock)['size'];
+   $ready=$total!==false&&$total===$size&&$size>=48&&$size<=44+1200*176400&&!is_file($source)&&@rename($part,$source);
+   flock($lock,LOCK_UN);fclose($lock);
+   if(!$ready)wp_send_json_error(['message'=>'Mixage incomplet ou déjà en cours.'],409);
+   @touch($dir);
+   register_shutdown_function(static function()use($dir){self::remove_upload_dir($dir);});
+   $f=['tmp_name'=>$source,'size'=>$size];
+  }else{
+   $f=$_FILES['audio'];
+   if(($f['error']??UPLOAD_ERR_NO_FILE)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name'])||(int)$f['size']>wp_max_upload_size()||(int)$f['size']<48)wp_send_json_error(['message'=>'Fichier source invalide ou trop volumineux.'],400);
+  }
   // Accept only the fixed PCM format generated by our browser mixer.
   $header=file_get_contents($f['tmp_name'],false,null,0,44);
   if(!is_string($header)||strlen($header)!==44||substr($header,0,4)!=='RIFF'||substr($header,8,8)!=='WAVEfmt '||substr($header,36,4)!=='data')wp_send_json_error(['message'=>'Source PCM invalide.'],400);
@@ -197,7 +272,9 @@ final class Celestin_Audio_Studio {
   require_once ABSPATH.'wp-admin/includes/image.php';
   $tmp=wp_tempnam('celestin-mix.mp3');
   if(!$tmp)wp_send_json_error(['message'=>'Impossible de créer le fichier temporaire.'],500);
-  $cmd=['/usr/bin/timeout','120','/usr/bin/ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-protocol_whitelist','file,pipe','-f','wav','-i',$f['tmp_name'],'-vn','-map_metadata','-1','-c:a','libmp3lame','-b:a','192k','-ar','44100','-ac','2','-f','mp3',$tmp];
+  $cmd=['/usr/bin/timeout','180','/usr/bin/ffmpeg','-nostdin','-hide_banner','-loglevel','error','-y','-protocol_whitelist','file,pipe'];
+  if($dir!==null)$cmd=array_merge($cmd,['-progress',$dir.'/progress.txt','-stats_period','0.5','-nostats']);
+  $cmd=array_merge($cmd,['-f','wav','-i',$f['tmp_name'],'-vn','-map_metadata','-1','-c:a','libmp3lame','-b:a','160k','-ar','44100','-ac','2','-f','mp3',$tmp]);
   $process=proc_open($cmd,[0=>['file','/dev/null','r'],1=>['file','/dev/null','w'],2=>['file','/dev/null','w']],$pipes);
   $exit=is_resource($process)?proc_close($process):-1;
   clearstatcache(true,$tmp);
@@ -282,6 +359,7 @@ final class Celestin_Audio_Studio {
   #cel-audio-studio .cs-export-freshness[data-current=true]{color:#26723c}
   #cel-audio-studio .cs-export-status{font-size:11px;line-height:1.35;max-width:220px;padding:5px 7px;border-radius:5px;overflow-wrap:anywhere}
   #cel-audio-studio .cs-export-status[hidden]{display:none!important}
+  #cel-audio-studio .cs-export-progress{display:block;width:100%;height:7px;margin-top:5px;accent-color:#e6a14e}
   #cel-audio-studio .cs-export-status[data-tone=green]{color:#26723c;background:#edf5eb;border:1px solid #a9c7af}
   #cel-audio-studio .cs-export-status[data-tone=red]{color:#a02f2f;background:#fbe9e7;border:1px solid #edc7c3}
   #cel-audio-studio .cs-export-status[data-tone=pending]{color:#94623e;background:#fff0d9;border:1px solid #e8c99e}

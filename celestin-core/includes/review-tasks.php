@@ -288,7 +288,7 @@ final class Celestin_Review_Tasks {
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);$snapshots=[];$seen=[];$normalized=[];$labels=[];$classification=self::snapshot($story,$d,'categories',0)['text']??'';
   foreach($items as $item){if(!is_array($item))wp_send_json_error(['message'=>'Contenu invalide.'],400);
    $kind=sanitize_key($item['kind']??'');$selected=$kind==='social'?sanitize_key($item['media']??''):absint($item['media']??0);
-   if(in_array($kind,['categories','adapt_audio','adapt_book','book_summary'],true)||!isset(self::LABELS[$kind]))wp_send_json_error(['message'=>'Contenu invalide.'],400);
+   if(in_array($kind,['categories','adapt_audio','book_summary'],true)||!isset(self::LABELS[$kind])||($kind==='adapt_book'&&!Celestin_Drafts::adaptation_enabled($d,'book')))wp_send_json_error(['message'=>'Contenu invalide.'],400);
    $key=$kind.':'.$selected;if(isset($seen[$key]))continue;$seen[$key]=true;$snapshot=self::snapshot($story,$d,$kind,$selected);if(!$snapshot)wp_send_json_error(['message'=>self::LABELS[$kind].' indisponible.'],400);
    $snapshot['classification']=$classification;if(in_array($kind,['original','adapt_audio','adapt_book'],true)){$vs=self::version_list($story,$d,['original'=>'original','adapt_audio'=>'audio','adapt_book'=>'book'][$kind]);$v=end($vs);$snapshot['version_label']=$snapshot['version_label']??('V'.$v['number'].' · '.$v['date']);}elseif(in_array($kind,['full','summary_audio','book_audio'],true)){$info=Celestin_Audio_Studio::export_info((int)$selected);$snapshot['version_label']=implode(' · ',array_filter([$info['version']??'',$info['date']??'']));}$snapshots[]=['kind'=>$kind,'snapshot'=>$snapshot,'version'=>hash('sha256',wp_json_encode($snapshot))];$normalized[]=['kind'=>$kind,'media'=>$selected];$label=self::LABELS[$kind]??$kind;$detail=$snapshot['publication_title']??(!empty($snapshot['media']['id'])?get_the_title($snapshot['media']['id']):($snapshot['version_label']??''));$labels[]=$label.($detail?' · '.$detail:'');
   }
@@ -528,7 +528,7 @@ final class Celestin_Review_Tasks {
  }
  static function row_data($t): array {
   $published=$t['state']==='done';$snapshot=$t['snapshot'];if(!empty($snapshot['media']))$snapshot['media']['url']=add_query_arg('task',$t['id'],Celestin_Review_App::url('media'));
-  return ['request'=>self::request_key($t),'phase'=>self::phase($t),'person_id'=>$t['person'],'request_title'=>self::request_title($t),'person_full_name'=>Celestin_Review_App::full_name($t['person']),'person_avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$t['person']]??0)),'snapshot'=>$snapshot,'message'=>$t['message']??'','id'=>$t['id'],'kind'=>$t['kind'],'label'=>self::LABELS[$t['kind']]??$t['kind'],'person'=>Celestin_Review_App::full_name($t['person']),'state'=>$t['state'],'status'=>self::STATES[$t['state']],'grade'=>$published?$t['grade']:null,'verdict'=>$published?$t['verdict']:'','general'=>$published?$t['general']:'','request_feedback'=>$published?($t['request_feedback']??[]):[],'reviewed'=>self::step_done($t),'reviewed_at'=>(int)($t['reviewed_at']??0),'reviewed_date'=>!empty($t['reviewed_at'])?wp_date('d/m/Y à H:i',(int)$t['reviewed_at'],new DateTimeZone('Europe/Paris')):'','submitted_at'=>$published?(int)($t['finished']??0):0,'submitted_date'=>$published&&!empty($t['finished'])?wp_date('d/m/Y à H:i',(int)$t['finished'],new DateTimeZone('Europe/Paris')):'','admin_archived'=>!empty($t['admin_archived']),'comments'=>$published?self::public_comments($t):[],'decision'=>$t['admin_decision']??'','deadline'=>$t['deadline']?wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')):'','remaining'=>self::remaining($t['deadline']),'deadline_at'=>(int)$t['deadline'],'deadline_date'=>$t['deadline']?wp_date('d/m/Y',$t['deadline'],new DateTimeZone('Europe/Paris')):'','deadline_countdown'=>self::deadline_countdown($t['deadline']),'sent'=>wp_date('d/m/Y H:i',$t['created']),'file'=>$t['snapshot']['media']['name']??$t['snapshot']['publication_title']??''];
+  return ['request'=>self::request_key($t),'phase'=>self::phase($t),'person_id'=>$t['person'],'request_title'=>self::request_title($t),'person_full_name'=>Celestin_Review_App::full_name($t['person']),'person_avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$t['person']]??0)),'snapshot'=>$snapshot,'message'=>$t['message']??'','id'=>$t['id'],'kind'=>$t['kind'],'label'=>self::LABELS[$t['kind']]??$t['kind'],'person'=>Celestin_Review_App::full_name($t['person']),'state'=>$t['state'],'status'=>self::STATES[$t['state']],'grade'=>$published?$t['grade']:null,'verdict'=>$published?$t['verdict']:'','general'=>$published?$t['general']:'','request_feedback'=>$published?($t['request_feedback']??[]):[],'reviewed'=>self::step_done($t),'reviewed_at'=>(int)($t['reviewed_at']??0),'reviewed_date'=>!empty($t['reviewed_at'])?wp_date('d/m/Y à H:i',(int)$t['reviewed_at'],new DateTimeZone('Europe/Paris')):'','submitted_at'=>$published?(int)($t['finished']??0):0,'submitted_date'=>$published&&!empty($t['finished'])?wp_date('d/m/Y à H:i',(int)$t['finished'],new DateTimeZone('Europe/Paris')):'','admin_archived'=>!empty($t['admin_archived']),'comments'=>$published?self::public_comments($t):[],'decision'=>$t['admin_decision']??'','validation_version'=>$t['admin_validation_version']??'','validated_at'=>(int)($t['admin_validated_at']??0),'deadline'=>$t['deadline']?wp_date('d/m/Y H:i',$t['deadline'],new DateTimeZone('Europe/Paris')):'','remaining'=>self::remaining($t['deadline']),'deadline_at'=>(int)$t['deadline'],'deadline_date'=>$t['deadline']?wp_date('d/m/Y',$t['deadline'],new DateTimeZone('Europe/Paris')):'','deadline_countdown'=>self::deadline_countdown($t['deadline']),'sent'=>wp_date('d/m/Y H:i',$t['created']),'file'=>$t['snapshot']['media']['name']??$t['snapshot']['publication_title']??''];
  }
  static function rows_api(): void {
   check_ajax_referer('cel_review_send','nonce');
@@ -540,7 +540,7 @@ final class Celestin_Review_Tasks {
   $versions=[];
   foreach((array)($d['history']??[]) as $h){
    if(($h['tab']??'')!==$tab||!is_string($h['content']??null))continue;
-   if($versions&&end($versions)['content']===$h['content'])continue;
+   if($versions&&end($versions)['content']===$h['content']&&empty($h['review_validated']))continue;
    $versions[]=['date'=>$h['date'],'content'=>$h['content'],'current'=>false,'id'=>$h['id']??''];
   }
   $current=$tab==='original'?$story->post_content:($d[$tab]??'');
@@ -560,7 +560,7 @@ final class Celestin_Review_Tasks {
   foreach(['original'=>'original','adapt_audio'=>'audio','adapt_book'=>'book'] as $kind=>$format){$vs=self::version_list($story,$d,$format);$v=end($vs);$versions[$kind]='V'.$v['number'].' · '.$v['date'];$previews[$kind]=self::plain($v['content']);}
   $previews['summary']=self::plain($d['summary']??'');$previews['book_summary']=self::book_summary($d);
   if(!Celestin_Drafts::adaptation_enabled($d,'audio'))foreach(['full','summary_audio','cover'] as $k)$choices[$k]=[];
-  if(!Celestin_Drafts::adaptation_enabled($d,'book'))foreach(['book','book_audio','book_cover','book_illustration'] as $k)$choices[$k]=[];
+  if(!Celestin_Drafts::adaptation_enabled($d,'book')){foreach(['book','book_audio','book_cover','book_illustration'] as $k)$choices[$k]=[];$previews['adapt_book']='';}
   foreach(['original','summary'] as $kind){$textVersions=[];foreach(self::version_list($story,$d,$kind) as $v)if(self::plain($v['content'])!=='')$textVersions[$v['number']]='V'.$v['number'].' · '.$v['date'].($v['current']?' · Actuelle':' · Archivée');$choices[$kind]=$textVersions;}
   wp_send_json_success(['choices'=>$choices,'previews'=>$previews,'versions'=>$versions]);
  }
@@ -571,15 +571,32 @@ final class Celestin_Review_Tasks {
   $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
   wp_send_json_success(array_map(static function($v){$v['content']=self::plain($v['content']);return $v;},self::version_list($story,$d,$tab)));
  }
+ // A review can validate the original, its summary, or the shared book adaptation.
+ static function review_text_field($kind): string {
+  return ['original'=>'original','summary'=>'summary','adapt_book'=>'book','book'=>'book'][$kind]??'';
+ }
+ static function unprocessed_comments($t): array {
+  return array_filter((array)($t['comments']??[]),static fn($c)=>!in_array($c['admin_action']??'pending',['accepted','integrated','workspace','dismissed'],true));
+ }
+ static function review_decisions($t): array {
+  return array_values(array_map(static function($c){return array_intersect_key($c,array_flip(['id','kind','start','end','page','time','style','quote','comment','suggestion','admin_action','admin_validated']));},(array)($t['comments']??[])));
+ }
+ static function book_scene_markers($html): array {
+  preg_match_all('~<span\b[^>]*class=["\'][^"\']*\bcel-book-scene-marker\b[^"\']*["\'][^>]*>\s*\[(DÉBUT|FIN) SCÈNE (\d+)(?:\|(\d+))?\]\s*</span>|\[(DÉBUT|FIN) SCÈNE (\d+)(?:\|(\d+))?\]~iu',(string)$html,$matches,PREG_SET_ORDER|PREG_UNMATCHED_AS_NULL);
+  return array_map(static function($m){$type=$m[1]??$m[4];$num=$m[2]??$m[5];$id=$m[3]??$m[6]??null;if(!$id&&preg_match('~\bdata-scene-id=["\'](\d+)["\']~i',$m[0],$a))$id=$a[1];if(!$id&&preg_match('~\bid=["\']cel-scene-(\d+)["\']~i',$m[0],$a))$id=$a[1];return [mb_strtoupper($type,'UTF-8'),$num,$id?:$num];},$matches);
+ }
  static function correct_text(): void {
   check_ajax_referer('cel_review_send','nonce');
   $t=self::get(absint($_POST['id']??0));$id=absint($_POST['story']??0);$story=Celestin_Drafts::get($id);
-  if(!$t||!$story||(int)$t['story']!==$id||$t['state']!=='done'||!in_array($t['kind'],['original','summary'],true)||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id))wp_send_json_error(['message'=>'Accès refusé ou texte non disponible.'],403);
-  $kind=$t['kind'];$d=(array)get_post_meta($id,Celestin_Drafts::META,true);$current=$kind==='original'?$story->post_content:(string)($d['summary']??'');
-  $format=static function($story,$d,$kind,$t){$vs=self::version_list($story,$d,$kind);$v=end($vs);return ['kind'=>$kind,'content'=>$kind==='original'?Celestin_Drafts::clean($v['content']):$v['content'],'hash'=>hash('sha256',$v['content']),'version'=>'V'.$v['number'].' · '.$v['date'],'different'=>self::plain($v['content'])!==($t['snapshot']['text']??'')];};
-  if(($_POST['mode']??'')==='load')wp_send_json_success($format($story,$d,$kind,$t));
-  if(($_POST['mode']??'')!=='save'||!is_string($_POST['content']??null)||strlen($_POST['content'])>2000000)wp_send_json_error(['message'=>'Contenu invalide.'],400);
-  $raw=wp_unslash($_POST['content']);$nextText=$kind==='original'?Celestin_Drafts::clean($raw):sanitize_textarea_field($raw);
+  $kind=self::review_text_field($t['kind']??'');
+  if(!$t||!$story||(int)$t['story']!==$id||$t['state']!=='done'||!$kind||!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id))wp_send_json_error(['message'=>'Accès refusé ou texte non disponible.'],403);
+  $d=(array)get_post_meta($id,Celestin_Drafts::META,true);
+  $format=static function($story,$d,$kind,$t){$vs=self::version_list($story,$d,$kind);$v=end($vs);return ['kind'=>$kind,'content'=>$kind==='summary'?$v['content']:Celestin_Drafts::clean($v['content']),'hash'=>hash('sha256',$v['content']),'version'=>'V'.$v['number'].' · '.$v['date'],'different'=>($t['kind']??'')==='book'||self::plain($v['content'])!==($t['snapshot']['text']??''),'review_hash'=>hash('sha256',wp_json_encode($t['comments']??[]))];};
+  $mode=$_POST['mode']??'';
+  if($mode==='load')wp_send_json_success($format($story,$d,$kind,$t));
+  $validate=$mode==='validate';
+  if((!$validate&&$mode!=='save')||!is_string($_POST['content']??null)||strlen($_POST['content'])>2000000)wp_send_json_error(['message'=>'Contenu invalide.'],400);
+  $raw=wp_unslash($_POST['content']);$nextText=$kind==='summary'?sanitize_textarea_field($raw):Celestin_Drafts::clean($raw);
   if(self::plain($nextText)==='')wp_send_json_error(['message'=>'Le texte ne peut pas être vide.'],400);
   global $wpdb;
   if($wpdb->query('START TRANSACTION')===false)wp_send_json_error(['message'=>'Enregistrement indisponible.'],500);
@@ -587,20 +604,36 @@ final class Celestin_Review_Tasks {
   $wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s FOR UPDATE",$id,Celestin_Drafts::META));
   clean_post_cache($id);wp_cache_delete($id,'post_meta');$story=Celestin_Drafts::get($id);$d=(array)get_post_meta($id,Celestin_Drafts::META,true);
   if(!$story){$wpdb->query('ROLLBACK');wp_send_json_error(['message'=>'Histoire introuvable.'],404);}
-  $current=$kind==='original'?$story->post_content:(string)($d['summary']??'');
+  $current=$kind==='original'?$story->post_content:(string)($d[$kind]??'');
   if(!hash_equals(hash('sha256',$current),(string)($_POST['hash']??''))){$wpdb->query('ROLLBACK');wp_send_json_error(['message'=>'La version de l’atelier a changé. Recharge le texte avant de corriger.'],409);}
-  if($nextText===$current){$wpdb->query('ROLLBACK');wp_send_json_success($format($story,$d,$kind,$t));}
+  if($kind==='book'&&self::book_scene_markers($current)!==self::book_scene_markers($nextText)){$wpdb->query('ROLLBACK');wp_send_json_error(['message'=>'Les repères de scène ont changé. Conserve leurs identifiants et leur ordre pour protéger le chemin de fer.'],409);}
+  if($validate){
+   $wpdb->get_var($wpdb->prepare("SELECT meta_id FROM {$wpdb->postmeta} WHERE post_id=%d AND meta_key=%s FOR UPDATE",$t['id'],self::META));
+   wp_cache_delete($t['id'],'post_meta');$t=self::get($t['id']);
+   if(!$t||(int)$t['story']!==$id||$t['state']!=='done'||self::review_text_field($t['kind'])!==$kind||!hash_equals(hash('sha256',wp_json_encode($t['comments']??[])),(string)($_POST['review_hash']??''))||self::unprocessed_comments($t)||!empty($t['admin_validated_at'])){$wpdb->query('ROLLBACK');wp_send_json_error(['message'=>'Les retours ont changé, sont déjà validés ou restent à traiter. Actualise la vérification.'],409);}
+  }
+  if(!$validate&&$nextText===$current){$wpdb->query('ROLLBACK');wp_send_json_success($format($story,$d,$kind,$t));}
   $next=$d;$now=current_time('mysql');
   $next['history'][]=['id'=>wp_generate_uuid4(),'date'=>$now,'tab'=>$kind,'content'=>$current,'review_source'=>$t['id']];
-  $next['history'][]=['id'=>wp_generate_uuid4(),'date'=>$now,'tab'=>$kind,'content'=>$nextText,'manual'=>true,'review_source'=>$t['id']];
-  $next['history']=array_slice($next['history'],-100);$next['last_auto_version'][$kind]=time();
-  if($kind==='summary')$next['summary']=$nextText;
-  $ok=true;if($kind==='original'){$result=wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$nextText]),true);$ok=!is_wp_error($result)&&$result===$id;}
+  $versionId=wp_generate_uuid4();
+  $entry=['id'=>$versionId,'date'=>$now,'tab'=>$kind,'content'=>$nextText,'manual'=>true,'review_source'=>$t['id']];
+  if($validate){$entry['review_validated']=true;$entry['review_decisions']=self::review_decisions($t);}
+  $next['history'][]=$entry;$next['history']=array_slice($next['history'],-100);$next['last_auto_version'][$kind]=time();
+  if($kind!=='original')$next[$kind]=$nextText;
+  // The book layout derives its scene text from $next['book']; keep every placement and asset unchanged.
+  $ok=true;if($kind==='original'&&$nextText!==$current){$result=wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$nextText]),true);$ok=!is_wp_error($result)&&$result===$id;}
   if($ok)$ok=(bool)update_post_meta($id,Celestin_Drafts::META,wp_slash($next),$d);
+  $updated=$t;
+  if($ok&&$validate){
+   $vs=self::version_list($kind==='original'?Celestin_Drafts::get($id):$story,$next,$kind);$v=end($vs);
+   $updated['admin_decision']='approved';$updated['admin_validated_at']=time();$updated['admin_validation_version']='V'.$v['number'].' · '.$v['date'];$updated['admin_validation_version_id']=$versionId;
+   $ok=self::store($t['id'],$t,$updated);
+  }
   if($ok)$ok=$wpdb->query('COMMIT')!==false;
-  if(!$ok){$wpdb->query('ROLLBACK');clean_post_cache($id);wp_cache_delete($id,'post_meta');wp_send_json_error(['message'=>'Impossible d’enregistrer la version. Le texte précédent a été conservé.'],500);}
-  clean_post_cache($id);wp_cache_delete($id,'post_meta');
-  wp_send_json_success($format(Celestin_Drafts::get($id),$next,$kind,$t));
+  if(!$ok){$wpdb->query('ROLLBACK');clean_post_cache($id);wp_cache_delete($id,'post_meta');wp_cache_delete($t['id'],'post_meta');wp_send_json_error(['message'=>'Impossible d’enregistrer la validation. Le texte précédent a été conservé.'],500);}
+  clean_post_cache($id);wp_cache_delete($id,'post_meta');wp_cache_delete($t['id'],'post_meta');
+  $result=$format(Celestin_Drafts::get($id),$next,$kind,$updated);if($validate)$result['row']=self::row_data($updated);
+  wp_send_json_success($result);
  }
  static function feedback(): void {
   check_ajax_referer('cel_review_send','nonce');
@@ -646,6 +679,9 @@ final class Celestin_Review_Tasks {
   }elseif($op==='cancel'){
    if(!in_array($t['state'],['todo','working'],true))wp_send_json_error(['message'=>'Cette demande ne peut plus être annulée.'],409);
    $new['state']='cancelled';
+  }elseif($op==='validate'){
+   if($t['state']!=='done'||self::unprocessed_comments($t)||self::review_text_field($t['kind']))wp_send_json_error(['message'=>'Traite tous les commentaires et utilise la validation du texte si nécessaire.'],409);
+   if(empty($t['admin_validated_at'])){$new['admin_decision']='approved';$new['admin_validated_at']=time();}
   }elseif($op==='decision'){
    if($t['state']!=='done')wp_send_json_error(['message'=>'Les retours ne sont pas encore envoyés.'],409);
    $value=sanitize_key($_POST['value']??'');if(!in_array($value,['approved','correction','pending'],true))wp_send_json_error(['message'=>'Décision invalide.'],400);
@@ -657,6 +693,7 @@ final class Celestin_Review_Tasks {
     elseif($op==='disposition'){
      $value=sanitize_key($_POST['value']??'');
      if(!in_array($value,['dismissed','workspace','integrated','accepted','pending'],true))wp_send_json_error(['message'=>'Action invalide.'],400);
+     if(($c['admin_action']??'pending')!==$value&& !empty($new['admin_validated_at'])){$new['admin_decision']='pending';unset($new['admin_validated_at'],$new['admin_validation_version'],$new['admin_validation_version_id']);}
      $c['admin_action']=$value;$c['admin_validated']=in_array($value,['accepted','integrated'],true);
     }
     elseif($op==='reply'){$message=sanitize_textarea_field(wp_unslash($_POST['message']??''));if(trim($message)===''||mb_strlen($message)>4000||count($c['thread']??[])>=50)wp_send_json_error(['message'=>'Réponse vide ou trop longue.'],400);$c['thread'][]=['by'=>'admin','text'=>$message,'date'=>time()];}

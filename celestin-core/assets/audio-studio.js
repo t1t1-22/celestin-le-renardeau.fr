@@ -644,23 +644,37 @@ function init(){
  }
  function newMontage(){
   if(busy)return;if(Object.keys(history[kind]).length>=100){status('Limite de 101 montages atteinte. Aucun montage supprimé.');return;}
-  stop();const n=nextVersion(kind);saveCurrent();active[kind]=uid();projects[kind]=assignVersion({...fresh(),created:new Date().toISOString(),initialized:true},n);undo[kind]=[];redo[kind]=[];selectOnly();position=0;persist();render();setup.querySelector('.cs-project-description textarea')?.focus();
+  stop();const n=nextVersion(kind);saveCurrent();active[kind]=uid();projects[kind]=assignVersion({...fresh(),created:new Date().toISOString(),initialized:true},n);undo[kind]=[];redo[kind]=[];selectOnly();position=0;persist();render();setup.querySelector('.cs-project-edit')?.focus();
  }
  function displayDate(value){if(!value)return 'Non renseignée';const date=new Date(value);return Number.isNaN(date.getTime())?'Non renseignée':date.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});}
  function dateSummary(p){return 'Création : '+displayDate(p.created)+'  ·  Dernière modification : '+displayDate(p.modified);}
  function versionLabel(p){return (p.title?.trim()||'Sans titre')+(p.modified?' — '+displayDate(p.modified):'');}
  function projectBar(){
-  const bar=elem('div','cs-project-bar'),nameLabel=elem('div','cs-project-number');nameLabel.append(elem('small','','Titre du montage'),elem('strong','cs-project-title',project().title));
-  const listLabel=elem('label','','Historique des montages'),select=document.createElement('select');select.disabled=busy;
-  const current=elem('option','',versionLabel(project()));current.value=active[kind];select.append(current);
-  for(const [id,p] of Object.entries(history[kind]).sort((a,b)=>b[1].version-a[1].version)){const o=elem('option','',versionLabel(p));o.title=p.description||'';o.value=id;select.append(o);}
-  select.value=active[kind];select.onchange=()=>switchMontage(select.value);listLabel.append(select);
-  const desc=elem('label','cs-project-description','Description de la version'),area=document.createElement('textarea');area.rows=2;area.maxLength=3000;area.placeholder='Ex. : musique réduite, nouveau bruitage, narration corrigée…';area.value=project().description||'';area.disabled=busy;area.oninput=()=>{project().description=area.value;persist();};desc.append(area);
-  const create=button('+ Nouveau montage',newMontage);create.classList.add('button-primary','cs-new-montage');bar.append(nameLabel,listLabel,create,desc,elem('div','cs-project-dates',dateSummary(project())));return bar;
+  const p=project(),bar=elem('div','cs-project-bar cs-project-compact');
+  const header=elem('div','cs-project-header'),create=button('+ Nouveau montage',newMontage);
+  create.classList.add('button-primary','cs-new-montage');header.append(elem('h3','cs-montage-heading','Montage audio'),create);
+  const main=elem('div','cs-project-main'),nameLabel=elem('div','cs-project-number'),currentLine=elem('div','cs-project-current');
+  currentLine.append(elem('strong','cs-project-title',p.title),elem('span','cs-project-active','Actif'));
+  nameLabel.append(currentLine,elem('div','cs-project-dates',dateSummary(p)));
+  const select=elem('select','cs-project-selector');select.disabled=busy;select.setAttribute('aria-label','Historique des montages');select.title='Historique des montages';
+  const current=elem('option','',versionLabel(p));current.value=active[kind];select.append(current);
+  for(const [id,item] of Object.entries(history[kind]).sort((a,b)=>b[1].version-a[1].version)){const o=elem('option','',versionLabel(item));o.title=item.description||'';o.value=id;select.append(o);}
+  select.value=active[kind];select.onchange=()=>switchMontage(select.value);main.append(nameLabel,select);
+  const desc=elem('div','cs-project-description'),line=elem('div','cs-project-description-line'),preview=elem('span','cs-project-description-text');
+  function refreshDescription(){preview.textContent=p.description?.trim()||'Aucune description';preview.classList.toggle('is-empty',!p.description?.trim());}
+  refreshDescription();
+  const editor=elem('div','cs-project-editor');editor.hidden=true;editor.id='cs-project-description-editor';
+  const area=elem('textarea','');area.rows=2;area.maxLength=3000;area.placeholder='Ex. : musique réduite, nouveau bruitage, narration corrigée…';area.setAttribute('aria-label','Description de la version');area.disabled=busy;
+  const edit=button('Modifier la description',()=>{if(editor.hidden){area.value=p.description||'';editor.hidden=false;edit.setAttribute('aria-expanded','true');area.focus();}else closeEditor();});
+  edit.classList.add('cs-project-edit');edit.setAttribute('aria-label','Modifier la description');edit.setAttribute('aria-controls',editor.id);edit.setAttribute('aria-expanded','false');
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');const path=document.createElementNS('http://www.w3.org/2000/svg','path');path.setAttribute('d','M12 20H4v-8L15 1l8 8-11 11z M13 3l8 8');svg.append(path);edit.replaceChildren(svg);
+  function closeEditor(){editor.hidden=true;edit.setAttribute('aria-expanded','false');edit.focus();}
+  const actions=elem('div','cs-project-editor-actions'),cancel=button('Annuler',closeEditor),save=button('Enregistrer',()=>{if(busy)return;if((p.description||'')!==area.value){p.description=area.value;persist();refreshDescription();}closeEditor();});save.classList.add('button-primary');
+  actions.append(cancel,save);editor.append(area,actions);line.append(preview,edit);desc.append(line,editor);bar.append(header,main,desc);return bar;
  }
  document.addEventListener('cel:review-annotations',()=>{if(!playing&&!busy)render();});
  function render(){stopSourcePreview();pruneSelection();const p=project(),oldScroll=app.querySelector('.cs-scroll')?.scrollLeft||0;closeClipMenu();closeNotePopup();app.replaceChildren();setup.replaceChildren();
-  const top=elem('div','cs-row cs-montage-tabs');top.setAttribute('aria-label','Type de montage');top.append(...['full','summary'].map(k=>{const b=button(k==='full'?'Histoire complète':'Résumé',()=>{stop();closeNotePopup();kind=k;selectOnly();multiMode=false;position=0;task(()=>initialize(k));});b.setAttribute('aria-pressed',String(k===kind));if(k===kind)b.classList.add('cs-active');return b;}));setup.append(elem('h3','cs-montage-heading','Montage audio'),projectBar());
+  const top=elem('div','cs-row cs-montage-tabs');top.setAttribute('aria-label','Type de montage');top.append(...['full','summary'].map(k=>{const b=button(k==='full'?'Histoire complète':'Résumé',()=>{stop();closeNotePopup();kind=k;selectOnly();multiMode=false;position=0;task(()=>initialize(k));});b.setAttribute('aria-pressed',String(k===kind));if(k===kind)b.classList.add('cs-active');return b;}));setup.append(projectBar());
   const missing=missingSources(p,kind),view=sourceView[kind];
   if(view.missing===null||Boolean(view.missing)!==Boolean(missing.length))view.open=missing.length>0;
   view.missing=missing.length;

@@ -24,9 +24,13 @@ final class Celestin_Review_Versions {
    $state['draft_notes']='• Un parcours de relecture plus clair : demandes numérotées, étapes indépendantes, navigation simplifiée et dates de vérification visibles.
 • Écoute audio facilitée : lecteur toujours accessible, retours rapides de 5 et 10 secondes et réécoute autour des annotations.
 • Activités : consignes et modèle colorié accessibles pendant la vérification.
-• Suivi des demandes amélioré : échéances, avatars, pictogrammes harmonisés et suppression des notifications lues.
-• Côté administration : tri et validation des retours, transfert des remarques aux textes, aux pistes audio et aux pages des livres dans de nouvelles versions de travail, sans écraser les versions relues.';
+• Suivi des demandes amélioré : échéances, avatars, pictogrammes harmonisés et historique des notifications archivées.';
    $state['prepared_draft_id']='relecture-parcours-2026-12-22';
+  }
+  // Also clean the existing saved draft, without changing published release history.
+  if($scope==='reviewer'&&($state['prepared_draft_id']??'')==='relecture-parcours-2026-12-22'){
+   $state['draft_notes']=trim(str_replace('• Côté administration : tri et validation des retours, transfert des remarques aux textes, aux pistes audio et aux pages des livres dans de nouvelles versions de travail, sans écraser les versions relues.','',(string)$state['draft_notes']));
+   $state['draft_notes']=str_replace('pictogrammes harmonisés et suppression des notifications lues.','pictogrammes harmonisés et historique des notifications archivées.',$state['draft_notes']);
   }
   return $state;
  }

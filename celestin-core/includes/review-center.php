@@ -100,6 +100,10 @@ body[data-theme=dark]{color-scheme:dark;background:#202020;color:#f4f4f4}body[da
 <?php
 $catalogue=in_array($view,['stories','new'],true);
 $storyIds=$catalogue?array_values(array_filter(get_posts(['post_type'=>Celestin_Drafts::TYPE,'post_status'=>['private','draft','publish','pending','future'],'numberposts'=>-1,'fields'=>'ids','orderby'=>'modified','order'=>'DESC','suppress_filters'=>true]),static fn($id)=>Celestin_Review_App::can_story($id))):array_keys($stories);
+// Prioritize returns, then active reviews, then reviewed stories, then the untouched catalogue.
+$storyRanks=[];$returnStories=[];foreach($returned as $t)$returnStories[(int)$t['story']]=true;
+foreach($storyIds as $id){$list=$stories[$id]??[];$storyRanks[$id]=!empty($returnStories[(int)$id])?0:(array_filter($list,static fn($g)=>in_array($g['state'],['todo','working'],true))?1:($list?2:3));}
+usort($storyIds,static fn($a,$b)=>$storyRanks[$a]<=>$storyRanks[$b]);
 $shown=0;
 foreach($storyIds as $id):
  $list=$stories[$id]??[];

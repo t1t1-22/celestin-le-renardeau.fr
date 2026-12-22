@@ -17,7 +17,18 @@ final class Celestin_Review_Versions {
  }
  static function state($scope): array {
   $default=['current'=>'1.0','draft_version'=>'1.1','draft_notes'=>$scope==='reviewer'?"Retour et avance rapides de 10 secondes.\nRéécoute des 10 secondes avant et après une annotation.\nAmélioration de la navigation et de la lisibilité des demandes sur mobile.":'','history'=>[]];
-  return array_replace($default,(array)get_option('cel_release_'.$scope,[]));
+  $state=array_replace($default,(array)get_option('cel_release_'.$scope,[]));
+  // Prepare this developer-classified major release for manual publication only.
+  if($scope==='reviewer'&&($state['prepared_draft_id']??'')!=='relecture-parcours-2026-12-22'){
+   $state['draft_version']=self::next_official($state['current'],'major');
+   $state['draft_notes']='• Un parcours de relecture plus clair : demandes numérotées, étapes indépendantes, navigation simplifiée et dates de vérification visibles.
+• Écoute audio facilitée : lecteur toujours accessible, retours rapides de 5 et 10 secondes et réécoute autour des annotations.
+• Activités : consignes et modèle colorié accessibles pendant la vérification.
+• Suivi des demandes amélioré : échéances, avatars, pictogrammes harmonisés et suppression des notifications lues.
+• Côté administration : tri et validation des retours, transfert des remarques aux textes, aux pistes audio et aux pages des livres dans de nouvelles versions de travail, sans écraser les versions relues.';
+   $state['prepared_draft_id']='relecture-parcours-2026-12-22';
+  }
+  return $state;
  }
  static function url(): string {return admin_url('admin.php?page=cel-review-versions');}
  static function mobile_url(): string {return add_query_arg(['view'=>'profile','settings'=>'versions'],Celestin_Review_App::url('gestion/'));}
@@ -45,7 +56,7 @@ final class Celestin_Review_Versions {
    $next['history']=array_slice(array_merge([['version'=>$version,'notes'=>$notes,'date'=>time(),'announced'=>$announce]],$state['history']),0,100);
    $v=self::parts($version);$next['draft_version']=$v[0].'.'.($v[1]+1);$next['draft_notes']='';
   }
-  if($raw!==null&&$next===$state)self::redirect($scope,'saved');
+  if($raw!==null&&$next===$raw)self::redirect($scope,'saved');
   $saved=$raw===null?add_option($key,$next,'',false):Celestin_Review_App::replace_record($key,$raw,$next);
   if(!$saved)self::redirect($scope,'conflict');
   if($mode==='draft')self::redirect($scope,'saved');

@@ -984,7 +984,12 @@ final class Celestin_Review_Tasks {
 .cel-drafts .cr-workspace .cr-wstatus:empty,.cel-drafts .cr-float-status:empty{display:none}
 .cel-drafts .cr-wlist{position:relative;display:grid;gap:8px;min-width:0}
 .cel-drafts .cr-wlist.cr-wlist-anchored{display:block}
-.cel-drafts .cr-wlist-anchored>.cr-float-note{position:absolute;left:0;right:0;top:0}
+.cel-drafts .cr-wlist-anchored>.cr-float-note{position:absolute;left:var(--cr-note-shift,0px);right:auto;width:var(--cr-note-width,100%);top:0;box-sizing:border-box;pointer-events:auto}
+.cel-drafts .draft-writing-workspace.cr-anchored-wide>.cr-workspace{z-index:5;pointer-events:none}
+.cel-drafts .draft-writing-workspace.cr-anchored-wide>.cr-workspace>header,.cel-drafts .draft-writing-workspace.cr-anchored-wide>.cr-workspace>.cr-wstatus{pointer-events:auto}
+.cel-drafts .draft-writing-workspace.cr-anchored-wide>.cr-workspace>header{transform:translateX(var(--cr-head-shift,0px));max-width:275px}
+.cel-drafts .draft-writing-workspace.cr-anchored-wide>.cr-workspace .cr-empty-notes{pointer-events:auto}
+.cel-drafts .draft-writing-workspace.cr-anchored-wide>.draft-page-tools,.cel-drafts .draft-writing-workspace.cr-anchored-wide>.cel-editor-pin-slot{grid-column:1;max-width:100%;margin-left:0;margin-right:0}
 .cel-drafts .cr-float-note{position:relative;margin:0;padding:0;border:1px solid #e6ddd3;border-left:3px solid #478358;border-radius:9px;background:#fffdfa;box-shadow:0 2px 7px #5038200b;min-width:0}
 .cel-drafts .cr-float-note[data-tone=maybe]{border-left-color:#d38a35}
 .cel-drafts .cr-wlist-anchored>.cr-float-note:before{content:'';position:absolute;top:16px;left:-9px;width:8px;border-top:1px solid #aebfae}
@@ -1069,11 +1074,22 @@ function getNoteFrame(ed){return ed?.iframeElement||ed?.getContainer()?.querySel
 function observeNoteFrame(ed){const frame=getNoteFrame(ed),doc=ed?.initialized?ed.getDoc():null,body=ed?.initialized?ed.getBody():null;if(frame===noteEditorFrame&&doc===noteDoc&&body===noteBody)return;if(noteEditorFrame)noteResize?.unobserve(noteEditorFrame);if(noteBody)noteResize?.unobserve(noteBody);if(noteDoc)noteDoc.removeEventListener('scroll',scheduleNoteLayout,true);frameStyleObserver.disconnect();noteEditorFrame=frame;noteDoc=doc;noteBody=body;if(frame){noteResize?.observe(frame);frameStyleObserver.observe(frame,{attributes:true,attributeFilter:['style','class']});}if(body)noteResize?.observe(body);if(doc){doc.addEventListener('scroll',scheduleNoteLayout,true);doc.fonts?.ready?.then(scheduleNoteLayout);}}
 function layoutNotes(){if(!noteWriting||workspace.hidden){noteList.classList.remove('cr-wlist-anchored');noteList.style.height='';return;}const ed=editor(),frame=getNoteFrame(ed);const wide=noteWriting.clientWidth>=820;noteWriting.classList.toggle('cr-anchored-wide',wide);const visibleBefore=[...noteWriting.children].slice(0,[...noteWriting.children].indexOf(workspace)).filter(el=>getComputedStyle(el).display!=='none'&&getComputedStyle(el).position!=='fixed').length;const row=String(visibleBefore+1);if(noteWriting.style.getPropertyValue('--cr-editor-row')!==row)noteWriting.style.setProperty('--cr-editor-row',row);const anchored=wide&&ed?.initialized&&!ed.isHidden()&&frame&&frame.offsetWidth>0&&frame.getBoundingClientRect().width>0;
 const cards=[...noteList.querySelectorAll(':scope > .cr-float-note')];noteList.classList.toggle('cr-wlist-anchored',!!anchored);
-if(!anchored){noteList.style.height='';for(const card of cards){card.style.top='';const label=card.querySelector('.cr-float-unlocated');if(label)label.hidden=true;}return;}
+if(!anchored){noteList.style.height='';workspace.style.removeProperty('--cr-head-shift');noteList.style.removeProperty('--cr-note-shift');noteList.style.removeProperty('--cr-note-width');for(const card of cards){card.style.top='';const label=card.querySelector('.cr-float-unlocated');if(label)label.hidden=true;}return;}
 const frameRect=frame.getBoundingClientRect(),listRect=noteList.getBoundingClientRect(),scale=frameRect.width/frame.offsetWidth,offset=frameRect.top-listRect.top+frame.clientTop*scale;
+const pageRect=ed.getBody()?.getBoundingClientRect(),writingRect=noteWriting.getBoundingClientRect(),viewportRect=(frame.closest('.draft-zoom-viewport')||frame.parentElement).getBoundingClientRect();
+// The white sheet is centered inside the gray TinyMCE canvas and changes width with zoom.
+// Keep notes 12 px from its visible right edge, using the reserved rail only when the page fills the canvas.
+const pageRight=pageRect?frameRect.left+(pageRect.right+frame.clientLeft)*scale:viewportRect.right;
+const visibleRight=Math.min(pageRight,viewportRect.right);
+const railWidth=Math.min(275,Math.max(200,noteList.clientWidth));
+const latestLeft=Math.max(writingRect.left,writingRect.right-railWidth-8);
+const left=Math.max(writingRect.left,Math.min(visibleRight+12,latestLeft));
+const shift=Math.round(left-listRect.left);if(workspace.style.getPropertyValue('--cr-head-shift')!==shift+'px')workspace.style.setProperty('--cr-head-shift',shift+'px');
+if(noteList.style.getPropertyValue('--cr-note-shift')!==shift+'px')noteList.style.setProperty('--cr-note-shift',shift+'px');
+if(noteList.style.getPropertyValue('--cr-note-width')!==railWidth+'px')noteList.style.setProperty('--cr-note-width',railWidth+'px');
 const positions=cards.map((card,index)=>{const locate=card.querySelector('.cr-locate'),range=locate?rangeFor(locate.dataset.quote):null,rect=range?.getClientRects()[0]||range?.getBoundingClientRect();const y=rect&&rect.height>0?Math.max(0,offset+rect.top*scale):null;const label=card.querySelector('.cr-float-unlocated');if(label)label.hidden=!locate||y!==null;return {card,index,y};}).sort((a,b)=>(a.y??Infinity)-(b.y??Infinity)||a.index-b.index);
 let bottom=0;for(const {card,y} of positions){const top=Math.round(Math.max(y??bottom,bottom));const px=top+'px';if(card.style.top!==px)card.style.top=px;bottom=top+card.offsetHeight+10;}const height=Math.max(0,bottom-10)+'px';if(noteList.style.height!==height)noteList.style.height=height;}
-window.addEventListener('resize',scheduleNoteLayout);
+window.addEventListener('resize',scheduleNoteLayout);document.addEventListener('scroll',scheduleNoteLayout,{capture:true,passive:true});
 noteList.addEventListener('toggle',scheduleNoteLayout,true);
 workspace.addEventListener('click',e=>{const b=e.target.closest('.cr-toggle-correction');if(!b)return;const panel=b.closest('.cr-comment')?.querySelector('.cr-float-correction');if(!panel)return;panel.hidden=!panel.hidden;b.setAttribute('aria-expanded',String(!panel.hidden));scheduleNoteLayout();});
 function renderWorkspace(){const pinned=rows.flatMap(r=>transferred(r)&&textKind(r)?r.comments.filter(retained).map(c=>({r,c})):[]);bubble.querySelector('.cr-comment-count').textContent=String(pinned.length);bubble.classList.toggle('has-comments',pinned.length>0);bubble.setAttribute('aria-label','Commentaires des relecteurs ('+pinned.length+')');bubble.setAttribute('aria-expanded',String(workspaceOpen));workspace.hidden=!workspaceOpen;workspace.querySelector('.cr-wcount').textContent='('+pinned.length+')';mountNoteLane();noteCardsObserver?.disconnect();noteList.innerHTML=pinned.map(({r,c})=>'<section class="cr-float-note" data-id="'+r.id+'" data-tone="'+(c.admin_action==='workspace'?'maybe':'accepted')+'">'+workspaceCard(r,c)+'</section>').join('')||'<p class="cr-empty-notes">Aucun commentaire à traiter.</p>';if(typeof ResizeObserver==='function'){noteCardsObserver=new ResizeObserver(scheduleNoteLayout);noteList.querySelectorAll('.cr-float-note').forEach(card=>noteCardsObserver.observe(card));}refreshHighlights(workspaceOpen?pinned:[]);scheduleNoteLayout();}

@@ -135,7 +135,23 @@ final class Celestin_Audio_Studio {
   return $out;
  }
  // Copy the exact montage used for the reviewed MP3 into a new editable version.
- static function import_review(&$d,$task): array {
+ static function review_source($task): array {
+  $kind=$task['kind']==='full'?'full':'summary';$mid=absint($task['snapshot']['media']['id']??0);
+  $saved=$mid?json_decode((string)get_post_meta($mid,self::SNAPSHOT,true),true):null;
+  return $mid&&(int)wp_get_post_parent_id($mid)===(int)$task['story']&&is_array($saved)&&($saved['kind']??'')===$kind&&is_array($saved['project']??null)?$saved['project']:[];
+ }
+ static function review_montages($d,$task): array {
+  $kind=$task['kind']==='full'?'full':'summary';$studio=(array)($d['audio_studio']??[]);
+  $projects=['current'=>(array)($studio[$kind]??[])]+(array)($studio['history'][$kind]??[]);
+  $out=[];
+  foreach($projects as $key=>$project){
+   if(!is_array($project)||empty($project['clips']))continue;
+   $duration=0;foreach($project['clips'] as $clip)$duration=max($duration,(float)$clip['start']+(float)$clip['length']);
+   $out[]=['key'=>(string)$key,'label'=>($project['title']??'')?:('Version '.absint($project['version']??0)),'duration'=>round($duration,3),'current'=>$key==='current','hash'=>hash('sha256',wp_json_encode($project))];
+  }
+  return $out;
+ }
+ static function import_review(&$d,$task,$selection='',$selectionHash=''): array {
   $kind=$task['kind']==='full'?'full':'summary';$tid=(int)$task['id'];$mid=absint($task['snapshot']['media']['id']??0);
   $notes=[];$prefix='review-'.$tid.'-';$person=Celestin_Review_App::full_name($task['person']);
   foreach((array)($task['comments']??[]) as $c){
@@ -149,9 +165,16 @@ final class Celestin_Audio_Studio {
    $notes[$key]=['key'=>$key,'time'=>round($time,3),'comment'=>mb_substr($body,0,9000),'done'=>false];
   }
   if(!$notes)return ['notice'=>'Aucune annotation temporelle retenue : aucun nouveau montage créé.'];
-  $saved=json_decode((string)get_post_meta($mid,self::SNAPSHOT,true),true);
-  if(!$mid||(int)wp_get_post_parent_id($mid)!==(int)$task['story']||!is_array($saved)||($saved['kind']??'')!==$kind||!is_array($saved['project']??null))return ['notice'=>'Retours conservés. Ce MP3 externe ne possède pas de montage source associé : aucun repère n’a été placé sur un montage différent.'];
-  $source=$saved['project'];$clean=self::clean(wp_json_encode([$kind=>$source]),false);$project=$clean[$kind]??[];
+  $source=self::review_source($task);$manual=false;
+  if(!$source){
+   if($selection==='')return ['error'=>'Choisis le montage correspondant au MP3 relu pour y transférer les annotations.'];
+   $match=null;foreach(self::review_montages($d,$task) as $option)if($option['key']===$selection){$match=$option;break;}
+   if(!$match||!hash_equals($match['hash'],$selectionHash))return ['error'=>'Le montage sélectionné a changé ou n’existe plus. Recharge la liste.'];
+   $studio=(array)($d['audio_studio']??[]);$hist=(array)($studio['history'][$kind]??[]);
+   $source=$selection==='current'?(array)($studio[$kind]??[]):(array)($hist[$selection]??[]);
+   $manual=true;
+  }elseif($selection!=='')return ['error'=>'Le MP3 possède désormais un montage source. Utilise le transfert automatique.'];
+  $clean=self::clean(wp_json_encode([$kind=>$source]),false);$project=$clean[$kind]??[];
   if(empty($project['clips'])||count($project['clips'])!==count((array)($source['clips']??[])))return ['error'=>'Une source du montage relu est introuvable. Aucun montage n’a été modifié.'];
   $duration=0;foreach($project['clips'] as $clip)$duration=max($duration,$clip['start']+$clip['length']);
   foreach($notes as $note)if($note['time']>$duration+0.15)return ['error'=>'Un repère dépasse la durée du montage relu.'];
@@ -165,7 +188,7 @@ final class Celestin_Audio_Studio {
   $max=absint($project['version']??0);foreach($hist as $entry)$max=max($max,absint($entry['version']??0));
   $mix=static fn($p)=>wp_json_encode([$p['clips']??[],$p['muted']??[]]);
   $previous=[];$previousVersion=0;foreach($hist as $entry){$n=absint($entry['version']??0);if($n>=$previousVersion&&$mix($entry)===$mix($project)&&array_filter((array)($entry['annotations']??[]),static fn($a)=>str_starts_with($a['key']??'','review-'))){$previous=$entry;$previousVersion=$n;}}
-  if($previous)$project['annotations']=$previous['annotations'];
+  if($previous&&!$manual)$project['annotations']=$previous['annotations'];
   $existing=[];foreach((array)($project['annotations']??[]) as $note)if(!str_starts_with($note['key']??'',$prefix))$existing[$note['key']]=$note;
   $all=array_values($existing+$notes);
   if(count($all)>300)return ['error'=>'Plus de 300 annotations sur le montage. Aucun commentaire n’a été perdu.'];

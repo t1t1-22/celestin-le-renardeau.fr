@@ -15,14 +15,16 @@ final class Celestin_Audio_Studio {
   add_action('init',[self::class,'register_library']);
   add_action('wp_ajax_cel_studio_library',[self::class,'library']);
   add_action('wp_ajax_cel_studio_library_save',[self::class,'library_save']);
+  add_action('wp_ajax_cel_studio_library_upload',[self::class,'library_upload']);
+  add_action('wp_ajax_cel_studio_library_favorite',[self::class,'library_favorite']);
   add_action('wp_ajax_cel_studio_library_remove',[self::class,'library_remove']);
   add_filter('wp_prepare_attachment_for_js',[self::class,'media_export_info'],10,2);
  }
  static function library_page(){
   if(!current_user_can('manage_options'))return;
-  echo '<div class="wrap" id="cel-audio-library-page" data-nonce="'.esc_attr(wp_create_nonce('cel_studio')).'"><h1>Bibliothèque audio</h1><p>Retrouve les extraits enregistrés depuis tes montages, prêts à être réutilisés dans toutes les histoires.</p><div class="cel-sound-card"><div class="cel-sound-head"><input type="search" class="cel-sound-search" placeholder="Rechercher un audio ou une catégorie…" aria-label="Rechercher un audio"><strong class="cel-sound-count"></strong></div><p class="cel-sound-status" role="status">Chargement…</p><div class="cel-sound-list"></div></div></div>';
-  echo '<style>#cel-audio-library-page{color:#513727}#cel-audio-library-page .cel-sound-card{background:#fffaf4;border:1px solid #e6d9cd;border-radius:12px;padding:16px;margin-top:16px}#cel-audio-library-page .cel-sound-head,#cel-audio-library-page .cel-sound-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#cel-audio-library-page .cel-sound-search{width:min(420px,100%);border:1px solid #d6b69b;border-radius:7px;padding:5px 10px}#cel-audio-library-page .cel-sound-row{padding:10px;border-bottom:1px solid #e6d9cd}#cel-audio-library-page .cel-sound-info{flex:1;min-width:160px;overflow-wrap:anywhere}#cel-audio-library-page .cel-sound-info small{display:block;color:#786352;margin-top:4px}#cel-audio-library-page .cel-sound-status{color:#94623e}</style>';
-  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=32" defer></script>';
+  echo '<div class="wrap" id="cel-audio-library-page" data-nonce="'.esc_attr(wp_create_nonce('cel_studio')).'"><h1>Bibliothèque audio</h1><p>Retrouve tes extraits de montages et tes bruitages ou sons générés, prêts à être réutilisés dans toutes les histoires.</p><div class="cel-sound-card"><div class="cel-sound-head"><input type="search" class="cel-sound-search" placeholder="Rechercher un audio ou une catégorie…" aria-label="Rechercher un audio"><strong class="cel-sound-count"></strong><button type="button" class="button cel-sound-favorites" aria-pressed="false">☆ Favoris</button><button type="button" class="button button-primary cel-sound-upload"><span class="dashicons dashicons-upload" aria-hidden="true"></span> Téléverser des bruitages</button></div><dialog class="cel-sound-upload-dialog"><form class="cel-sound-upload-form"><h2>Téléverser des bruitages</h2><label>Fichiers audio (MP3, WAV, M4A, OGG)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.ogg,audio/*" multiple required></label><div class="cel-sound-upload-fields"></div><p class="cel-sound-upload-status" role="status"></p><div class="cel-sound-upload-actions"><button type="button" class="button cel-sound-cancel">Annuler</button><button type="submit" class="button button-primary">Importer</button></div></form></dialog><p class="cel-sound-status" role="status">Chargement…</p><div class="cel-sound-list"></div></div></div>';
+  echo '<style>#cel-audio-library-page{color:#513727}#cel-audio-library-page .cel-sound-card{background:#fffaf4;border:1px solid #e6d9cd;border-radius:12px;padding:16px;margin-top:16px}#cel-audio-library-page .cel-sound-head,#cel-audio-library-page .cel-sound-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#cel-audio-library-page .cel-sound-search{width:min(420px,100%);border:1px solid #d6b69b;border-radius:7px;padding:5px 10px}#cel-audio-library-page .cel-sound-row{padding:10px;border-bottom:1px solid #e6d9cd}#cel-audio-library-page .cel-sound-info{flex:1;min-width:160px;overflow-wrap:anywhere}#cel-audio-library-page .cel-sound-info small{display:block;color:#786352;margin-top:4px}#cel-audio-library-page .cel-sound-status{color:#94623e}#cel-audio-library-page .cel-sound-upload{margin-left:auto;display:inline-flex;gap:6px;align-items:center}#cel-audio-library-page .cel-sound-section{margin:18px 0 0}#cel-audio-library-page .cel-sound-section h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0;padding:10px 0;border-bottom:1px solid #e6d9cd}#cel-audio-library-page .cel-sound-upload-dialog{box-sizing:border-box;width:min(560px,92vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #e6d9cd;border-radius:12px;background:#fffaf4;color:#513727}#cel-audio-library-page .cel-sound-upload-dialog::backdrop{background:#30282066}#cel-audio-library-page .cel-sound-upload-form label{display:grid;gap:5px;margin:12px 0}#cel-audio-library-page .cel-sound-upload-form input:not([type=file]){width:100%;box-sizing:border-box}#cel-audio-library-page .cel-sound-upload-fields>div{border-top:1px solid #e6d9cd;padding:6px 0}#cel-audio-library-page .cel-sound-upload-actions{display:flex;justify-content:flex-end;gap:8px}#cel-audio-library-page .cel-sound-star{font-size:22px;min-width:36px;color:#94623e}#cel-audio-library-page [aria-pressed=true].cel-sound-star,#cel-audio-library-page [aria-pressed=true].cel-sound-favorites{color:#9e620b;background:#ffedc5;border-color:#deb56d}@media(max-width:600px){#cel-audio-library-page .cel-sound-upload{margin-left:0}}</style>';
+  echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=33" defer></script>';
  }
  static function register_library(){
   register_post_type(self::LIBRARY,['label'=>'Bibliothèque audio','public'=>false,'show_ui'=>false,'show_in_rest'=>false,'supports'=>['title'],'rewrite'=>false,'query_var'=>false]);
@@ -31,7 +33,7 @@ final class Celestin_Audio_Studio {
   $clip=json_decode((string)get_post_meta($post->ID,self::PRESET,true),true);
   if(!is_array($clip))return null;
   $asset=self::asset($clip['id']??0);
-  return ['key'=>(int)$post->ID,'name'=>$post->post_title,'category'=>get_post_meta($post->ID,'_celestin_audio_category',true),'clip'=>$clip,'asset'=>$asset];
+  return ['key'=>(int)$post->ID,'name'=>$post->post_title,'category'=>get_post_meta($post->ID,'_celestin_audio_category',true),'origin'=>get_post_meta($post->ID,'_celestin_audio_origin',true)==='sound'?'sound':'montage','favorite'=>(bool)get_post_meta($post->ID,'_celestin_audio_favorite',true),'clip'=>$clip,'asset'=>$asset];
  }
  static function library(){
   self::authorize();
@@ -56,6 +58,38 @@ final class Celestin_Audio_Studio {
   if(!add_post_meta($mid,self::PRESET,wp_slash(wp_json_encode($clip)),true)){wp_delete_post($mid,true);wp_send_json_error(['message'=>'Impossible d’enregistrer les réglages de cet extrait.'],500);}
   update_post_meta($mid,'_celestin_audio_category',$category);
   wp_send_json_success(self::preset_record(get_post($mid)));
+ }
+ static function library_upload(){
+  self::authorize();
+  $name=mb_substr(sanitize_text_field(wp_unslash(is_string($_POST['name']??null)?$_POST['name']:'')),0,150);
+  $category=mb_substr(sanitize_text_field(wp_unslash(is_string($_POST['category']??null)?$_POST['category']:'')),0,80);
+  $f=$_FILES['audio']??null;
+  if($name===''||!is_array($f)||!is_string($f['name']??null)||!is_string($f['tmp_name']??null)||($f['error']??1)!==UPLOAD_ERR_OK||!is_uploaded_file($f['tmp_name']))wp_send_json_error(['message'=>'Choisis un fichier audio et renseigne son nom.'],400);
+  if((int)$f['size']>min(32*1024*1024,wp_max_upload_size()))wp_send_json_error(['message'=>'Ce fichier dépasse la limite de téléversement.'],413);
+  $mimes=['mp3'=>'audio/mpeg','wav'=>'audio/wav','m4a'=>'audio/mp4','ogg'=>'audio/ogg'];
+  $ext=strtolower(pathinfo($f['name'],PATHINFO_EXTENSION));if(!isset($mimes[$ext]))wp_send_json_error(['message'=>'Format accepté : MP3, WAV, M4A ou OGG.'],400);
+  require_once ABSPATH.'wp-admin/includes/file.php';
+  require_once ABSPATH.'wp-admin/includes/media.php';
+  require_once ABSPATH.'wp-admin/includes/image.php';
+  $meta=wp_read_audio_metadata($f['tmp_name']);$length=(float)($meta['length']??0);
+  if(class_exists('getID3')){$probe=new getID3();$details=$probe->analyze($f['tmp_name']);if(isset($details['playtime_seconds']))$length=(float)$details['playtime_seconds'];}
+  if(!is_finite($length)||$length<=0||$length>1200)wp_send_json_error(['message'=>'Audio illisible ou durée supérieure à 20 minutes.'],400);
+  $assetId=media_handle_upload('audio',0,['post_title'=>$name],['test_form'=>false,'mimes'=>$mimes]);
+  if(is_wp_error($assetId))wp_send_json_error(['message'=>$assetId->get_error_message()],400);
+  $clip=['key'=>'preset','id'=>$assetId,'role'=>'effect','track'=>1,'lane'=>'effect1','label'=>$name,'start'=>0,'offset'=>0,'length'=>round($length,3),'gain'=>1,'fadeIn'=>0,'fadeOut'=>0,'mute'=>false,'loop'=>false,'common'=>false];
+  $clean=self::clean(wp_json_encode(['full'=>['clips'=>[$clip],'tracks'=>8]]),false);$clip=$clean['full']['clips'][0]??null;
+  if(!$clip){wp_delete_attachment($assetId,true);wp_send_json_error(['message'=>'Source audio invalide.'],400);}
+  $id=wp_insert_post(['post_type'=>self::LIBRARY,'post_status'=>'private','post_title'=>$name,'post_author'=>get_current_user_id()],true);
+  if(is_wp_error($id)||!$id){wp_delete_attachment($assetId,true);wp_send_json_error(['message'=>'Impossible d’enregistrer le bruitage.'],500);}
+  if(!add_post_meta($id,self::PRESET,wp_slash(wp_json_encode($clip)),true)||!add_post_meta($id,'_celestin_audio_origin','sound',true)){wp_delete_post($id,true);wp_delete_attachment($assetId,true);wp_send_json_error(['message'=>'Impossible d’enregistrer le bruitage.'],500);}
+  update_post_meta($id,'_celestin_audio_category',$category);
+  wp_send_json_success(self::preset_record(get_post($id)));
+ }
+ static function library_favorite(){
+  self::authorize();$id=absint($_POST['id']??0);$post=get_post($id);
+  if(!$post||$post->post_type!==self::LIBRARY||$post->post_status!=='private')wp_send_json_error(['message'=>'Audio introuvable.'],404);
+  $favorite=($_POST['favorite']??'')==='1';if($favorite)update_post_meta($id,'_celestin_audio_favorite',1);else delete_post_meta($id,'_celestin_audio_favorite');
+  wp_send_json_success(['id'=>$id,'favorite'=>(bool)get_post_meta($id,'_celestin_audio_favorite',true)]);
  }
  static function library_remove(){
   self::authorize();$id=absint($_POST['id']??0);$post=get_post($id);

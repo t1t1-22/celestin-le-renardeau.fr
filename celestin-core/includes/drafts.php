@@ -1121,7 +1121,7 @@ final class Celestin_Drafts {
    $key=sanitize_key($v['version']??'');$history=$d['history']??[];
    foreach($history as $h)if($h['id']===$key){
     $d['history'][]=['id'=>wp_generate_uuid4(),'date'=>current_time('mysql'),'tab'=>$h['tab'],'content'=>$h['tab']==='original'?$p->post_content:($d[$h['tab']]??'')];
-    if($h['tab']==='original')wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$h['content']]),true);
+    if($h['tab']==='original'){if(class_exists('Celestin_Review_Tasks'))Celestin_Review_Tasks::queue_original_change($d,$p->post_content,$h['content']);wp_update_post(wp_slash(['ID'=>$id,'post_content'=>$h['content']]),true);}
     else $d[$h['tab']]=$h['content'];
     break;
    }
@@ -1294,6 +1294,7 @@ final class Celestin_Drafts {
   if($versionCreated){
    $d['history'][]=['id'=>wp_generate_uuid4(),'date'=>current_time('mysql'),'tab'=>$tab,'content'=>$tab==='original'?$body:$d[$tab],'manual'=>true];
   }
+  if($tab==='original'&&$old!==$body&&class_exists('Celestin_Review_Tasks'))Celestin_Review_Tasks::queue_original_change($d,$old,$body);
   $d['history']=array_slice($d['history']??[],-100);
   if(!$auto&&$tab==='activities'&&str_starts_with($action,'schedule_activity_')){$key=substr($action,18);$date=sanitize_text_field($v['book_activity_schedule'][$key]??'');$when=strtotime($date);if(!$when||$when<=current_time('timestamp'))$d=self::publication_notice($d,'error','Choisis une date future.');elseif(str_starts_with($key,'book-')&&$key!=='book-front'&&self::publication_activity_state($d,$key)['ready']){$a=self::activity_defaults($d,$key);$d=self::save_activities($id,['activities'=>[$key=>$a]],$d,false);$pid=absint($d['activities'][$key]['post_id']??0);$type=get_post_type_object('cel_coloriage');if($pid&&$type&&current_user_can($type->cap->publish_posts)&&current_user_can('edit_post',$pid)&&get_post_status($pid)!=='publish'){$local=str_replace('T',' ',$date).':00';$result=wp_update_post(['ID'=>$pid,'post_status'=>'future','post_date'=>$local,'post_date_gmt'=>get_gmt_from_date($local)],true);$d=self::publication_notice($d,is_wp_error($result)?'error':'success',is_wp_error($result)?'Programmation impossible.':'Activité programmée.');}}}
   if(!$auto&&$tab==='activities'&&str_starts_with($action,'publish_activity_')&&isset($v['shared_activities_present']))$d=self::publish_one_activity($id,$d,substr($action,17));

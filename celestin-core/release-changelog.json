@@ -1,0 +1,76 @@
+{
+  "entries": [
+    {
+      "id": "2026-12-22-reviewer-flow",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Un parcours de relecture plus clair : demandes numérotées, étapes indépendantes, navigation simplifiée et dates de vérification visibles."
+    },
+    {
+      "id": "2026-12-22-reviewer-audio",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Écoute audio facilitée : lecteur toujours accessible, retours rapides de 5 et 10 secondes et réécoute autour des annotations."
+    },
+    {
+      "id": "2026-12-22-reviewer-activities",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Activités : consignes et modèle colorié accessibles pendant la vérification."
+    },
+    {
+      "id": "2026-12-22-reviewer-tracking",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Suivi des demandes amélioré : échéances, avatars, pictogrammes harmonisés et historique des notifications archivées."
+    },
+    {
+      "id": "2026-12-22-reviewer-cycles",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Les cycles de relecture sont séparés : les validations précédentes sont conservées lors d’une nouvelle vérification."
+    },
+    {
+      "id": "2026-12-22-reviewer-deadline",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Échéance mise en avant, compte à rebours rouge dès J-3."
+    },
+    {
+      "id": "2026-12-22-admin-library",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Bibliothèque privée : derniers MP3, livres avec chemin de fer et activités disponibles ; recherche, aperçu et accès à la relecture."
+    },
+    {
+      "id": "2026-12-22-admin-push-receipt",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Confirmation push iPhone après l’envoi réussi d’une demande, avec titre et destinataire."
+    },
+    {
+      "id": "2026-12-22-admin-audio-versions",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Demandes audio : dernier export affiché par défaut, anciennes versions accessibles et envoi avant validation."
+    },
+    {
+      "id": "2026-12-22-admin-review-tracking",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Suivi : cycles séparés, archivage, dates de vérification, avatars et interface mobile plus compacte."
+    },
+    {
+      "id": "2026-12-22-studio-audio-library",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Studio audio : onglet Bibliothèque audio dans la sélection de fichiers, remplacement des sources et conservation des réglages des variantes."
+    },
+    {
+      "id": "2026-12-22-version-journal",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Journal permanent des nouveautés, actualisation des brouillons sans notification et gestion des deux espaces sur mobile."
+    }
+  ]
+}

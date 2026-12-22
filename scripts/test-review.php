@@ -152,3 +152,13 @@ echo "Audio export ordering: OK\n";
 ensure(Celestin_Review_Tasks::request_sent_message('Histoire','Camille',2,true)==='Votre demande de relecture « Histoire » a bien été envoyée à Camille. 2 contenus à vérifier.','Incorrect sending receipt');
 ensure(str_contains(Celestin_Review_Tasks::request_sent_message('Histoire','Camille',1,false),'notification push n’a pas été confirmée'),'Receipt incorrectly claims recipient push delivery');
 echo "Review sending receipt: OK\n";
+
+$journal=[['id'=>'a','notes'=>'• Premier changement'],['id'=>'b','notes'=>'• Deuxième changement']];
+$initial=['draft_notes'=>'Note personnelle','history'=>[]];
+[$updated,$remaining]=Celestin_Review_Versions::merge_journal($initial,$journal);
+ensure($remaining===0&&str_contains($updated['draft_notes'],'Note personnelle')&&count($updated['journal_ids'])===2,'Refresh must preserve manual notes');
+ensure(Celestin_Review_Versions::merge_journal($updated,$journal)[0]===$updated,'Repeated refresh duplicates notes');
+[$full,$remaining]=Celestin_Review_Versions::merge_journal(['draft_notes'=>str_repeat('x',1499),'history'=>[]],$journal);
+ensure($remaining===2&&empty($full['journal_ids']),'Unimported notes must remain available');
+ensure(count(Celestin_Review_Versions::journal('platform'))>0&&count(Celestin_Review_Versions::journal('reviewer'))>0,'Missing scoped development journal');
+echo "Release journal and draft refresh: OK\n";

@@ -5360,7 +5360,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   const enough=pinWorkspace.getBoundingClientRect().bottom>top+total+24&&top+total<window.innerHeight-64;
   for(const el of bars){
    let slot=pinSlots.get(el);
-   if(!slot){slot=document.createElement('div');slot.className='cel-editor-pin-slot';slot.setAttribute('aria-hidden','true');el.before(slot);pinSlots.set(el,slot);pinObserver?.observe(el);}
+   if(!slot){slot=document.createElement('div');slot.className='cel-editor-pin-slot';slot.dataset.editorBar=el.matches('.draft-page-tools')?'page':el.matches('.cel-draft-font-control')?'font':'inner';slot.setAttribute('aria-hidden','true');el.before(slot);pinSlots.set(el,slot);pinObserver?.observe(el);}
    const pinned=el.classList.contains('cel-editor-bar-pinned'),rect=(pinned?slot:el).getBoundingClientRect();
    if(!enough||rect.top>top+1||!rect.width){releaseEditorBar(el,slot);continue;}
    if(!pinned){
@@ -5371,10 +5371,11 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
     slot.style.maxWidth=el.matches('.draft-page-tools')?'1000px':'100%';
     slot.classList.add('is-pinned');
    }
-   const pos=slot.getBoundingClientRect();
+   const pos=slot.getBoundingClientRect(),editorRect=pinWorkspace.querySelector('.wp-editor-wrap')?.getBoundingClientRect();
+   const aligned=editorRect&&editorRect.width>0?editorRect:pos;
    el.style.setProperty('--cel-editor-pin-top',top+'px');
-   el.style.setProperty('--cel-editor-pin-left',pos.left+'px');
-   el.style.setProperty('--cel-editor-pin-width',pos.width+'px');
+   el.style.setProperty('--cel-editor-pin-left',aligned.left+'px');
+   el.style.setProperty('--cel-editor-pin-width',aligned.width+'px');
    el.classList.add('cel-editor-bar-pinned');
    const height=el.getBoundingClientRect().height;
    if(slot.style.getPropertyValue('--cel-editor-slot-height')!==height+'px')slot.style.setProperty('--cel-editor-slot-height',height+'px');
@@ -5386,6 +5387,8 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   window.addEventListener('scroll',scheduleEditorPin,{passive:true,capture:true});
   window.addEventListener('resize',scheduleEditorPin,{passive:true});
   pinObserver?.observe(pinWorkspace);
+  const editorWrap=pinWorkspace.querySelector('.wp-editor-wrap');if(editorWrap)pinObserver?.observe(editorWrap);
+  new MutationObserver(scheduleEditorPin).observe(pinWorkspace,{attributes:true,attributeFilter:['class']});
   const header=root.querySelector('.cel-page-header')||document.querySelector('#wpbody-content .cel-page-header');
   const tabs=root.querySelector('.draft-adaptation-nav');
   if(header)pinObserver?.observe(header);

@@ -93,12 +93,25 @@ final class Celestin_Review_Tasks {
   if(!$root||!$real||!str_starts_with($real,$root.DIRECTORY_SEPARATOR)||!is_file($real)||!is_readable($real))return [];
   return ['id'=>$id,'mime'=>$actual,'hash'=>hash_file('sha256',$real),'bytes'=>filesize($real),'name'=>sanitize_file_name(basename($real))];
  }
+ // Review eligibility depends on the saved audio file, never its editorial approval.
+ static function audio_review_eligible($file,$role,$kind): bool {
+  if(empty($file['id'])||!empty($file['archived']))return false;
+  return $kind==='summary_audio'?$role==='summary':($kind==='full'&&in_array($role,['full','other'],true));
+ }
+ static function audio_review_status($status): string {
+  return ['done'=>'Validé','validated'=>'Validé','review'=>'À valider','working'=>'En cours','correction'=>'À corriger','paused'=>'En pause','todo'=>'À faire'][$status]??'Non validé';
+ }
  static function audio_choices($d,$kind): array {
   $out=[];
   if($kind==='book_audio'){
    foreach((array)($d['book_workspace']['audios']??[]) as $id){$id=absint($id);if($id&&str_starts_with((string)get_post_mime_type($id),'audio/'))$out[$id]=get_the_title($id);}
   }else{
-   foreach(array_reverse((array)($d['audio_files']??[])) as $a){$id=absint($a['id']??0);if($id&&empty($a['archived'])&&in_array($a['status']??'',['done','validated'],true)&&Celestin_Drafts::audio_role($a)===($kind==='full'?'full':'summary')){$info=Celestin_Audio_Studio::export_info($id);$out[$id]=implode(' · ',array_filter([get_the_title($id),$info['version']??'',$info['date']??'']));}}
+   foreach(array_reverse((array)($d['audio_files']??[])) as $a){
+    $id=absint($a['id']??0);$role=Celestin_Drafts::audio_role($a);
+    if(!$id||!self::audio_review_eligible($a,$role,$kind)||get_post_type($id)!=='attachment'||!str_starts_with((string)get_post_mime_type($id),'audio/'))continue;
+    $info=Celestin_Audio_Studio::export_info($id);
+    $out[$id]=implode(' · ',array_filter([get_the_title($id),$info['version']??'',$info['date']??'',$role==='other'?'Autre version':'',self::audio_review_status($a['status']??'')]));
+   }
   }
   return $out;
  }
@@ -619,8 +632,8 @@ final class Celestin_Review_Tasks {
   $choices['cover']=self::cover_choices($d);$choices['social']=array_map(static fn($r)=>$r['label'].' · aperçu + légende',self::social_choices($story,$d));foreach(['illustration','activity','book_cover','book_illustration'] as $k)$choices[$k]=self::visual_choices($d,$k);
   foreach(['original'=>'original','adapt_audio'=>'audio','adapt_book'=>'book'] as $kind=>$format){$vs=self::version_list($story,$d,$format);$v=end($vs);$versions[$kind]='V'.$v['number'].' · '.$v['date'];$previews[$kind]=self::plain($v['content']);}
   $previews['summary']=self::plain($d['summary']??'');$previews['book_summary']=self::book_summary($d);
-  if(!Celestin_Drafts::adaptation_enabled($d,'audio'))foreach(['full','summary_audio','cover'] as $k)$choices[$k]=[];
-  if(!Celestin_Drafts::adaptation_enabled($d,'book')){foreach(['book','book_audio','book_cover','book_illustration'] as $k)$choices[$k]=[];$previews['adapt_book']='';}
+  if(!Celestin_Drafts::adaptation_enabled($d,'audio'))$choices['cover']=[];
+  if(!Celestin_Drafts::adaptation_enabled($d,'book')){foreach(['book','book_cover','book_illustration'] as $k)$choices[$k]=[];$previews['adapt_book']='';}
   foreach(['original','summary'] as $kind){$textVersions=[];foreach(self::version_list($story,$d,$kind) as $v)if(self::plain($v['content'])!=='')$textVersions[$v['number']]='V'.$v['number'].' · '.$v['date'].($v['current']?' · Actuelle':' · Archivée');$choices[$kind]=$textVersions;}
   wp_send_json_success(['choices'=>$choices,'previews'=>$previews,'versions'=>$versions]);
  }

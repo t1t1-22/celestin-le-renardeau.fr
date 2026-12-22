@@ -132,3 +132,16 @@ try{Celestin_Review_Versions::deployed_release(['release'=>['id'=>'test','level'
 $manifest=json_decode(file_get_contents(__DIR__.'/../celestin-core/reviewer-release.json'),true,512,JSON_THROW_ON_ERROR);
 Celestin_Review_Versions::deployed_release($manifest);
 echo "Deployment release policy: OK\n";
+
+// A saved audio may be reviewed before editorial validation; role and archive isolation remain.
+foreach(['todo','working','review','correction','validated','done','paused',''] as $status){
+ $file=['id'=>123,'status'=>$status,'checks'=>[]];
+ ensure(Celestin_Review_Tasks::audio_review_eligible($file,'full','full'),'Unvalidated story audio hidden');
+ ensure(Celestin_Review_Tasks::audio_review_eligible($file,'summary','summary_audio'),'Unvalidated summary audio hidden');
+ ensure(!Celestin_Review_Tasks::audio_review_eligible($file,'summary','full'),'Summary incorrectly listed as full');
+}
+ensure(Celestin_Review_Tasks::audio_review_eligible(['id'=>123],'other','full'),'Other saved audio hidden');
+ensure(!Celestin_Review_Tasks::audio_review_eligible(['id'=>123,'archived'=>true],'full','full'),'Archived audio selectable');
+ensure(!Celestin_Review_Tasks::audio_review_eligible(['id'=>0],'full','full'),'Missing audio selectable');
+ensure(Celestin_Review_Tasks::audio_review_status('review')==='À valider','Incorrect review status label');
+echo "Audio review independent of editorial approval: OK\n";

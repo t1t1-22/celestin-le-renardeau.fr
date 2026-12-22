@@ -110,7 +110,7 @@ final class Celestin_Audio_Studio {
     if(!is_array($note))continue;
     $key=sanitize_key($note['key']??'');$comment=sanitize_textarea_field(is_string($note['comment']??null)?$note['comment']:'');
     if(!$key||isset($annotationKeys[$key])||$comment==='')continue;
-    $annotationKeys[$key]=true;$annotations[]=['key'=>$key,'time'=>round(max(0,min(1200,(float)($note['time']??0))),3),'comment'=>mb_substr($comment,0,2000),'done'=>!empty($note['done'])];
+    $annotationKeys[$key]=true;$annotations[]=['key'=>$key,'time'=>round(max(0,min(1200,(float)($note['time']??0))),3),'comment'=>mb_substr($comment,0,9000),'done'=>!empty($note['done'])];
    }
    usort($annotations,static fn($a,$b)=>$a['time']<=>$b['time']);
    $trackNames=[];
@@ -133,6 +133,47 @@ final class Celestin_Audio_Studio {
    }
   }
   return $out;
+ }
+ // Copy the exact montage used for the reviewed MP3 into a new editable version.
+ static function import_review(&$d,$task): array {
+  $kind=$task['kind']==='full'?'full':'summary';$tid=(int)$task['id'];$mid=absint($task['snapshot']['media']['id']??0);
+  $notes=[];$prefix='review-'.$tid.'-';$person=Celestin_Review_App::full_name($task['person']);
+  foreach((array)($task['comments']??[]) as $c){
+   if(($c['kind']??'')!=='time'||!in_array($c['admin_action']??'',['accepted','workspace'],true))continue;
+   $time=(float)($c['time']??-1);
+   if(!is_finite($time)||$time<0||$time>1200)return ['error'=>'Une annotation dépasse la durée prise en charge par le studio.'];
+   $key=$prefix.sanitize_key($c['id']??'');if($key===$prefix)continue;
+   $body=$person.($c['admin_action']==='workspace'?' · À réfléchir':' · Relecture')."\n".trim((string)($c['comment']??''));
+   if(!empty($c['suggestion']))$body.="\nProposition : ".$c['suggestion'];
+   if(!empty($c['attachments']))$body.="\nPièces jointes : voir la demande de relecture.";
+   $notes[$key]=['key'=>$key,'time'=>round($time,3),'comment'=>mb_substr($body,0,9000),'done'=>false];
+  }
+  if(!$notes)return ['notice'=>'Aucune annotation temporelle retenue : aucun nouveau montage créé.'];
+  $saved=json_decode((string)get_post_meta($mid,self::SNAPSHOT,true),true);
+  if(!$mid||(int)wp_get_post_parent_id($mid)!==(int)$task['story']||!is_array($saved)||($saved['kind']??'')!==$kind||!is_array($saved['project']??null))return ['notice'=>'Retours conservés. Ce MP3 externe ne possède pas de montage source associé : aucun repère n’a été placé sur un montage différent.'];
+  $source=$saved['project'];$clean=self::clean(wp_json_encode([$kind=>$source]),false);$project=$clean[$kind]??[];
+  if(empty($project['clips'])||count($project['clips'])!==count((array)($source['clips']??[])))return ['error'=>'Une source du montage relu est introuvable. Aucun montage n’a été modifié.'];
+  $duration=0;foreach($project['clips'] as $clip)$duration=max($duration,$clip['start']+$clip['length']);
+  foreach($notes as $note)if($note['time']>$duration+0.15)return ['error'=>'Un repère dépasse la durée du montage relu.'];
+  $studio=(array)($d['audio_studio']??[]);$hist=(array)($studio['history'][$kind]??[]);$current=(array)($studio[$kind]??[]);
+  $active=sanitize_key($studio['active'][$kind]??'')?:wp_generate_uuid4();if(isset($hist[$active]))$active=wp_generate_uuid4();
+  if($current&&(!empty($current['clips'])||!empty($current['annotations'])||!empty($current['version'])||!empty($current['initialized']))){
+   if(count($hist)>=100)return ['error'=>'Limite de 101 montages atteinte. Aucun montage n’a été supprimé.'];
+   $hist[$active]=$current;
+  }
+  if(count($hist)>100)return ['error'=>'Limite de 101 montages atteinte.'];
+  $max=absint($project['version']??0);foreach($hist as $entry)$max=max($max,absint($entry['version']??0));
+  $mix=static fn($p)=>wp_json_encode([$p['clips']??[],$p['muted']??[]]);
+  $previous=[];$previousVersion=0;foreach($hist as $entry){$n=absint($entry['version']??0);if($n>=$previousVersion&&$mix($entry)===$mix($project)&&array_filter((array)($entry['annotations']??[]),static fn($a)=>str_starts_with($a['key']??'','review-'))){$previous=$entry;$previousVersion=$n;}}
+  if($previous)$project['annotations']=$previous['annotations'];
+  $existing=[];foreach((array)($project['annotations']??[]) as $note)if(!str_starts_with($note['key']??'',$prefix))$existing[$note['key']]=$note;
+  $all=array_values($existing+$notes);
+  if(count($all)>300)return ['error'=>'Plus de 300 annotations sur le montage. Aucun commentaire n’a été perdu.'];
+  if($max>=1000000)return ['error'=>'Limite des numéros de montage atteinte.'];
+  usort($all,static fn($a,$b)=>$a['time']<=>$b['time']);
+  $now=gmdate('Y-m-d\TH:i:s\Z');$project['annotations']=$all;$project['version']=$max+1;$project['title']='Version '.($max+1);$project['description']=mb_substr('Retours de relecture — '.$person.' · '.count($notes).' annotation(s) · export '.($source['title']??'MP3'),0,3000);$project['created']=$now;$project['modified']=$now;
+  $studio['history'][$kind]=(object)$hist;$studio['active'][$kind]=wp_generate_uuid4();$studio[$kind]=$project;$d['audio_studio']=$studio;
+  return ['version'=>$project['title'],'notice'=>count($notes).' annotation(s) transférée(s) sur la timeline du montage relu.'];
  }
  static function authorize(){
   if(!current_user_can('manage_options')||!current_user_can('upload_files')||!check_ajax_referer('cel_studio','nonce',false))wp_send_json_error(['message'=>'Accès refusé ou session expirée.'],403);

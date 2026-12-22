@@ -448,7 +448,7 @@ function init(){
   if(busy||(!note&&project().annotations.length>=300))return;closeNotePopup();stop();if(note)jumpNote(note.time);
   const draft=note?{...note}:{key:uid(),time:round(position),comment:'',done:false},activeKind=kind;
   const dialog=elem('dialog','cs-rename-dialog cs-note-dialog'),heading=elem('h3','',(note?'Modifier l’annotation':'Nouvelle annotation')+' · '+clock(draft.time)),label=elem('label','','Commentaire'),area=document.createElement('textarea');
-  area.value=draft.comment;area.maxLength=2000;area.rows=4;area.placeholder='Ex. : baisser la musique, ajouter un bruitage…';label.append(area);dialog.append(heading,label);
+  area.value=draft.comment;area.maxLength=9000;area.rows=4;area.placeholder='Ex. : baisser la musique, ajouter un bruitage…';label.append(area);dialog.append(heading,label);
   const close=()=>{dialog.close();dialog.remove();root.focus({preventScroll:true});};
   const save=()=>{const comment=area.value.trim();if(!comment||kind!==activeKind)return;const value={...draft,comment};close();mutate(p=>{const i=p.annotations.findIndex(a=>a.key===value.key);if(i>=0)p.annotations[i]=value;else if(p.annotations.length<300)p.annotations.push(value);p.annotations.sort((a,b)=>a.time-b.time);});};
   const actions=elem('div','cs-row'),ok=button('Enregistrer',save,!area.value.trim());ok.classList.add('button-primary');area.oninput=()=>{ok.disabled=!area.value.trim()||busy;};actions.append(button('Annuler',close),ok);dialog.append(actions);
@@ -478,7 +478,7 @@ function init(){
    position=Math.min(position,duration(p));
   });
  }
- function timeline(p){const imported=(window.celReviewWorkspace?.rows||[]).filter(r=>r.kind===(kind==='full'?'full':'summary_audio')).flatMap(r=>r.comments.filter(c=>c.kind==='time').map(c=>({r,c})));const matching=imported.filter(({r})=>{const e=savedExports.get(Number(r.snapshot?.media?.id));return e&&e.kind===kind&&audioSignature(e.project)===audioSignature(p)});const scroll=elem('div','cs-scroll'),body=elem('div','cs-timeline');const total=Math.max(duration(p),20,...p.annotations.map(a=>a.time),...matching.map(x=>x.c.time)),width=112+total*zoom+30;body.style.width=width+'px';const step=[.025,.05,.1,.2,.5,1,2,5,10,15,30,60,120].find(t=>t*zoom>=64)||120;body.style.setProperty('--tick',step*zoom+'px');
+ function timeline(p){const imported=(window.celReviewWorkspace?.rows||[]).filter(r=>!r.audio_transferred&&r.kind===(kind==='full'?'full':'summary_audio')).flatMap(r=>r.comments.filter(c=>c.kind==='time').map(c=>({r,c})));const matching=imported.filter(({r})=>{const e=savedExports.get(Number(r.snapshot?.media?.id));return e&&e.kind===kind&&audioSignature(e.project)===audioSignature(p)});const scroll=elem('div','cs-scroll'),body=elem('div','cs-timeline');const total=Math.max(duration(p),20,...p.annotations.map(a=>a.time),...matching.map(x=>x.c.time)),width=112+total*zoom+30;body.style.width=width+'px';const step=[.025,.05,.1,.2,.5,1,2,5,10,15,30,60,120].find(t=>t*zoom>=64)||120;body.style.setProperty('--tick',step*zoom+'px');
   const ruler=elem('div','cs-ruler');ruler.append(elem('div','cs-label','Temps'));body.append(ruler);
   let previousTicks='';
   function drawTicks(){

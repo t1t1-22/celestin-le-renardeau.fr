@@ -388,8 +388,18 @@ final class Celestin_Review_Tasks {
    $ids[]=(int)$tid;$created[]=(int)$tid;
   }$requests[]=['person'=>$person,'id'=>$ids[0],'count'=>count($ids),'deadline'=>$deadline];}
   if($saved){$sent=$sending;$sent['state']='sent';$sent['handled']=time();if(!Celestin_Review_App::replace_record(self::prepared_key($id),$sending,$sent)){foreach($created as $tid)wp_delete_post($tid,true);wp_send_json_error(['message'=>'Validation non enregistrée. Réessaie.'],500);}}
-  foreach($requests as &$r){$res=Celestin_Review_Push::send($r['person'],$requestTitle.' · '.$r['count'].' contenu(s) à vérifier.'.($r['deadline']?' ⏳ '.self::remaining($r['deadline']):''),$r['id'],'📖 Une nouvelle relecture !','new');$r['notified']=!empty($res[0]);}unset($r);
+  foreach($requests as &$r){$res=Celestin_Review_Push::send($r['person'],$requestTitle.' · '.$r['count'].' contenu(s) à vérifier.'.($r['deadline']?' ⏳ '.self::remaining($r['deadline']):''),$r['id'],'📖 Une nouvelle relecture !','new');$r['notified']=!empty($res[0]);self::notify_request_sent($requestTitle,$r['person'],$r['id'],$r['count'],$r['notified']);}unset($r);
   wp_send_json_success($requests);
+ }
+ static function request_sent_message($title,$name,$count,$pushAccepted): string {
+  $count=max(1,(int)$count);
+  return 'Votre demande de relecture « '.$title.' » a bien été envoyée à '.$name.'. '.$count.' contenu'.($count>1?'s':'').' à vérifier.'.($pushAccepted?'':' La demande est disponible dans son espace ; sa notification push n’a pas été confirmée.');
+ }
+ static function notify_request_sent($title,$person,$task,$count,$pushAccepted): void {
+  $uid=get_current_user_id();if(!$uid)return;
+  // Confirmation is independent of push delivery: do not fail an already saved request.
+  try{Celestin_Review_Push::send('admin',self::request_sent_message($title,Celestin_Review_App::full_name($person),$count,$pushAccepted),$task,'✅ Demande de relecture envoyée','request_sent','',$uid);}
+  catch(Throwable $e){error_log('Célestin : notification de confirmation de relecture indisponible.');}
  }
  static function send(): void {
   check_ajax_referer('cel_review_send','nonce');
@@ -413,6 +423,7 @@ final class Celestin_Review_Tasks {
   if(!add_post_meta($tid,self::META,wp_slash($task),true)){wp_delete_post($tid,true);wp_send_json_error(['message'=>'Enregistrement impossible.'],500);}
   $message='Une nouvelle aventure t’attend ! Prêt à donner ton avis ?'.($deadline?' ⏳ '.self::remaining($deadline).'.':'');
   $result=Celestin_Review_Push::send($person,$message,(int)$tid,'📖 Une nouvelle relecture !','new');
+  self::notify_request_sent($story->post_title,$person,(int)$tid,1,!empty($result[0]));
   wp_send_json_success(['id'=>$tid,'message'=>'Envoyé à '.Celestin_Review_App::full_name($person).'. '.($result[0]?'Notification envoyée.':'Demande enregistrée ; notification non confirmée.')]);
  }
  static function reminder_message($tasks): string {

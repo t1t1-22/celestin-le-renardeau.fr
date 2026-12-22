@@ -5,12 +5,19 @@ final class Celestin_Review_Center {
   if(!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($story->ID))return;
   $people=[];foreach(Celestin_Review_App::people() as $k=>$name)if(!Celestin_Review_App::disabled($k))$people[]=['id'=>$k,'name'=>$name,'full_name'=>Celestin_Review_App::full_name($k),'avatar'=>Celestin_Review_App::avatar_url(absint(Celestin_Review_App::profiles()[$k]??0))];
   $formatIcons=[];foreach(Celestin_Review_Tasks::format_labels() as $key=>$label)$formatIcons[$key]=Celestin_Review_Tasks::nav_icon($key);
-  $cfg=['formatIcons'=>$formatIcons,'mobile'=>$mobile,'story'=>$story->ID,'title'=>$story->post_title,'people'=>$people,'labels'=>Celestin_Review_Tasks::LABELS,'grades'=>Celestin_Review_Tasks::GRADES,'url'=>admin_url('admin-ajax.php','relative'),'nonce'=>wp_create_nonce('cel_review_send'),'new'=>!empty($_GET['review_new']),'request'=>sanitize_text_field(wp_unslash($_GET['review_request']??'')),'classification'=>Celestin_Review_Tasks::snapshot($story,$d,'categories',0)['text']??''];
+  $cfg=['formatIcons'=>$formatIcons,'mobile'=>$mobile,'story'=>$story->ID,'title'=>$story->post_title,'people'=>$people,'labels'=>Celestin_Review_Tasks::LABELS,'grades'=>Celestin_Review_Tasks::GRADES,'url'=>admin_url('admin-ajax.php','relative'),'nonce'=>wp_create_nonce('cel_review_send'),'new'=>!empty($_GET['review_new']),'request'=>self::requested_review_key($story->ID),'classification'=>Celestin_Review_Tasks::snapshot($story,$d,'categories',0)['text']??''];
   if($mobile)echo '<link rel="stylesheet" href="'.esc_url(includes_url('css/dashicons.min.css')).'">';
   echo '<div id="cel-review-center" data-config="'.esc_attr(wp_json_encode($cfg)).'"></div>';
   $base=plugins_url('assets/',dirname(__DIR__).'/celestin-core.php');
   echo '<link rel="stylesheet" href="'.esc_url($base.'review-center.css?v='.filemtime(dirname(__DIR__).'/assets/review-center.css')).'">';
   echo '<script src="'.esc_url($base.'review-center.js?v='.filemtime(dirname(__DIR__).'/assets/review-center.js')).'"></script>';
+ }
+ static function requested_review_key($story): string {
+  if(!empty($_GET['sent_confirmation'])&&!empty($_GET['return_task'])){
+   $t=Celestin_Review_Tasks::get(absint($_GET['return_task']));
+   if($t&&(int)$t['story']===(int)$story&&Celestin_Review_App::can_story((int)$story))return Celestin_Review_Tasks::request_key($t);
+  }
+  return sanitize_text_field(wp_unslash($_GET['review_request']??''));
  }
  static function story_thumbnail($id): string {
   $d=Celestin_Drafts::shared_illustrations((array)get_post_meta((int)$id,Celestin_Drafts::META,true));

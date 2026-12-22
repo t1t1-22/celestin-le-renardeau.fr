@@ -148,3 +148,7 @@ echo "Audio review independent of editorial approval: OK\n";
 
 ensure(Celestin_Review_Tasks::audio_version_order([['id'=>90,'timestamp'=>10],['id'=>2,'timestamp'=>30],['id'=>15,'timestamp'=>30]])===['15','2','90'],'Audio exports must be ordered by creation date, not attachment enumeration');
 echo "Audio export ordering: OK\n";
+
+ensure(Celestin_Review_Tasks::request_sent_message('Histoire','Camille',2,true)==='Votre demande de relecture « Histoire » a bien été envoyée à Camille. 2 contenus à vérifier.','Incorrect sending receipt');
+ensure(str_contains(Celestin_Review_Tasks::request_sent_message('Histoire','Camille',1,false),'notification push n’a pas été confirmée'),'Receipt incorrectly claims recipient push delivery');
+echo "Review sending receipt: OK\n";

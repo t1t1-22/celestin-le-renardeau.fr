@@ -13,6 +13,7 @@ final class Celestin_Review_Tasks {
   add_action('wp_ajax_cel_review_batch',[self::class,'send_batch']);
   add_action('wp_ajax_cel_review_preview',[self::class,'preview_api']);
   add_action('wp_ajax_cel_review_rows',[self::class,'rows_api']);
+  add_action('wp_ajax_cel_review_workshop_pending',[self::class,'workshop_pending_api']);
   add_action('wp_ajax_cel_review_feedback',[self::class,'feedback']);
   add_action('wp_ajax_cel_review_versions',[self::class,'versions']);
   add_action('wp_ajax_cel_review_options',[self::class,'options']);
@@ -45,6 +46,35 @@ final class Celestin_Review_Tasks {
  static function list($person=''): array {
   $ids=get_posts(['post_type'=>self::TYPE,'post_status'=>'private','numberposts'=>-1,'fields'=>'ids','orderby'=>'date','order'=>'DESC','suppress_filters'=>true]);
   $out=[];foreach($ids as $id){$t=self::get($id,$person);if($t)$out[]=$t;}return $out;
+ }
+ static function workshop_pending($story,$d): array {
+  static $byStory=null;
+  if($byStory===null){$byStory=[];foreach(self::list() as $task)$byStory[(int)($task['story']??0)][]=$task;}
+  $counts=array_fill_keys(['original','audio','book','illustrations','activities'],0);
+  $tabs=['original'=>'original','summary'=>'original','categories'=>'original','adapt_audio'=>'audio','full'=>'audio','summary_audio'=>'audio','cover'=>'audio','adapt_book'=>'book','book'=>'book','book_summary'=>'book','book_audio'=>'book','book_cover'=>'book','book_illustration'=>'book','illustration'=>'illustrations','activity'=>'activities'];
+  $notes=[];$studio=(array)($d['audio_studio']??[]);
+  foreach(['full','summary'] as $kind){
+   $projects=array_values((array)($studio['history'][$kind]??[]));$projects[]=$studio[$kind]??[];
+   foreach($projects as $p){$v=(int)($p['version']??0);foreach((array)($p['annotations']??[]) as $note){$key=$note['key']??'';if(!str_starts_with($key,'review-'))continue;if(!isset($notes[$key])||$v>=$notes[$key]['version'])$notes[$key]=['version'=>$v,'done'=>!empty($note['done'])];}}
+  }
+  foreach($byStory[(int)$story]??[] as $task){
+   $tab=$tabs[$task['kind']]??'';if(!$tab||$task['state']!=='done'||empty($task['admin_validated_at'])||empty($task['admin_transfer_hash']))continue;
+   foreach((array)($task['comments']??[]) as $c){
+    if(!in_array($c['admin_action']??'',['accepted','workspace'],true))continue;
+    if(in_array($task['kind'],['full','summary_audio'],true)&&($c['kind']??'')==='time'){
+     $key='review-'.(int)$task['id'].'-'.sanitize_key($c['id']??'');
+     if(!empty($notes[$key]['done']))continue;
+    }
+    $counts[$tab]++;
+   }
+  }
+  return $counts;
+ }
+ static function workshop_pending_api(): void {
+  check_ajax_referer('cel_review_send','nonce');
+  $id=absint($_POST['story']??0);
+  if(!Celestin_Review_App::can_manage()||!Celestin_Review_App::can_story($id)||!Celestin_Drafts::get($id))wp_send_json_error(['message'=>'Accès refusé.'],403);
+  wp_send_json_success(self::workshop_pending($id,(array)get_post_meta($id,Celestin_Drafts::META,true)));
  }
  static function store($id,$old,$new): bool {
   unset($old['id'],$new['id']);

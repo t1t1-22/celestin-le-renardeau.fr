@@ -145,23 +145,42 @@ final class Celestin_Review_Versions {
   [$sent,$total]=$announce?self::notify_release($version,$notes):[0,0];
   return ['status'=>'published','version'=>$version,'announced'=>$announce,'push_accepted'=>$sent,'readers'=>$total];
  }
- static function history($scope): void {
+ static function requested_version(): string {
+  $version=$_GET['release_version']??'';
+  return self::parts($version)?$version:'';
+ }
+ static function detail_url($version,$admin=false): string {
+  $args=['view'=>'profile','settings'=>'versions'];
+  if($admin)$args['scope']='reviewer';
+  if(self::parts($version))$args['release_version']=$version;
+  return add_query_arg($args,Celestin_Review_App::url($admin?'gestion/':''));
+ }
+ static function history($scope,$selected=''): void {
   $state=self::state($scope);
+  $requested=$selected;$selected=$selected?:$state['current'];
+  $available=in_array($selected,array_column($state['history'],'version'),true);
+  if(!$available)$selected=$state['current'];
   echo '<div class="cel-release-history"><h3>Historique des versions</h3>';
+  if($requested&&!$available&&$requested!==$state['current'])echo '<p>Cette ancienne version ne figure plus dans l’historique disponible. Voici les versions conservées.</p>';
   if(!$state['history'])echo '<p>Version initiale 1.0. Aucune autre version publiée.</p>';
-  foreach($state['history'] as $entry){
-   echo '<details style="padding:12px 0;border-bottom:1px solid var(--edge,#ddd)"><summary style="cursor:pointer"><strong>Version '.esc_html($entry['version']).'</strong> · '.esc_html(wp_date('d/m/Y H:i',$entry['date'])).'</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">'.esc_html($entry['notes']).'</p></details>';
+  $entries=$state['history'];
+  if($requested&&$available){$entries=array_values(array_filter($entries,static fn($e)=>$e['version']!==$selected));foreach($state['history'] as $entry)if($entry['version']===$selected){array_unshift($entries,$entry);break;}}
+  foreach($entries as $entry){
+   echo '<details'.($entry['version']===$selected?' open':'').' style="padding:12px 0;border-bottom:1px solid var(--edge,#ddd)"><summary style="cursor:pointer"><strong>Version '.esc_html($entry['version']).'</strong>'.($entry['version']===$state['current']?' · Version actuelle':'').' · '.esc_html(wp_date('d/m/Y H:i',$entry['date'])).'</summary><h4 style="margin:14px 0 6px">Nouveautés et corrections</h4><p style="white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6">'.esc_html($entry['notes']).'</p></details>';
   }
   echo '</div>';
  }
- static function reader_history(): void {
-  $state=self::state('reviewer');
+ static function reader_history($admin=false): void {
+  $state=self::state('reviewer');$selected=self::requested_version();
   echo '<p><strong>Version actuelle : '.esc_html($state['current']).'</strong></p>';
-  self::history('reviewer');
-  if(current_user_can('manage_options'))echo '<p><a href="'.esc_url(self::url()).'">Gérer les versions officielles</a></p>';
+  if($selected)echo '<p><a href="'.esc_url(add_query_arg('view','notifications',Celestin_Review_App::url($admin?'gestion/':''))).'">← Retour aux notifications</a></p>';
+  self::history('reviewer',$selected);
+  if($admin&&current_user_can('manage_options'))echo '<p><a href="'.esc_url(self::mobile_url()).'">Gérer les versions officielles</a></p>';
+  elseif(current_user_can('manage_options'))echo '<p><a href="'.esc_url(self::url()).'">Gérer les versions officielles</a></p>';
  }
  static function mobile_admin(): void {
   if(!current_user_can('manage_options'))return;
+  if(self::requested_version()){self::reader_history(true);return;}
   $scope=sanitize_key($_GET['scope']??'reviewer');if(!isset(self::SCOPES[$scope]))$scope='reviewer';$state=self::state($scope);$status=sanitize_key($_GET['release_status']??'');
   $messages=['refreshed'=>'Nouveautés actualisées et enregistrées. Aucune notification envoyée.','refreshed_partial'=>'Nouveautés actualisées. Le brouillon atteint sa limite ; le journal conserve les autres changements.','saved'=>'Brouillon enregistré.','published'=>'Version publiée sans notification.','announced'=>'Version publiée. '.absint($_GET['sent']??0).' / '.absint($_GET['total']??0).' notifications push acceptées.','invalid'=>'Vérifie le numéro de version et le contenu des nouveautés.','conflict'=>'Une autre modification a été enregistrée. Vérifie le brouillon avant de réessayer.'];
   $v=self::parts($state['current']);
@@ -172,6 +191,7 @@ final class Celestin_Review_Versions {
 <div class="cel-mobile-release">
  <nav class="cel-release-choice" aria-label="Espaces" style="margin-bottom:12px"><?php foreach(self::SCOPES as $key=>$label): ?><a href="<?php echo esc_url(add_query_arg('scope',$key,self::mobile_url())); ?>" <?php if($key===$scope)echo 'aria-current="page"'; ?> style="flex:1;text-align:center;padding:8px 4px;border-bottom:2px solid <?php echo $key===$scope?'#e98932':'transparent'; ?>;text-decoration:none;font-size:13px"><?php echo esc_html($label); ?></a><?php endforeach; ?></nav>
  <div class="cel-release-summary"><span><small>Version officielle</small><strong>V<?php echo esc_html($state['current']); ?></strong></span><span><?php echo esc_html(self::SCOPES[$scope]); ?><br>Version en ligne</span></div>
+ <?php if($scope==='reviewer'&&!empty($state['history'])): ?><p><a href="<?php echo esc_url(self::detail_url($state['current'],true)); ?>">Lire les nouveautés de la version actuelle →</a></p><?php endif; ?>
  <?php if(isset($messages[$status])): ?><p class="cel-release-status" role="status"><?php echo esc_html($messages[$status]); ?></p><?php endif; ?>
  <form method="post" action="<?php echo esc_url(self::mobile_url()); ?>" id="cel-mobile-release-form">
  <?php wp_nonce_field('cel_release_change'); ?>

@@ -314,7 +314,7 @@ final class Celestin_Review_App {
 <?php elseif($page==='appearance'): Celestin_Review_Push::appearance($admin,true);
 elseif($page==='avatar'): self::avatar_page($person,true,$admin);
 elseif($page==='notifications'): Celestin_Review_Push::panel($admin);
-elseif($page==='versions'): if($admin&&current_user_can('manage_options'))Celestin_Review_Versions::mobile_admin();else Celestin_Review_Versions::reader_history();
+elseif($page==='versions'): if($admin&&current_user_can('manage_options'))Celestin_Review_Versions::mobile_admin();else Celestin_Review_Versions::reader_history($admin);
 elseif($page==='password'): if($admin&&self::linked_reader(get_current_user_id())): ?><p>Ton mot de passe est celui de ton compte relectrice.</p><a class="cel-primary" href="<?php echo esc_url(add_query_arg(['view'=>'profile','settings'=>'password'],self::url())); ?>">Modifier mon mot de passe</a><?php elseif($admin): ?>
 <p>Le mot de passe de ton compte administrateur est géré par WordPress.</p><a class="cel-primary" href="<?php echo esc_url(wp_lostpassword_url($link('password'))); ?>">Réinitialiser mon mot de passe</a>
 <?php else: ?>

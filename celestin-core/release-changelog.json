@@ -83,6 +83,18 @@
       "scope": "reviewer",
       "date": "2026-12-22",
       "notes": "• Fond crème harmonisé entre l’espace relecteur et l’espace administratrice en mode clair."
+    },
+    {
+      "id": "2026-12-22-reviewer-release-details",
+      "scope": "reviewer",
+      "date": "2026-12-22",
+      "notes": "• Notifications de version plus courtes : Lire la suite ouvre les nouveautés détaillées, accessibles aussi depuis le profil."
+    },
+    {
+      "id": "2026-12-22-platform-release-details",
+      "scope": "platform",
+      "date": "2026-12-22",
+      "notes": "• Les annonces de version sont compactes dans le centre de notifications ; le détail reste accessible depuis la gestion des versions."
     }
   ]
 }

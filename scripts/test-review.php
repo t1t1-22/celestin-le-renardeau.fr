@@ -162,3 +162,14 @@ ensure(Celestin_Review_Versions::merge_journal($updated,$journal)[0]===$updated,
 ensure($remaining===2&&empty($full['journal_ids']),'Unimported notes must remain available');
 ensure(count(Celestin_Review_Versions::journal('platform'))>0&&count(Celestin_Review_Versions::journal('reviewer'))>0,'Missing scoped development journal');
 echo "Release journal and draft refresh: OK\n";
+
+$longReleaseNotes=str_repeat('Une amélioration détaillée. ',40);
+ensure(strlen(Celestin_Review_Push::notification_body('app_release',$longReleaseNotes))<200,'Release push must be compact');
+ensure(str_contains(Celestin_Review_Push::notification_body('app_release',$longReleaseNotes),'Lire la suite'),'Release push must explain how to read details');
+ensure(Celestin_Review_Push::notification_body('new',$longReleaseNotes)===$longReleaseNotes,'Other notifications must remain unchanged');
+$_GET['release_version']='2.1';
+ensure(Celestin_Review_Versions::requested_version()==='2.1','Version link must preserve its target');
+$_GET['release_version']=['2.1'];
+ensure(Celestin_Review_Versions::requested_version()==='','Invalid version link must be ignored');
+unset($_GET['release_version']);
+echo "Compact release notifications: OK\n";

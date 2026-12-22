@@ -28,7 +28,8 @@ jobs:
           php -l celestin-core/includes/front-page.php
           php scripts/test-review.php
           sh -n scripts/enable-celestin-proxy-uploads.sh
-          grep -Fq 'client_max_body_size 80m' scripts/enable-celestin-proxy-uploads.sh
+          grep -Fq 'client_max_body_size 288m' scripts/enable-celestin-proxy-uploads.sh
+          grep -Fq 'client_max_body_size 288m;' nginx.conf
           sh -n scripts/ensure-wordpress-secrets.sh
           docker compose config --quiet
           test ! -e wp-content
@@ -46,8 +47,10 @@ jobs:
           docker compose -p celestin-ci exec -T web wget -q -O /dev/null http://127.0.0.1:8080/wp-admin/install.php
           docker compose -p celestin-ci exec -T wordpress sh -c 'test ! -e /var/www/html/wp-content/mu-plugins/celestin-content.php && test ! -e /var/www/html/wp-content/themes/celestin'
           docker compose -p celestin-ci exec -T wordpress php -r 'if (!extension_loaded("gd")) exit(1);'
-          docker compose -p celestin-ci exec -T wordpress php -r 'if (ini_get("upload_max_filesize") !== "64M" || ini_get("post_max_size") !== "72M" || ini_get("memory_limit") !== "512M") { fwrite(STDERR, "Limites PHP invalides\n"); exit(1); }'
+          docker compose -p celestin-ci exec -T wordpress php -r 'if (ini_get("upload_max_filesize") !== "256M" || ini_get("post_max_size") !== "272M" || ini_get("memory_limit") !== "512M") { fwrite(STDERR, "Limites PHP invalides\n"); exit(1); }'
           docker compose -p celestin-ci exec -T wordpress sh -c 'test -r /usr/local/etc/php/conf.d/zz-celestin-uploads.ini'
+          docker compose -p celestin-ci exec -T wordpress php -r 'if ((int)ini_get("upload_max_filesize") * 1048576 < 44 + 1200 * 44100 * 4) exit(1);'
+          docker compose -p celestin-ci exec -T wordpress ffmpeg -hide_banner -loglevel error -f lavfi -i anullsrc=r=44100:cl=stereo -t 1 -c:a libmp3lame -b:a 192k -f mp3 -y /tmp/celestin-ci-export.mp3
       - name: Nettoyage de la seule stack de test
         if: always()
         run: |

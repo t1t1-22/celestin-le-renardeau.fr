@@ -1,5 +1,5 @@
 #!/bin/sh
-# Applique une limite HTTP de 80 Mo au seul vhost Célestin dans ubuntu-edge.
+# Applique une limite HTTP de 288 Mo au seul vhost Célestin dans ubuntu-edge.
 # Aucune interruption/recréation du proxy ni modification des vhosts Factify.
 set -eu
 
@@ -20,17 +20,26 @@ test -s "$tempdir/original.conf" || { echo "Configuration Célestin absente." >&
 grep -q 'server_name celestin-le-renardeau.fr;' "$tempdir/original.conf" || {
   echo "Cette configuration n'est pas celle du domaine Célestin." >&2; exit 1;
 }
-if grep -Eq '^[[:space:]]*client_max_body_size[[:space:]]+80m;' "$tempdir/original.conf"; then
-  echo "Proxy Célestin déjà configuré pour 80 Mo."
-  exit 0
-fi
+# Upgrade an existing directive without adding a duplicate.
 test "$(grep -c '^[[:space:]]*http2 on;' "$tempdir/original.conf")" = 1 || {
   echo "Structure HTTPS Célestin inattendue, aucun changement." >&2; exit 1;
 }
-awk '{
+count=$(grep -Ec '^[[:space:]]*client_max_body_size[[:space:]]+' "$tempdir/original.conf" || true)
+if [ "$count" -gt 1 ]; then
+  echo "Plusieurs limites dans le vhost Célestin, aucun changement." >&2; exit 1
+fi
+if [ "$count" -eq 1 ] && grep -Eq '^[[:space:]]*client_max_body_size[[:space:]]+288m;[[:space:]]*$' "$tempdir/original.conf"; then
+  echo "Proxy Célestin déjà configuré pour 288 Mo."
+  exit 0
+fi
+awk -v existing="$count" '{
+  if ($0 ~ /^[[:space:]]*client_max_body_size[[:space:]]+/) {
+    print "    client_max_body_size 288m;"
+    next
+  }
   print
-  if ($0 ~ /^[[:space:]]*http2 on;$/) {
-    print "    client_max_body_size 80m;"
+  if (existing == 0 && $0 ~ /^[[:space:]]*http2 on;$/) {
+    print "    client_max_body_size 288m;"
   }
 }' "$tempdir/original.conf" > "$tempdir/updated.conf"
 
@@ -48,4 +57,4 @@ if ! docker exec "$container" nginx -s reload; then
   echo "Rechargement échoué ; configuration d'origine restaurée." >&2
   exit 1
 fi
-echo "Proxy Célestin : limite 80 Mo appliquée via un reload Nginx (sans arrêter Factify)."
+echo "Proxy Célestin : limite 288 Mo appliquée via un reload Nginx (sans arrêter Factify)."

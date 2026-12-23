@@ -95,6 +95,24 @@
       "scope": "platform",
       "date": "2026-12-22",
       "notes": "• Les annonces de version sont compactes dans le centre de notifications ; le détail reste accessible depuis la gestion des versions."
+    },
+    {
+      "id": "2026-12-23-admin-warm-canvas",
+      "scope": "platform",
+      "date": "2026-12-23",
+      "notes": "• Fond crème harmonisé avec l’espace relecteur dans toute l’application administratrice, thème sombre conservé."
+    },
+    {
+      "id": "2026-12-23-admin-notification-open",
+      "scope": "platform",
+      "date": "2026-12-23",
+      "notes": "• Les notifications ouvertes depuis la liste sont archivées automatiquement et les pastilles actualisées."
+    },
+    {
+      "id": "2026-12-23-reader-notification-open",
+      "scope": "reviewer",
+      "date": "2026-12-23",
+      "notes": "• Les notifications ouvertes depuis la liste passent dans l’historique et les pastilles diminuent."
     }
   ]
 }

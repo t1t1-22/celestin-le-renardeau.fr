@@ -13,6 +13,7 @@ final class Celestin_Audio_Studio {
   add_action('wp_ajax_cel_studio_export_discard',[self::class,'upload_discard']);
   add_action('wp_ajax_cel_studio_open_version',[self::class,'open_version']);
   add_action('init',[self::class,'register_library']);
+  add_action('admin_post_cel_sonotheque_test',[self::class,'sonotheque_test']);
   add_action('wp_ajax_cel_studio_library',[self::class,'library']);
   add_action('wp_ajax_cel_studio_library_save',[self::class,'library_save']);
   add_action('wp_ajax_cel_studio_library_upload',[self::class,'library_upload']);
@@ -20,8 +21,23 @@ final class Celestin_Audio_Studio {
   add_action('wp_ajax_cel_studio_library_remove',[self::class,'library_remove']);
   add_filter('wp_prepare_attachment_for_js',[self::class,'media_export_info'],10,2);
  }
+ static function sonotheque_test(){
+  if(!current_user_can('manage_options'))wp_die('Accès refusé',403);
+  check_admin_referer('cel_sonotheque_test');
+  $url='https://lasonotheque.org/porte-qui-claque-3-s1339.html';
+  $back=admin_url('admin.php?page=cel-audio-library');
+  $report=function($message)use($back){set_transient('cel_sonotheque_test_'.get_current_user_id(),$message,300);wp_safe_redirect(wp_get_referer()?:$back);exit;};
+  $r=wp_safe_remote_get($url,['timeout'=>15,'redirection'=>2,'limit_response_size'=>1048576]);
+  if(is_wp_error($r))$report('Test La Sonothèque : '.$r->get_error_message());
+  if(wp_remote_retrieve_response_code($r)!==200)$report('Test La Sonothèque : HTTP '.wp_remote_retrieve_response_code($r));
+  $html=wp_remote_retrieve_body($r);
+  if(!preg_match('/<title[^>]*>(.*?)<\/title>/is',$html,$m))$report('Page reçue mais titre introuvable.');
+  $report('Connexion réussie : '.sanitize_text_field(html_entity_decode($m[1],ENT_QUOTES,'UTF-8')).'. Aucun fichier importé : accès au serveur confirmé.');
+ }
  static function library_page(){
   if(!current_user_can('manage_options'))return;
+  $test=get_transient('cel_sonotheque_test_'.get_current_user_id());if($test){delete_transient('cel_sonotheque_test_'.get_current_user_id());echo '<div class="notice notice-info"><p>'.esc_html($test).'</p></div>';}
+  echo '<p><a class="button" href="'.esc_url(wp_nonce_url(admin_url('admin-post.php?action=cel_sonotheque_test'),'cel_sonotheque_test')).'">Tester la connexion à La Sonothèque</a></p>';
   echo '<div class="wrap" id="cel-audio-library-page" data-nonce="'.esc_attr(wp_create_nonce('cel_studio')).'"><h1>Bibliothèque audio</h1><p>Retrouve tes extraits de montages et tes bruitages ou sons générés, prêts à être réutilisés dans toutes les histoires.</p><div class="cel-sound-card"><div class="cel-sound-head"><input type="search" class="cel-sound-search" placeholder="Rechercher un audio ou une catégorie…" aria-label="Rechercher un audio"><strong class="cel-sound-count"></strong><button type="button" class="button cel-sound-favorites" aria-pressed="false">☆ Favoris</button><button type="button" class="button button-primary cel-sound-upload"><span class="dashicons dashicons-upload" aria-hidden="true"></span> Téléverser des bruitages</button></div><dialog class="cel-sound-upload-dialog"><form class="cel-sound-upload-form"><h2>Téléverser des bruitages</h2><label>Fichiers audio (MP3, WAV, M4A, OGG)<input type="file" name="audio" accept=".mp3,.wav,.m4a,.ogg,audio/*" multiple required></label><div class="cel-sound-upload-fields"></div><p class="cel-sound-upload-status" role="status"></p><div class="cel-sound-upload-actions"><button type="button" class="button cel-sound-cancel">Annuler</button><button type="submit" class="button button-primary">Importer</button></div></form></dialog><p class="cel-sound-status" role="status">Chargement…</p><div class="cel-sound-list"></div></div></div>';
   echo '<style>#cel-audio-library-page{color:#513727}#cel-audio-library-page .cel-sound-card{background:#fffaf4;border:1px solid #e6d9cd;border-radius:12px;padding:16px;margin-top:16px}#cel-audio-library-page .cel-sound-head,#cel-audio-library-page .cel-sound-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}#cel-audio-library-page .cel-sound-search{width:min(420px,100%);border:1px solid #d6b69b;border-radius:7px;padding:5px 10px}#cel-audio-library-page .cel-sound-row{padding:10px;border-bottom:1px solid #e6d9cd}#cel-audio-library-page .cel-sound-info{flex:1;min-width:160px;overflow-wrap:anywhere}#cel-audio-library-page .cel-sound-info small{display:block;color:#786352;margin-top:4px}#cel-audio-library-page .cel-sound-status{color:#94623e}#cel-audio-library-page .cel-sound-upload{margin-left:auto;display:inline-flex;gap:6px;align-items:center}#cel-audio-library-page .cel-sound-section{margin:18px 0 0}#cel-audio-library-page .cel-sound-section h2{display:flex;align-items:center;gap:8px;font-size:16px;margin:0;padding:10px 0;border-bottom:1px solid #e6d9cd}#cel-audio-library-page .cel-sound-upload-dialog{box-sizing:border-box;width:min(560px,92vw);max-height:85vh;overflow:auto;padding:20px;border:1px solid #e6d9cd;border-radius:12px;background:#fffaf4;color:#513727}#cel-audio-library-page .cel-sound-upload-dialog::backdrop{background:#30282066}#cel-audio-library-page .cel-sound-upload-form label{display:grid;gap:5px;margin:12px 0}#cel-audio-library-page .cel-sound-upload-form input:not([type=file]){width:100%;box-sizing:border-box}#cel-audio-library-page .cel-sound-upload-fields>div{border-top:1px solid #e6d9cd;padding:6px 0}#cel-audio-library-page .cel-sound-upload-actions{display:flex;justify-content:flex-end;gap:8px}#cel-audio-library-page .cel-sound-star{font-size:22px;min-width:36px;color:#94623e}#cel-audio-library-page [aria-pressed=true].cel-sound-star,#cel-audio-library-page [aria-pressed=true].cel-sound-favorites{color:#9e620b;background:#ffedc5;border-color:#deb56d}@media(max-width:600px){#cel-audio-library-page .cel-sound-upload{margin-left:0}}</style>';
   echo '<script src="'.esc_url(plugins_url('assets/audio-studio.js',dirname(__DIR__).'/celestin-core.php')).'?v=37" defer></script>';

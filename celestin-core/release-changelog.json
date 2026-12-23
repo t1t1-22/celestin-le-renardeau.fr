@@ -113,6 +113,12 @@
       "scope": "reviewer",
       "date": "2026-12-23",
       "notes": "• Les notifications ouvertes depuis la liste passent dans l’historique et les pastilles diminuent."
+    },
+    {
+      "id": "2026-12-23-admin-workshop-todo",
+      "scope": "platform",
+      "date": "2026-12-23",
+      "notes": "• Accueil administration : liste compacte des histoires à corriger dans l’atelier et pastille Histoires comptant les histoires distinctes, pas les commentaires."
     }
   ]
 }

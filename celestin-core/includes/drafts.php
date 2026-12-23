@@ -122,7 +122,15 @@ final class Celestin_Drafts {
  static function register(){
   register_post_type(self::TYPE,['label'=>'Histoires','public'=>false,'publicly_queryable'=>false,'show_ui'=>false,'show_in_rest'=>false,'rewrite'=>false,'supports'=>['title','editor','revisions'],'capabilities'=>['edit_post'=>'manage_options','read_post'=>'manage_options','delete_post'=>'manage_options'],'map_meta_cap'=>false]);
  }
- static function menu(){add_submenu_page('cel-organisation','Mes histoires','Mes histoires','manage_options',self::SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes activités','Mes activités','manage_options',self::ACTIVITY_SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes personnages','Mes personnages','manage_options',self::CHARACTER_SLUG,[self::class,'render']);}
+ static function menu(){
+  $label='Mes histoires';
+  if(current_user_can('manage_options')&&class_exists('Celestin_Review_Tasks')){
+   $count=0;
+   $ids=get_posts(['post_type'=>self::TYPE,'post_status'=>['private','draft','publish','pending','future'],'numberposts'=>-1,'fields'=>'ids','suppress_filters'=>true]);
+   foreach($ids as $id){if(array_sum(Celestin_Review_Tasks::workshop_pending($id,(array)get_post_meta($id,self::META,true)))>0)$count++;}
+   if($count)$label.=' <span class="awaiting-mod" style="background:#b92f36;color:#fff"><span class="pending-count">'.(int)$count.'</span></span>';
+  }
+  add_submenu_page('cel-organisation','Mes histoires',$label,'manage_options',self::SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes activités','Mes activités','manage_options',self::ACTIVITY_SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes personnages','Mes personnages','manage_options',self::CHARACTER_SLUG,[self::class,'render']);}
  static function url($args=[]){return add_query_arg(array_merge(['page'=>self::SLUG],$args),admin_url('admin.php'));}
  static function get($id){$p=get_post($id);return $p&&$p->post_type===self::TYPE&&$p->post_status!=='trash'?$p:null;}
  static function statuses(){return ['idea'=>'Idée / à développer','writing'=>'En rédaction','production'=>'En production','review'=>'À relire / à valider','adaptation_ready'=>'Prêt pour adaptation','ready'=>'Prêt à publier','published'=>'Publié','paused'=>'En pause'];}

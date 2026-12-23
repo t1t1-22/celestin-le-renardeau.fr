@@ -119,6 +119,12 @@
       "scope": "platform",
       "date": "2026-12-23",
       "notes": "• Accueil administration : liste compacte des histoires à corriger dans l’atelier et pastille Histoires comptant les histoires distinctes, pas les commentaires."
+    },
+    {
+      "id": "2026-12-23-workshop-menu-badge",
+      "scope": "platform",
+      "date": "2026-12-23",
+      "notes": "• Pastille des histoires à corriger déplacée dans le menu Mes histoires de l’administration du site ; liste compacte conservée sur l’accueil de l’application."
     }
   ]
 }

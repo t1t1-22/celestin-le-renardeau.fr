@@ -644,7 +644,7 @@ function init(){
  }
  function newMontage(){
   if(busy)return;if(Object.keys(history[kind]).length>=100){status('Limite de 101 montages atteinte. Aucun montage supprimé.');return;}
-  stop();const n=nextVersion(kind);saveCurrent();active[kind]=uid();projects[kind]=assignVersion({...fresh(),created:new Date().toISOString(),initialized:true},n);undo[kind]=[];redo[kind]=[];selectOnly();position=0;persist();render();setup.querySelector('.cs-project-edit')?.focus();
+  stop();closeNotePopup();const n=nextVersion(kind),copy=clone(project()),now=new Date().toISOString();saveCurrent();active[kind]=uid();projects[kind]=assignVersion({...fresh(),...copy,created:now,modified:now,initialized:copy.initialized},n);undo[kind]=[];redo[kind]=[];selectOnly();position=0;persist();render();status('Version '+n+' créée à partir du montage précédent. Les sources et la timeline sont conservées.');
  }
  function displayDate(value){if(!value)return 'Non renseignée';const date=new Date(value);return Number.isNaN(date.getTime())?'Non renseignée':date.toLocaleString('fr-FR',{dateStyle:'short',timeStyle:'short'});}
  function dateSummary(p){return 'Création : '+displayDate(p.created)+'  ·  Dernière modification : '+displayDate(p.modified);}

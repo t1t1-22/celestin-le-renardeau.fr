@@ -128,7 +128,7 @@ final class Celestin_Drafts {
    $count=0;
    $ids=get_posts(['post_type'=>self::TYPE,'post_status'=>['private','draft','publish','pending','future'],'numberposts'=>-1,'fields'=>'ids','suppress_filters'=>true]);
    foreach($ids as $id){if(array_sum(Celestin_Review_Tasks::workshop_pending($id,(array)get_post_meta($id,self::META,true)))>0)$count++;}
-   if($count)$label.=' <span class="awaiting-mod" style="background:#b92f36;color:#fff"><span class="pending-count">'.(int)$count.'</span></span>';
+   if($count)$label.=' <span class="awaiting-mod" style="background:#b92f36;color:#fff!important"><span class="pending-count" style="color:#fff!important">'.(int)$count.'</span></span>';
   }
   add_submenu_page('cel-organisation','Mes histoires',$label,'manage_options',self::SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes activités','Mes activités','manage_options',self::ACTIVITY_SLUG,[self::class,'render']);add_submenu_page('cel-organisation','Mes personnages','Mes personnages','manage_options',self::CHARACTER_SLUG,[self::class,'render']);}
  static function url($args=[]){return add_query_arg(array_merge(['page'=>self::SLUG],$args),admin_url('admin.php'));}

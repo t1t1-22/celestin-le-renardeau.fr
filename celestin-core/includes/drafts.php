@@ -1867,6 +1867,44 @@ final class Celestin_Drafts {
 .cel-drafts .tmce-active .switch-tmce,.cel-drafts .html-active .switch-html{background:white;color:#8e4a20}
 .cel-drafts .wp-editor-container,.cel-drafts .mce-panel{border-color:#e4d8c9!important}
 .cel-drafts .mce-toolbar-grp{background:#faf5ee!important;padding:2px 6px!important}.cel-drafts .mce-btn:hover{background:#f0e4d5!important}
+
+/* Espace de rédaction : navigation compacte et outils latéraux quand la feuille conserve sa largeur. */
+.cel-drafts .draft-writing-workspace .draft-page-tools{gap:4px;padding:4px 7px;margin-bottom:4px;border-radius:7px;min-height:34px}
+.cel-drafts .draft-writing-workspace .draft-page-tools .button{min-height:28px!important;height:28px!important;line-height:26px!important;padding:0 6px!important;margin:0!important;font-size:12px}
+.cel-drafts .draft-writing-workspace .draft-page-tools .draft-page-number{width:42px;min-height:27px;height:27px;padding:0 3px;text-align:center}
+.cel-drafts .draft-writing-workspace .draft-page-tools .draft-editor-stats{gap:4px;margin-right:auto;font-size:11px}
+.cel-drafts .draft-writing-workspace .draft-editor-stats>span+span:before{margin-right:4px}
+.cel-drafts .draft-writing-workspace .draft-export-actions,.cel-drafts .draft-writing-workspace .cr-editor-actions{margin-left:0;gap:3px}
+.cel-drafts .draft-writing-workspace .draft-page-tools .draft-find{font-size:0!important;min-width:30px}
+.cel-drafts .draft-writing-workspace .draft-page-tools .draft-find:before{font:18px/26px dashicons;content:"\f179"}
+.cel-drafts .draft-writing-workspace .draft-page-tools:has(input[type=search]:not([hidden])) .draft-find{font-size:12px!important}
+.cel-drafts .draft-writing-workspace .draft-page-tools:has(input[type=search]:not([hidden])) .draft-find:before{display:none}
+.cel-drafts .draft-writing-workspace .draft-page-tools .draft-export-actions .button{font-size:0!important;min-width:30px;justify-content:center;gap:0}
+.cel-drafts .draft-writing-workspace .draft-page-tools .cr-action-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.cel-drafts .draft-writing-workspace .draft-page-tools .cr-editor-action.button{min-height:28px!important;height:28px!important;padding:0 4px!important;gap:3px}
+.cel-drafts .draft-writing-workspace .wp-editor-tools{padding:0 5px}
+.cel-drafts .draft-writing-workspace .wp-switch-editor{height:24px;padding:2px 8px;line-height:20px;margin-top:3px;font-size:11px}
+.cel-drafts .draft-writing-workspace .draft-proofread-dock{gap:4px;padding:2px 4px!important;flex-wrap:wrap}
+.cel-drafts .draft-writing-workspace .draft-proofread-dock .button{min-height:26px;line-height:1.35;padding:3px 6px;font-size:11px}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .tmce-active .mce-tinymce:not(.mce-fullscreen)>.mce-container-body{display:grid!important;grid-template-columns:132px minmax(0,1fr);align-items:start}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .tmce-active .mce-tinymce:not(.mce-fullscreen)>.mce-container-body>.mce-top-part{grid-column:1;grid-row:1;position:sticky!important;top:var(--cel-editor-rail-top,100px)!important;width:100%!important;max-height:calc(100dvh - var(--cel-editor-rail-top,100px) - 10px);box-sizing:border-box;overflow:auto!important;overscroll-behavior:contain;scrollbar-width:thin;align-self:start;box-shadow:none;border-right:1px solid #e4d8c9;z-index:31}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .tmce-active .mce-tinymce:not(.mce-fullscreen)>.mce-container-body>.mce-edit-area{grid-column:2;grid-row:1;min-width:0;width:100%;box-sizing:border-box}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .tmce-active .mce-tinymce:not(.mce-fullscreen)>.mce-container-body>.mce-statusbar{grid-column:2;grid-row:2;min-width:0}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .mce-toolbar-grp{padding:4px!important}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .mce-toolbar>.mce-container-body{display:flex;flex-direction:column;align-items:stretch;gap:3px;width:100%;min-width:0}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .mce-toolbar .mce-btn-group{display:block;float:none!important;width:100%;box-sizing:border-box;margin:0!important;padding:0!important;border:0!important}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .mce-toolbar .mce-btn-group>.mce-container-body{display:flex;flex-wrap:wrap;gap:2px;align-items:center;width:100%;min-width:0}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .mce-toolbar .mce-btn{margin:0!important}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .mce-toolbar .mce-listbox{max-width:100%;box-sizing:border-box}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .mce-toolbar .mce-listbox button{max-width:100%;overflow:hidden}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .draft-inline-editor-options{display:flex!important;flex-direction:column;align-items:stretch;gap:5px;width:100%;margin:3px 0!important;padding:5px 0!important;border:0!important;border-top:1px solid #e4d8c9!important;box-sizing:border-box}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .draft-inline-editor-options select{width:100%;min-width:0;max-width:100%;font-size:11px;padding:0 3px}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .draft-spell-control{margin:0;white-space:normal;font-size:10px;line-height:1.2}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .draft-editor-zoom{display:flex;flex-wrap:wrap;justify-content:center;gap:3px;margin:0;padding:4px 0 0;border:0}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .draft-editor-zoom .draft-zoom-range{order:5;width:100%;min-width:0}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .draft-proofread-dock{display:flex!important;flex-direction:column;align-items:stretch;gap:4px;width:100%;padding:5px 0!important;border-top:1px solid #e4d8c9}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools .draft-proofread-dock .button{white-space:normal;word-break:normal;text-align:left;width:100%;height:auto!important;line-height:1.3!important;font-size:11px}
+.cel-drafts .draft-writing-workspace.cel-editor-side-tools #cel-book-scene-toolbar{max-width:100%;flex-wrap:wrap;white-space:normal}
 .cel-drafts .wp-editor-area{line-height:1.8;background:#fffdfa}
 .cel-drafts .draft-editor-stats{display:inline-flex;align-items:center;gap:7px;margin-right:auto;font-size:11px;color:#76685c;font-weight:500;white-space:nowrap;flex-wrap:wrap}.cel-drafts .draft-editor-stats .draft-page-count{margin:0;font-size:11px}.cel-drafts .draft-editor-stats>span+span:before{content:"·";margin-right:7px;color:#a89a8d}.cel-drafts .cel-wordcount{display:inline;margin:0;padding:0;background:transparent;font-size:11px;font-weight:500;color:inherit}
 .cel-drafts .draft-savebar{position:fixed;right:20px;bottom:12px;z-index:205;display:flex;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;width:fit-content;max-width:100%;box-sizing:border-box;margin:0;padding:7px;background:#fffdf9;border:1px solid #e6ddd3;border-radius:12px;box-shadow:0 3px 14px #56381912}
@@ -5160,6 +5198,8 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   number.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();goPage(number.value);}});
   const updateWritingPage=()=>{if(!pageLayout||document.activeElement===number)return;const {frame,pages}=pageLayout;number.value=Math.max(1,Math.min(pages,(pageLayout.starts||[]).filter(start=>start*actualFrameScale(frame)<=editorScrollOffset()-frame.getBoundingClientRect().top).length||1));};window.addEventListener('scroll',updateWritingPage,{passive:true});writingWorkspace?.addEventListener('scroll',updateWritingPage,{passive:true});
   const findButton=pageTools.querySelector('.draft-find');
+   findButton.title='Rechercher dans le texte';findButton.setAttribute('aria-label','Rechercher dans le texte');
+   const exportPdf=writingWorkspace?.querySelector('[data-export-format="pdf"]');if(exportPdf){exportPdf.title='Exporter en PDF';exportPdf.setAttribute('aria-label','Exporter en PDF');}
   const search=document.createElement('input');search.type='search';search.placeholder='Mot ou expression…';search.setAttribute('aria-label','Rechercher dans le texte');search.hidden=true;search.style.cssText='width:180px;max-width:100%';
   const feedback=document.createElement('span');feedback.style.fontSize='12px';pageTools.append(search,feedback);
   let lastQuery='',matchIndex=-1;
@@ -5347,8 +5387,8 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
  function activeEditorBars(){
   if(!pinWorkspace)return [];
   const wrap=pinWorkspace.querySelector('.wp-editor-wrap');
-  const code=wrap?.classList.contains('html-active');
-  return [code?pinWorkspace.querySelector('.cel-draft-font-control'):null,pinWorkspace.querySelector('.draft-page-tools'),wrap?.querySelector('.wp-editor-tools'),code?wrap?.querySelector('.quicktags-toolbar'):wrap?.querySelector('.mce-tinymce:not(.mce-fullscreen)>.mce-container-body>.mce-top-part')].filter(el=>el&&el.getClientRects().length&&el.getBoundingClientRect().height>0);
+  const code=wrap?.classList.contains('html-active'),side=pinWorkspace.classList.contains('cel-editor-side-tools');
+  return [code?pinWorkspace.querySelector('.cel-draft-font-control'):null,pinWorkspace.querySelector('.draft-page-tools'),wrap?.querySelector('.wp-editor-tools'),code?wrap?.querySelector('.quicktags-toolbar'):side?null:wrap?.querySelector('.mce-tinymce:not(.mce-fullscreen)>.mce-container-body>.mce-top-part')].filter(el=>el&&el.getClientRects().length&&el.getBoundingClientRect().height>0);
  }
  function editorScrollOffset(){
   return Math.max(130,editorHeaderBottom()+activeEditorBars().reduce((sum,el)=>sum+el.getBoundingClientRect().height,0)+12);
@@ -5361,6 +5401,9 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   pinFrame=0;
   if(!pinWorkspace)return;
   pinWorkspace.classList.add('cel-editor-pin-ready');
+  const wrap=pinWorkspace.querySelector('.wp-editor-wrap');
+  const side=Boolean(wrap?.classList.contains('tmce-active')&&wrap.clientWidth>=960&&window.innerHeight>=620&&!wrap.querySelector('.mce-fullscreen'));
+  if(pinWorkspace.classList.contains('cel-editor-side-tools')!==side){pinWorkspace.classList.toggle('cel-editor-side-tools',side);scheduleDraftResize();}
   const bars=activeEditorBars(),enabled=pinWorkspace.getClientRects().length&&!pinWorkspace.closest('[inert],.cel-adaptation-inactive')&&!pinWorkspace.querySelector('.mce-fullscreen')&&!document.body.classList.contains('mce-fullscreen');
   for(const [el,slot] of pinSlots){
    if(!el.isConnected||!slot.isConnected){pinObserver?.unobserve(el);slot.remove();pinSlots.delete(el);continue;}
@@ -5369,6 +5412,7 @@ document.addEventListener('DOMContentLoaded',()=>{const el=document.querySelecto
   if(!enabled)return;
   let top=editorHeaderBottom();
   const total=bars.reduce((sum,el)=>sum+el.getBoundingClientRect().height,0);
+  if(side)pinWorkspace.style.setProperty('--cel-editor-rail-top',Math.ceil(top+total+4)+'px');
   const enough=pinWorkspace.getBoundingClientRect().bottom>top+total+24&&top+total<window.innerHeight-64;
   for(const el of bars){
    let slot=pinSlots.get(el);
